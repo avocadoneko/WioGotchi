@@ -49,17 +49,30 @@ https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
 3. `NekoPocket/NekoPocket.ino` を開き、ビルドします。フォントと絵はコードに含まれるのでSDに素材を入れる作業は不要です。
 4. シリアルポートを選び書き込みます。現在本体にあるスケッチは置き換わります。
 
-Arduino CLIのFQBNは `Seeeduino:samd:seeed_wio_terminal` です。この作業用に取得したCLI・ボード・ライブラリは、プロジェクトの2階層上の `work/` 内に分離されています。
+Arduino CLIのFQBNは `Seeeduino:samd:seeed_wio_terminal` です。
 
-このPCの作業フォルダでの再ビルド:
+このフォルダのルートから再ビルド:
 
 ```sh
-work/tools/arduino-cli compile --config-file work/arduino-cli.yaml \
+arduino-cli compile \
   --fqbn Seeeduino:samd:seeed_wio_terminal \
-  --build-path work/build-neko \
-  --output-dir outputs/neko-pocket/firmware \
-  outputs/neko-pocket/NekoPocket
+  --build-path build \
+  --output-dir firmware \
+  NekoPocket
 ```
+
+このPCで以前の会話中に用意した環境は `/Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/` にあります。その環境を使う場合は、このフォルダのルートから次を実行します。
+
+```sh
+/Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/tools/arduino-cli compile \
+  --config-file /Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/arduino-cli.yaml \
+  --fqbn Seeeduino:samd:seeed_wio_terminal \
+  --build-path build/arduino \
+  --output-dir build/firmware \
+  NekoPocket
+```
+
+コードとGit履歴は「Wio Terminalで育成ゲームを作る」の会話で作成した `outputs/neko-pocket/` から取り込んでいます。Arduinoのスケッチ名とフォルダ名は `NekoPocket` のままです。
 
 ## 開発用の確認
 
