@@ -34,4 +34,8 @@ sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ
 sheet([("form-" + str(i), forms[i] if args.font else "Form " + str(i + 1)) for i in range(8)],
       4, 1, "docs/gopher-forms.png")
 screenshot("room").resize((960, 720), Image.Resampling.NEAREST).save(ROOT / "docs/gopher-room.png")
+sheet([(name,label) for name,label in [("name-setup","なまえ"),("sleep-setting","ねるじかん"),
+       ("menu","おせわ"),("menu-more","メニュー")]] if args.font else
+      [(name,name) for name in ["name-setup","sleep-setting","menu","menu-more"]],
+      2, 2, "docs/gopher-controls.png")
 print("Rendered preview.png and docs/gopher-{room,forms}.png")

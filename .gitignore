@@ -4,3 +4,5 @@ build/
 *.ppm
 firmware/before-neko-application.bin
 firmware/before-gopher-application.bin
+assets/dot-illust/
+Gopher/DotIcons.generated.h

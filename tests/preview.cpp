@@ -15,6 +15,14 @@ int main(int argc,char** argv) {
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-status.ppm").c_str());
   ui.page=Page::Menu; ui.cursor=3;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu.ppm").c_str());
+  ui.cursor=9;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-more.ppm").c_str());
+  ui.openName(m);
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name.ppm").c_str());
+  m.settings.configured=0;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name-setup.ppm").c_str());
+  m.settings.configured=1; ui.page=Page::Settings;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-settings.ppm").c_str());
   ui.page=Page::Home; m.now=20000*Day+23*Hour;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-night.ppm").c_str());
   m.now=20000*Day+12*Hour; m.pet.bugs=3; ui.page=Page::Activity;

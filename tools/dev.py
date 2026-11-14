@@ -56,6 +56,7 @@ def test(compiler):
 
 
 def preview(compiler, font):
+    require_icons()
     binary = BUILD / "gopher-preview"
     run([compiler, "-std=c++11", "-Wall", "-Wextra", "-Werror",
          "tests/preview.cpp", "-o", binary])
@@ -67,6 +68,7 @@ def preview(compiler, font):
 
 
 def build(cli, config):
+    require_icons()
     command = [cli]
     if config:
         command += ["--config-file", Path(config).resolve()]
@@ -93,6 +95,11 @@ def build(cli, config):
     destination.parent.mkdir(exist_ok=True)
     shutil.copy2(BUILD / "gopher-firmware/Gopher.ino.bin", destination)
     print("Built", destination)
+
+
+def require_icons():
+    if not (ROOT / "Gopher/DotIcons.generated.h").is_file():
+        raise SystemExit("Prepare the licensed menu icons first: python3 tools/make_icons.py --source-dir /path/to/downloads (see docs/assets.md)")
 
 
 def main():

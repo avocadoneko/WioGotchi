@@ -1,0 +1,91 @@
+{
+  "author": "nko / DOT ILLUST",
+  "terms": "https://dot-illust.net/terms/",
+  "verified": "2026-11-14",
+  "icons": [
+    {
+      "file": "onigiri_nori.png",
+      "title": "おにぎり（海苔）",
+      "page": "https://dot-illust.net/onigiri_nori/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/onigiri_nori.png",
+      "sha256": "9439344a6d61c22222d2927045b5ef05b81aeae1eb38fff1e4fa736d9f547bf3"
+    },
+    {
+      "file": "cookie_round_butter.png",
+      "title": "クッキー（バター）【丸型】",
+      "page": "https://dot-illust.net/cookie_round_butter/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/cookie_round_butter.png",
+      "sha256": "0c80aa872107bd20503d983377a7beeeaeabfd05de0ce62e65175a790977d2ee"
+    },
+    {
+      "file": "baketsu_water.png",
+      "title": "バケツ（水あり）",
+      "page": "https://dot-illust.net/baketsu_water/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/baketsu_water.png",
+      "sha256": "862fa8b54452e7d910d41766fc17fb6ea8b2a724142bdcc4bd75822f7d174932"
+    },
+    {
+      "file": "mark_heart_pink_01.png",
+      "title": "ハートマーク【ピンク01】",
+      "page": "https://dot-illust.net/mark_heart_pink_01/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/mark_heart_pink_01.png",
+      "sha256": "678dca006a1b27bb45265fc66901882fb2bb19ba4ef8e49e5195a124d363b4a2"
+    },
+    {
+      "file": "beachball.png",
+      "title": "ビーチボール",
+      "page": "https://dot-illust.net/beachball/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/beachball.png",
+      "sha256": "ba29a6feb6f999ccd35e9e73c367c47ba95236f724819934c8f6af3c364984d0"
+    },
+    {
+      "file": "pc_note.png",
+      "title": "ノートパソコン",
+      "page": "https://dot-illust.net/pc_note/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_note.png",
+      "sha256": "641154fb93c8a3ebd2ac62f9a4e801505c261e191653a87e0c94aa43234f49f2"
+    },
+    {
+      "file": "businessbag_brown.png",
+      "title": "ビジネスバッグ【ブラウン】",
+      "page": "https://dot-illust.net/businessbag_brown/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/businessbag_brown.png",
+      "sha256": "9011df5bb13ec8e8df96675f79fd6a1ea43ed8910eeb9b156696ab7dbeff00a4"
+    },
+    {
+      "file": "gauge_heart_max.png",
+      "title": "ゲージ（ハート/満タン）",
+      "page": "https://dot-illust.net/gauge_heart_max/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/gauge_heart_max.png",
+      "sha256": "6359f714957c617048d4e3903bd5bbfa5eb7ffb4b2acdd677d2b405ab412c620"
+    },
+    {
+      "file": "book_open_brown.png",
+      "title": "本（開き）【ブラウン】",
+      "page": "https://dot-illust.net/book_open_brown/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/book_open_brown.png",
+      "sha256": "5d2298b4b188d15ee79fbb69371ab3240f57b421c560c1588ad903f05eaafbb6"
+    },
+    {
+      "file": "fukidashi_heart_red_white.png",
+      "title": "フキダシ（ハート/レッド）【ホワイト】",
+      "page": "https://dot-illust.net/fukidashi_heart_red_white/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/fukidashi_heart_red_white.png",
+      "sha256": "19ac6c24551106eb37e976d516493dd8cded50c2706229ac5b29906ed3c90bae"
+    },
+    {
+      "file": "button_green_on.png",
+      "title": "押しボタン（ON）【グリーン】",
+      "page": "https://dot-illust.net/button_green_on/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/button_green_on.png",
+      "sha256": "d653283fba04dd8d26aaf3f58d0ebdcd9e5729de3df70857081d1a55968b8858"
+    },
+    {
+      "file": "hane_white.png",
+      "title": "羽【ホワイト】",
+      "page": "https://dot-illust.net/hane_white/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/hane_white.png",
+      "sha256": "ed5635d7bb53545d2e47de70573e55237a01da54a40956339ff7c95c17cf174f"
+    }
+  ]
+}

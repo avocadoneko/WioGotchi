@@ -4,7 +4,7 @@ Wio TerminalでGopherと暮らす育成ゲームの開発版です。ゲーム�
 
 ![画面プレビュー](preview.png)
 
-ファームウェアと同じ描画関数から生成した画面です。2026-11-14に本体へ書き込み、内容の照合と再起動まで確認しました。実機の確認状況は [検証記録](docs/validation.md) に記載しています。
+ファームウェアと同じ描画関数から生成した画面です。Gopher版の起動は本体で確認済みです。操作案内とアイコンの更新版はビルド済みで、本体への反映待ちです。実機の確認状況は [検証記録](docs/validation.md) に記載しています。
 
 ## 操作
 
@@ -12,14 +12,16 @@ Wio TerminalでGopherと暮らす育成ゲームの開発版です。ゲーム�
 
 | 操作 | 動作 |
 | --- | --- |
-| 上面右 A | メニューを開く／部屋に戻る |
-| 上面中央 B／5方向スイッチ押し込み | 決定 |
-| 上面左 C | 戻る／ミニゲームを終了する |
+| 上面左ボタン | 戻る／ミニゲームを終了する |
+| 上面中央ボタン／5方向スイッチ押し込み | 決定 |
+| 上面右ボタン | メニューを開く／部屋に戻る |
 | 5方向スイッチ | 項目を選ぶ |
 | 本体を左右に傾ける | バランスゲーム |
 | 内蔵マイクへ1回息を吹く | デバッグ |
 
-名前の入力は左右で位置、上下で文字、Cで削除、Bで確定します。睡眠時刻は左右で項目、上下で15分ずつ変更します。
+画面下の3つのボタン案内は、本体と同じ左・中央・右の順です。アルファベットを使わず、その画面の役割を表示します。操作しないボタンは薄く表示します。
+
+名前の入力は5方向スイッチの左右で位置、上下で文字、上面左ボタンで削除、上面中央ボタンで確定します。睡眠時刻は5方向スイッチの左右で項目、上下で15分ずつ変更します。
 
 普段は部屋とGopherを大きく表示。「じょうたい」でおなか・けんこう・なつきど・ごきげんを確認できます。お世話は2〜3時間ごとが目安です。寝ている間はお世話不要で、睡眠時刻の変更は世代交代時だけです。
 
@@ -47,12 +49,13 @@ RTCを使い、初回の時刻は日本時間でのビルド日時から開始�
 
 ## ビルドと確認
 
-Arduino CLI、Python 3.9以上、C++11コンパイラを使用します。プレビューのPNG生成だけPillowが必要です。生成済みのフォント・ドット絵を使うため、ファームウェアのビルドに画像ツールは不要です。
+Arduino CLI、Python 3.9以上、C++11コンパイラを使用します。メニュー素材の初回変換とプレビューのPNG生成にPillowが必要です。素材は [準備手順と出典](docs/assets.md) に従って取得・変換します。準備後のビルドに画像ツールは不要です。
 
 ```sh
 arduino-cli core update-index --additional-urls https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
 arduino-cli core install Seeeduino:samd@1.8.6 --additional-urls https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
 python3 tools/dev.py deps
+python3 tools/make_icons.py --source-dir /path/to/downloads
 python3 tools/dev.py test
 python3 tools/dev.py build
 ```
