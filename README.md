@@ -83,4 +83,4 @@ clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 
 2026年11月14日、接続されたWio Terminal（ATSAMD51x19）のアプリ領域 `0x4000` へ97,872バイトを書き込み、BOSSAの `Verify successful` を確認して再起動しました。元のアプリ領域507,904バイトは `firmware/before-neko-application.bin` にバックアップしています（Git管理対象外）。ブートローダーは変更していません。バックアップからの復元は未検証です。
 
-再起動後、USBの製品名 `Seeed Wio Terminal` は検出していますが、診断用シリアルポートは未接続のため、実行中の画面・物理ボタン・SD読み書きはまだ確認できていません。
+再起動後、ユーザーが実機でねこの表示を確認しました。USBの製品名 `Seeed Wio Terminal` も検出しています。診断用シリアルポートは未接続のため、USBからの状態取得・画面キャプチャは未確認です。物理ボタンの動作とSD読み書きも未確認です。
