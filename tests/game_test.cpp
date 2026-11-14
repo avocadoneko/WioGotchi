@@ -34,6 +34,31 @@ int main() {
   assert(!button.update(false,210)); assert(!button.update(false,240));
   assert(!button.stable); assert(elapsed(20,0xfffffff0,36));
   assert(!elapsed(19,0xfffffff0,36));
+  // A tap acts only after release; a hold fires once without also acting as a tap.
+  HoldButton up;
+  assert(up.update(true,10)==Press::None);
+  assert(up.update(true,40)==Press::None);
+  assert(up.update(false,100)==Press::None);
+  assert(up.update(false,130)==Press::Tap);
+  assert(up.update(false,200)==Press::None);
+  assert(up.update(true,300)==Press::None);
+  assert(up.update(true,330)==Press::None);
+  assert(up.update(true,1329)==Press::None);
+  assert(up.update(true,1330)==Press::Hold);
+  assert(up.update(true,4000)==Press::None);
+  assert(up.update(false,4010)==Press::None);
+  assert(up.update(false,4040)==Press::None);
+  // Ignore chatter and preserve hold timing across the millis() wraparound.
+  up=HoldButton();
+  assert(up.update(true,10)==Press::None);
+  assert(up.update(false,20)==Press::None);
+  assert(up.update(false,50)==Press::None);
+  assert(up.update(true,0xffffff00)==Press::None);
+  assert(up.update(true,0xffffff1e)==Press::None);
+  assert(up.update(true,0x305)==Press::None);
+  assert(up.update(true,0x306)==Press::Hold);
+  assert(up.update(false,0x310)==Press::None);
+  assert(up.update(false,0x32e)==Press::None);
   // Calibrate on either axis and either mounting direction; tilting right must
   // always choose the right lane, and a neutral/noisy grip must stay centered.
   for(int axis=0;axis<2;++axis) for(int sign=-1;sign<=1;sign+=2) {
@@ -54,5 +79,5 @@ int main() {
     assert(!t.update(NAN,0) && !t.update(0,INFINITY) && !t.update(4,0));
     t.reset(); assert(t.phase==0 && t.lane==1);
   }
-  puts("PASS: care, sleep, bounds, growth, corrupted saves, wraparound, debounce, tilt calibration/direction/noise/invalid samples");
+  puts("PASS: care, sleep, bounds, growth, corrupted saves, wraparound, debounce, tap/hold separation, tilt calibration/direction/noise/invalid samples");
 }

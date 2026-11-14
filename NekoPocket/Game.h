@@ -49,4 +49,21 @@ struct Button {
     return false;
   }
 };
+enum class Press { None, Tap, Hold };
+struct HoldButton {
+  Button button;
+  uint32_t pressedAt=0;
+  bool held=false;
+  Press update(bool down,uint32_t now) {
+    bool wasDown=button.stable;
+    button.update(down,now);
+    if(!wasDown && button.stable) { pressedAt=now; held=false; }
+    if(wasDown && !button.stable && !held)
+      return elapsed(now,pressedAt,1000) ? Press::Hold : Press::Tap;
+    if(button.stable && !held && elapsed(now,pressedAt,1000)) {
+      held=true; return Press::Hold;
+    }
+    return Press::None;
+  }
+};
 }

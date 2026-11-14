@@ -7,6 +7,7 @@
 #include "Render.h"
 #include "Tilt.h"
 #include "Audio.h"
+#include "Backlight.h"
 
 TFT_eSPI lcd;
 TFT_eSprite screen(&lcd);
@@ -15,8 +16,12 @@ neko::View view;
 LIS3DHTR<TwoWire> accelerometer;
 neko::Tilt tilt;
 neko::Audio audio;
+neko::Backlight backlight;
+neko::HoldButton upButton;
+uint8_t brightnessStep=0;
+char brightnessMessage[32];
 const uint8_t pins[] = {WIO_KEY_C,WIO_KEY_B,WIO_KEY_A,WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_PRESS,WIO_5S_DOWN,WIO_5S_UP};
-neko::Button keys[8];
+neko::Button keys[7];
 const char* slots[] = {"/neko-pocket-0.sav","/neko-pocket-1.sav"};
 uint32_t sequence=0, tickAt=0, frameAt=0, saveAt=0, messageAt=0, happyAt=0, actionAt=0;
 uint32_t gameAt=0, dropAt=0;
@@ -24,6 +29,8 @@ uint32_t tiltAt=0, calibrationAt=0;
 int activeSlot=-1;
 bool storageLocked=false, ready=false;
 char scoreMessage[64];
+
+void TC1_Handler() { backlight.interrupt(); }
 
 bool readSave(int slot, neko::Save& s) {
   File f=SD.open(slots[slot],FILE_READ);
@@ -33,6 +40,13 @@ bool readSave(int slot, neko::Save& s) {
 }
 void say(const char* message, bool happy=false) {
   view.message=message; messageAt=millis(); view.happy=happy; happyAt=millis();
+}
+void dimScreen() {
+  const uint8_t levels[]={100,60,30,10};
+  brightnessStep=(brightnessStep+1)%4;
+  backlight.setBrightness(levels[brightnessStep]);
+  snprintf(brightnessMessage,sizeof(brightnessMessage),"LCD %u%%",backlight.brightness());
+  say(brightnessMessage);
 }
 void loadPet() {
   view.sd=SD.begin(SDCARD_SS_PIN,SDCARD_SPI,4000000UL);
@@ -115,6 +129,7 @@ void diagnostics() {
     Serial.print(",\"stage\":"); Serial.print(pet.stage());
     Serial.print(",\"sd\":"); Serial.print(view.sd ? "true" : "false");
     Serial.print(",\"saveError\":"); Serial.print(view.saveError ? "true" : "false");
+    Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
     Serial.print(",\"frame\":"); Serial.print(view.frame); Serial.println("}");
   }
   if(cmd=='P') {
@@ -134,6 +149,7 @@ void setup() {
   audio.begin();
   for(auto pin:pins) pinMode(pin,INPUT_PULLUP);
   lcd.begin(); lcd.setRotation(3);
+  backlight.begin();
   screen.setColorDepth(8);
   ready=screen.createSprite(320,240)!=nullptr;
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
@@ -152,7 +168,10 @@ void loop() {
   if(!ready) { delay(100); return; }
   uint32_t now=millis();
   audio.update(now);
-  for(int i=0;i<8;++i) if(keys[i].update(digitalRead(pins[i])==LOW,now)) act(i,now);
+  for(int i=0;i<7;++i) if(keys[i].update(digitalRead(pins[i])==LOW,now)) act(i,now);
+  neko::Press up=upButton.update(digitalRead(pins[7])==LOW,now);
+  if(up==neko::Press::Tap) act(7,now);
+  if(up==neko::Press::Hold) dimScreen();
   while(neko::elapsed(now,tickAt,1000)) {
     tickAt+=1000; uint8_t stage=pet.stage(); pet.tick();
     if(stage!=pet.stage()) { say("おおきくなったにゃ！",true); audio.play(neko::Sound::Grow,now); }
@@ -184,7 +203,8 @@ void loop() {
   }
   if(view.happy && neko::elapsed(now,happyAt,2000)) view.happy=false;
   if(!view.game && neko::elapsed(now,messageAt,5500)) {
-    view.message=pet.sleeping ? "すやすや…" : pet.food<30 ? "おなかがすいたにゃ" : pet.energy<20 ? "ねむくなってきたにゃ" : "中央なでる 下保存 上音";
+    const char* controls=pet.seconds%12<6 ? "中央なでる 下保存 上音" : "上1秒：あかるさ";
+    view.message=pet.sleeping ? "すやすや…" : pet.food<30 ? "おなかがすいたにゃ" : pet.energy<20 ? "ねむくなってきたにゃ" : controls;
   }
   if(view.sd && !view.game && neko::elapsed(now,saveAt,15000)) savePet();
   if(neko::elapsed(now,frameAt,80)) {
