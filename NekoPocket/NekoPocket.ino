@@ -111,7 +111,7 @@ void diagnostics() {
   if(!Serial.available()) return;
   char cmd=Serial.read();
   if(cmd=='S') {
-    Serial.print("{\"game\":\"neko-pocket-v1\",\"seconds\":"); Serial.print(pet.seconds);
+    Serial.print("{\"game\":\"wiogotchi-v1\",\"seconds\":"); Serial.print(pet.seconds);
     Serial.print(",\"stage\":"); Serial.print(pet.stage());
     Serial.print(",\"sd\":"); Serial.print(view.sd ? "true" : "false");
     Serial.print(",\"saveError\":"); Serial.print(view.saveError ? "true" : "false");

@@ -62,7 +62,7 @@ struct View {
 template<class C> void render(C& c, const Pet& p, const View& v) {
   c.fillRect(0,0,320,240,cream);
   c.fillRect(0,0,320,27,green);
-  text(c,"NEKO POCKET",12,5,white);
+  text(c,"WioGotchi",12,5,white);
   text(c,v.sound ? "ON" : "--",193,5,white);
   text(c,v.saveError ? "保存エラー" : v.sd ? (v.saving ? "保存中" : "SD OK") : "SDなし",230,5,white);
   const char* stages[]={"こねこ", "わかねこ", "おとなねこ"};
