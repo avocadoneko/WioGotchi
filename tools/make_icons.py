@@ -22,8 +22,14 @@ lines = ["// Local DOT ILLUST drawing data; copyright nko. Do not redistribute a
          "// Sources and checksums: ../tools/icons.json; terms: https://dot-illust.net/terms/",
          "#pragma once", "#include <stdint.h>", "namespace gopher {",
          "struct DotIcon { const uint16_t* runs; unsigned count; };" ]
+items=manifest["icons"]+manifest.get("extras",[])
+lines.append("enum class Illustration : unsigned {" + ",".join(item["key"] for item in items) + "};")
 counts = []
-for index, item in enumerate(manifest["icons"]):
+for index, item in enumerate(items):
+    if item.get("source") == "project":
+        counts.append(0)
+        lines.append("static const uint16_t dotIcon%d[]={0};" % index)
+        continue
     source = (args.source_dir or folder) / item["file"]
     if not source.is_file():
         raise SystemExit("Download " + item["page"] + " (PNG) to " + str(source))
@@ -63,4 +69,4 @@ for index, count in enumerate(counts):
     lines.append("  {dotIcon%d,%d}," % (index, count))
 lines.extend(["};", "}"])
 (ROOT / "Gopher/DotIcons.generated.h").write_text("\n".join(lines) + "\n")
-print("Prepared", len(counts), "DOT ILLUST menu icons (local drawing data; not tracked)")
+print("Prepared", sum(n > 0 for n in counts), "DOT ILLUST illustrations (local drawing data; not tracked)")

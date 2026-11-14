@@ -32,6 +32,37 @@ struct MemoryFlash {
 };
 int main() {
   {
+    bool available[127]={}; unsigned characters=0;
+    for(unsigned group=0;group<4;++group) for(const char* p=NameEditor::letters(group);*p;++p) {
+      assert(*p>=33 && *p<=126 && !available[unsigned(*p)]); available[unsigned(*p)]=true; ++characters;
+    }
+    assert(characters==94);
+    NameEditor editor; editor.begin("gopher"); editor.cell=13;
+    assert(editor.insert() && !strcmp(editor.value,"n")); // first input replaces the default
+    editor.cell=0; editor.insert(); assert(!strcmp(editor.value,"na"));
+    editor.focus=NameFocus::Text; editor.move(-1,0,false); editor.cell=1; editor.focus=NameFocus::Keys;
+    assert(editor.insert() && !strcmp(editor.value,"nba"));
+    editor.erase(); assert(!strcmp(editor.value,"na"));
+    editor.begin("abcdefghijklmnop"); editor.replace=false;
+    assert(!editor.insert() && strlen(editor.value)==16);
+    editor.erase(); assert(strlen(editor.value)==15 && editor.insert());
+    editor.begin("gopher"); editor.erase(); assert(!editor.value[0]);
+    Model m; m.begin(20000*Day+8*Hour,1,1); Ui ui; Social s; Activity a; ui.boot(m);
+    assert(ui.page==Page::Prologue); ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1);
+    ui.key(Key::Back,m,s,a,0); assert(ui.prologue==0);
+    ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::Name);
+    ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::SleepPromise && !strcmp(m.settings.username,"gopher"));
+    ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Sleep);
+    ui.key(Key::Back,m,s,a,0); assert(ui.page==Page::SleepPromise);
+    m.settings.configured=1; ui.openName(m); ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.key(Key::Confirm,m,s,a,1); assert(ui.page==Page::Settings);
+    ui.openName(m); ui.name.erase(); ui.key(Key::Menu,m,s,a,2); assert(ui.page==Page::Name);
+    ui.home(); ui.key(Key::Back,m,s,a,3); assert(ui.page==Page::Status);
+    ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
+    ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu);
+    for(unsigned i=0;i<10;++i) assert(menuItem(i)!=7);
+  }
+  {
     Model m=baby(); m.pet.bond=9999; m.friendCount=2; m.memoryCount=3;
     m.reset(); assert(m.valid() && !m.friendCount && !m.memoryCount && !m.pet.bond && !m.id);
     assert(m.pet.stage==Stage::Egg && !m.settings.configured);
@@ -152,7 +183,7 @@ int main() {
   {
     Model m=baby(); MemoryFlash flash; Journal<MemoryFlash> journal(flash,0);
     assert(journal.save(m)); m.pet.bond=1234;
-    flash.writesLeft=2; assert(!journal.save(m));
+    flash.writesLeft=2; assert(!journal.save(m)); assert(journal.error()==SaveFailure::Write);
     Model restored; Journal<MemoryFlash> reboot(flash,0); assert(reboot.load(restored)); assert(restored.pet.bond==0);
     flash.writesLeft=-1; assert(reboot.save(m));
     Journal<MemoryFlash> again(flash,0); assert(again.load(restored) && restored.pet.bond==1234);
@@ -162,6 +193,7 @@ int main() {
     // Preserve foreign flash data instead of formatting it.
     MemoryFlash foreign; memset(foreign.bytes.data(),0x5a,foreign.bytes.size());
     Journal<MemoryFlash> foreignJournal(foreign,0); assert(!foreignJournal.save(m)); assert(foreign.bytes[200]==0x5a);
+    assert(foreignJournal.error()==SaveFailure::NoSpace);
   }
   {
     DisplayIdle idle; idle.begin(0); assert(idle.update(59999,false));

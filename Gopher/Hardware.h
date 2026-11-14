@@ -6,11 +6,29 @@
 namespace gopher {
 class FlashBackend {
   const sfud_flash* device=nullptr;
+  sfud_err result=SFUD_SUCCESS;
 public:
-  bool begin() { if(sfud_init()!=SFUD_SUCCESS) return false; device=sfud_get_device_table(); return device && device->chip.capacity>=4*1024*1024; }
-  bool read(uint32_t address,void* data,size_t count) { return device && sfud_read(device,address,count,static_cast<uint8_t*>(data))==SFUD_SUCCESS; }
-  bool write(uint32_t address,const void* data,size_t count) { return device && sfud_write(device,address,count,static_cast<const uint8_t*>(data))==SFUD_SUCCESS; }
-  bool erase(uint32_t address,size_t count) { return device && sfud_erase(device,address,count)==SFUD_SUCCESS; }
+  unsigned error() const { return unsigned(result); }
+  bool begin() {
+    result=sfud_init();
+    if(result!=SFUD_SUCCESS) return false;
+    device=sfud_get_device_table();
+    if(!device || device->chip.capacity<4*1024*1024) return false;
+    // The vendor default waits only 100 ms. A 32 KiB journal erase can take
+    // longer; allow up to 5 seconds before treating the device as unresponsive.
+    sfud_get_device(0)->retry.times=50000;
+#ifdef SFUD_USING_QSPI
+    // The Seeed QSPI transport supports dual data lines, not the default SPI
+    // read format. Match the vendor's FlashRead / filesystem initialization.
+    result=sfud_qspi_fast_read_enable(sfud_get_device(0),2);
+    if(result!=SFUD_SUCCESS) return false;
+#endif
+    uint8_t probe=0;
+    return read(device->chip.capacity-1,&probe,1);
+  }
+  bool read(uint32_t address,void* data,size_t count) { return device && (result=sfud_read(device,address,count,static_cast<uint8_t*>(data)))==SFUD_SUCCESS; }
+  bool write(uint32_t address,const void* data,size_t count) { return device && (result=sfud_write(device,address,count,static_cast<const uint8_t*>(data)))==SFUD_SUCCESS; }
+  bool erase(uint32_t address,size_t count) { return device && (result=sfud_erase(device,address,count))==SFUD_SUCCESS; }
 };
 class Clock {
   RTC_SAMD51 rtc;

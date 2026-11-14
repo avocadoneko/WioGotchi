@@ -28,7 +28,7 @@ const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Ba
 uint32_t frameAt=0,sensorAt=0,saveAt=0,beatAt=0;
 uint32_t observedGeneration=0;
 Stage advertisedStage=Stage::Waiting;
-bool ready=false,storageReady=false;
+bool ready=false,storageReady=false,restoredFromSave=false;
 float tiltX=0;
 
 void TC1_Handler() { backlight.interrupt(); }
@@ -123,7 +123,13 @@ void input(uint32_t ms) {
   bool wasAsleep=idle.asleep;
   bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured);
   if(wasAsleep && !idle.asleep) { ui.home(); model.discoverEgg(); }
-  if(allow) for(unsigned i=0;i<8;++i) if(presses[i]) ui.key(actions[i],model,social,activity,ms);
+  bool pressed=false;
+  for(unsigned i=0;i<8;++i) if(presses[i]) {
+    pressed=true;
+    if(allow) ui.key(actions[i],model,social,activity,ms);
+  }
+  audio.enabled=model.settings.sound;
+  if(pressed) audio.play(Sound::Click,ms);
 }
 void notifications(uint32_t ms) {
   if(model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured) return;
@@ -147,6 +153,11 @@ void diagnostics() {
     Serial.print(",\"displayAsleep\":"); Serial.print(idle.asleep ? "true" : "false");
     Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
     Serial.print(",\"storageOk\":"); Serial.print(storageReady && !ui.saveError ? "true" : "false");
+    Serial.print(",\"flashReady\":"); Serial.print(storageReady ? "true" : "false");
+    Serial.print(",\"restoredFromSave\":"); Serial.print(restoredFromSave ? "true" : "false");
+    Serial.print(",\"saveError\":"); Serial.print(unsigned(journal.error()));
+    Serial.print(",\"flashError\":"); Serial.print(flash.error());
+    Serial.print(",\"saveRegion\":"); Serial.print(journal.region());
     Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
@@ -166,20 +177,21 @@ void setup() {
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
   storageReady=flash.begin();
   bool loaded=storageReady && journal.load(model);
+  restoredFromSave=loaded;
   if(!loaded) model.reset();
   uint32_t now=gameClock.begin(loaded ? model.now : 0);
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
   model.advance(now);
   accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
   if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
-  ui.boot(model); idle.begin(millis()); saveAt=millis();
+  ui.boot(model); ui.dirty=!loaded; idle.begin(millis()); saveAt=millis();
   if(model.settings.configured) model.discoverEgg();
   render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
 }
 void loop() {
   if(!ready) { delay(100); return; }
   uint32_t ms=millis();
-  audio.enabled=model.settings.sound && !model.sleeping(); audio.update(ms);
+  audio.enabled=model.settings.sound; audio.update(ms);
   if(!audio.enabled) audio.stop();
   input(ms);
   if(elapsed(ms,sensorAt,40)) {

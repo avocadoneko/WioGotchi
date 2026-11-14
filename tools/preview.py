@@ -28,7 +28,7 @@ def sheet(items, columns, scale, path):
 forms = ["まるゴーファー", "やるきゴーファー", "ハッピーゴーファー", "でれゴーファー",
          "おしゃゴーファー", "うとゴーファー", "ぼさゴーファー", "ドラゴーファー"]
 sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ"), ("status", "じょうたい"),
-       ("balance", "バランス"), ("debug", "デバッグ"), ("visit", "こうりゅう")]]
+       ("balance", "バランス"), ("debug", "なおす"), ("visit", "こうりゅう")]]
       if args.font else [(name, name) for name in ["room", "menu", "status", "balance", "debug", "visit"]],
       3, 2, "preview.png")
 sheet([("form-" + str(i), forms[i] if args.font else "Form " + str(i + 1)) for i in range(8)],
@@ -38,4 +38,17 @@ sheet([(name,label) for name,label in [("name-setup","なまえ"),("sleep-settin
        ("menu","おせわ"),("menu-more","メニュー")]] if args.font else
       [(name,name) for name in ["name-setup","sleep-setting","menu","menu-more"]],
       2, 2, "docs/gopher-controls.png")
+sheet([(name,label) for name,label in [("room","へや"),("snack","おやつ"),
+       ("petting","なでる"),("debug","なおす")]] if args.font else
+      [(name,name) for name in ["room","snack","petting","debug"]],
+      2, 2, "docs/gopher-play.png")
+sheet([(name,label) for name,label in [("prologue-0","ぷろろーぐ"),("prologue-1","たまご"),
+       ("name-setup","おなまえは？"),("promise","いっしょに やくそく"),
+       ("sleep-setting","ねるじかんの やくそく"),("status","じょうたい")]] if args.font else
+      [(name,name) for name in ["prologue-0","prologue-1","name-setup","promise","sleep-setting","status"]],
+      2, 2, "docs/gopher-onboarding.png")
+sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","おせわ"),
+       ("snack","おやつ"),("night","おやすみ")]] if args.font else
+      [(name,name) for name in ["prologue-1","menu","snack","night"]],
+      2, 2, "docs/gopher-updates.png")
 print("Rendered preview.png and docs/gopher-{room,forms}.png")

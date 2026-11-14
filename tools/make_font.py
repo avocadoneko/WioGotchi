@@ -1,6 +1,6 @@
 """Generate the small bitmap subset used by the firmware (requires Pillow).
-Usage: python make_font.py /path/to/NotoSansCJKjp-Regular.otf
-The Noto glyphs are distributed under FONT-LICENSE.txt (SIL OFL 1.1).
+Usage: python make_font.py /path/to/MPLUSRounded1c-Medium.ttf
+The M PLUS Rounded 1c glyphs are distributed under FONT-LICENSE.txt (SIL OFL 1.1).
 """
 from pathlib import Path
 import sys
@@ -13,7 +13,8 @@ for path in sources:
     if path.name != 'Font.h':
         chars.update(c for c in path.read_text() if ord(c) > 127)
 font = ImageFont.truetype(sys.argv[1], 13)
-lines = ['// Noto Sans CJK JP bitmap subset; see ../FONT-LICENSE.txt.', '#pragma once',
+lines = ['// Rounded bitmap subset derived from M PLUS Rounded 1c Medium.',
+         '// Copyright 2016 The Rounded M+ Project Authors; see ../FONT-LICENSE.txt.', '#pragma once',
          '#include <stdint.h>', 'namespace gopher {',
          'struct Glyph { uint32_t code; uint16_t rows[16]; };', 'static const Glyph glyphs[] = {']
 for char in sorted(chars):

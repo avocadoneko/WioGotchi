@@ -1,13 +1,16 @@
 #pragma once
 #include "Activities.h"
 #include "Social.h"
+#include "NameEditor.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=12;
+// Status has a dedicated room shortcut, so it is omitted from the menu grid.
+inline unsigned menuItem(unsigned position) { return position<7 ? position : position+1; }
 inline const char* menuName(unsigned n) {
-  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","デバッグ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる"};
+  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","なおす","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる"};
   return names[n%MenuCount];
 }
 struct Ui {
@@ -15,19 +18,20 @@ struct Ui {
   int cursor=0, field=0, memory=0;
   uint32_t frame=0, toastAt=0;
   const char* toast=nullptr;
-  char name[17]="gopher";
+  NameEditor name;
   uint16_t bed=23*60, wake=7*60;
   bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
   Intent intent=Intent::None;
   Profile peers[8];
   uint8_t peerCount=0;
   unsigned chosenPeer=0;
+  unsigned prologue=0;
   bool go=true;
   void home() { page=Page::Home; cursor=0; }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; }
-  void openName(const Model& m) { memcpy(name,m.settings.username,17); field=0; page=Page::Name; }
-  void boot(const Model& m) { if(!m.settings.configured) openName(m); }
+  void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; }
+  void boot(const Model& m) { if(!m.settings.configured) { page=Page::Prologue; prologue=0; } }
   void result(Result r,uint32_t now) {
     if(r==Result::Sleeping) say("ねてるよ",now);
     else if(r==Result::Ill) say("バグがいるよ",now);
@@ -37,20 +41,36 @@ struct Ui {
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
     bool confirm=key==Key::Confirm;
     int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
+    if(page==Page::Prologue) {
+      if(key==Key::Back && prologue) --prologue;
+      if(key==Key::Menu || (confirm && prologue==2)) openName(m);
+      else if(confirm) ++prologue;
+      return;
+    }
+    if(page==Page::SleepPromise) {
+      if(confirm || key==Key::Menu) page=Page::Sleep;
+      if(key==Key::Back) openName(m);
+      return;
+    }
     if(page==Page::Name) {
-      if(key==Key::Left || key==Key::Right) field=(field+(key==Key::Left ? 15 : 1))%16;
-      if(key==Key::Up || key==Key::Down) {
-        unsigned length=strlen(name);
-        while(length<unsigned(field)) name[length++]='_';
-        if(!name[field]) { name[field]='a'; name[field+1]=0; }
-        else name[field]=char(33+(name[field]-33+(key==Key::Up ? 1 : 93))%94);
+      name.move(key==Key::Left ? -1 : key==Key::Right ? 1 : 0,
+        key==Key::Up ? -1 : key==Key::Down ? 1 : 0,m.settings.configured);
+      if(key==Key::Back) name.erase();
+      if(confirm) {
+        if(name.focus==NameFocus::Text) name.focus=NameFocus::Keys;
+        else if(name.focus==NameFocus::Tabs) {
+          if(name.group==4) { page=Page::Settings; cursor=0; }
+          else name.focus=NameFocus::Keys;
+        } else if(!name.insert()) say("16もじまでだよ",ms);
       }
-      if(key==Key::Back && name[field]) memmove(name+field,name+field+1,strlen(name+field));
-      if(confirm && validName(name)) {
-        memcpy(m.settings.username,name,17); dirty=true;
-        if(!m.settings.configured) openSleep(m); else { page=Page::Settings; cursor=0; intent=Intent::Radio; }
+      if(key==Key::Menu) {
+        if(!validName(name.value)) say("なまえを いれてね",ms);
+        else {
+          memcpy(m.settings.username,name.value,17); dirty=true;
+          if(!m.settings.configured) { openSleep(m); page=Page::SleepPromise; }
+          else { page=Page::Settings; cursor=0; intent=Intent::Radio; }
+        }
       }
-      if(key==Key::Menu && m.settings.configured) home();
       return;
     }
     if(page==Page::Sleep) {
@@ -69,7 +89,10 @@ struct Ui {
           newGeneration=false; dirty=true; home(); m.discoverEgg();
         }
       }
-      if(key==Key::Back && m.settings.configured) { newGeneration=false; home(); }
+      if(key==Key::Back) {
+        if(m.settings.configured) { newGeneration=false; home(); }
+        else page=Page::SleepPromise;
+      }
       return;
     }
     if(page==Page::Activity) {
@@ -86,6 +109,7 @@ struct Ui {
       return;
     }
     if(page==Page::Visit) { if(key==Key::Back || confirm || key==Key::Menu) intent=Intent::Leave; return; }
+    if(page==Page::Home && key==Key::Back) { page=Page::Status; return; }
     if(key==Key::Back || key==Key::Menu) {
       if(page==Page::Home) { page=Page::Menu; cursor=0; }
       else if(page==Page::MemoryFriends) page=Page::Memories;
@@ -97,33 +121,33 @@ struct Ui {
       return;
     }
     if(page==Page::Menu) {
-      unsigned count=m.pet.stage==Stage::Angel && !m.sleeping() ? MenuCount : MenuCount-1;
+      unsigned count=m.pet.stage==Stage::Angel && !m.sleeping() ? MenuCount-1 : MenuCount-2;
       if(direction) cursor=(cursor+direction+int(count))%count;
       if(!confirm) return;
-      if(cursor<4) {
-        Result r=m.care(Care(cursor)); result(r,ms);
+      unsigned item=menuItem(unsigned(cursor));
+      if(item<4) {
+        Result r=m.care(Care(item)); result(r,ms);
         if(r==Result::Ok || r==Result::Full) {
-          activity.start(r==Result::Full ? Round::Refuse : cursor==3 ? Round::Pet : cursor==2 ? Round::Clean : cursor==1 ? Round::Snack : Round::Feed,ms);
+          activity.start(r==Result::Full ? Round::Refuse : item==3 ? Round::Pet : item==2 ? Round::Clean : item==1 ? Round::Snack : Round::Feed,ms);
           page=Page::Activity; dirty=true;
         }
-      } else if(cursor==4) {
+      } else if(item==4) {
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
         if(!sensorOk) { say("センサーを たしかめてね",ms); return; }
         activity.start(Round::BalanceCountdown,ms); page=Page::Activity;
-      } else if(cursor==5) {
+      } else if(item==5) {
         if(!m.alive() || !m.pet.bugs) { say("バグは いないよ",ms); return; }
         if(m.sleeping()) { result(Result::Sleeping,ms); return; }
         if(m.now<m.pet.nextDebug) { result(Result::Cooldown,ms); return; }
         activity.start(Round::DebugCountdown,ms); page=Page::Activity;
-      } else if(cursor==6) {
+      } else if(item==6) {
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
         if(!social.enabled) { social.enabled=true; intent=Intent::Radio; }
         else intent=Intent::Scan;
         page=Page::Peers; cursor=0; scanning=true;
-      } else if(cursor==7) page=Page::Status;
-      else if(cursor==8) { page=Page::Memories; memory=m.memoryCount ? m.memoryCount-1 : 0; }
-      else if(cursor==9) { page=Page::Friends; cursor=0; }
-      else if(cursor==10) { page=Page::Settings; cursor=0; }
+      } else if(item==8) { page=Page::Memories; memory=m.memoryCount ? m.memoryCount-1 : 0; }
+      else if(item==9) { page=Page::Friends; cursor=0; }
+      else if(item==10) { page=Page::Settings; cursor=0; }
       else openSleep(m,true);
       return;
     }

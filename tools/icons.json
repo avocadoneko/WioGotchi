@@ -8,84 +8,135 @@
       "title": "おにぎり（海苔）",
       "page": "https://dot-illust.net/onigiri_nori/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/onigiri_nori.png",
-      "sha256": "9439344a6d61c22222d2927045b5ef05b81aeae1eb38fff1e4fa736d9f547bf3"
+      "sha256": "9439344a6d61c22222d2927045b5ef05b81aeae1eb38fff1e4fa736d9f547bf3",
+      "key": "Meal"
     },
     {
-      "file": "cookie_round_butter.png",
-      "title": "クッキー（バター）【丸型】",
-      "page": "https://dot-illust.net/cookie_round_butter/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/cookie_round_butter.png",
-      "sha256": "0c80aa872107bd20503d983377a7beeeaeabfd05de0ce62e65175a790977d2ee"
+      "file": "cake_shortcake_cut.png",
+      "title": "ショートケーキ",
+      "page": "https://dot-illust.net/cake_shortcake_cut/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/cake_shortcake_cut.png",
+      "sha256": "09212b2f0df0eea250a5104aa359fb9607a6f655248a182552a51676838d411e",
+      "key": "Snack"
     },
     {
       "file": "baketsu_water.png",
       "title": "バケツ（水あり）",
       "page": "https://dot-illust.net/baketsu_water/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/baketsu_water.png",
-      "sha256": "862fa8b54452e7d910d41766fc17fb6ea8b2a724142bdcc4bd75822f7d174932"
+      "sha256": "862fa8b54452e7d910d41766fc17fb6ea8b2a724142bdcc4bd75822f7d174932",
+      "key": "Clean"
     },
     {
-      "file": "mark_heart_pink_01.png",
-      "title": "ハートマーク【ピンク01】",
-      "page": "https://dot-illust.net/mark_heart_pink_01/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/mark_heart_pink_01.png",
-      "sha256": "678dca006a1b27bb45265fc66901882fb2bb19ba4ef8e49e5195a124d363b4a2"
+      "key": "Pet",
+      "file": "te_right.png",
+      "title": "手（右手）",
+      "page": "https://dot-illust.net/te_right/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/te_right.png",
+      "sha256": "70f539418ff2fd748e24d2a7cf60913b8550a7391a66d8c60780eb8ebec16dc6"
     },
     {
       "file": "beachball.png",
       "title": "ビーチボール",
       "page": "https://dot-illust.net/beachball/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/beachball.png",
-      "sha256": "ba29a6feb6f999ccd35e9e73c367c47ba95236f724819934c8f6af3c364984d0"
+      "sha256": "ba29a6feb6f999ccd35e9e73c367c47ba95236f724819934c8f6af3c364984d0",
+      "key": "Play"
     },
     {
-      "file": "pc_note.png",
-      "title": "ノートパソコン",
-      "page": "https://dot-illust.net/pc_note/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_note.png",
-      "sha256": "641154fb93c8a3ebd2ac62f9a4e801505c261e191653a87e0c94aa43234f49f2"
+      "source": "project",
+      "title": "聴診器（ゲーム用の自作ドット絵）",
+      "key": "Heal"
     },
     {
       "file": "businessbag_brown.png",
       "title": "ビジネスバッグ【ブラウン】",
       "page": "https://dot-illust.net/businessbag_brown/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/businessbag_brown.png",
-      "sha256": "9011df5bb13ec8e8df96675f79fd6a1ea43ed8910eeb9b156696ab7dbeff00a4"
+      "sha256": "9011df5bb13ec8e8df96675f79fd6a1ea43ed8910eeb9b156696ab7dbeff00a4",
+      "key": "Visit"
     },
     {
       "file": "gauge_heart_max.png",
       "title": "ゲージ（ハート/満タン）",
       "page": "https://dot-illust.net/gauge_heart_max/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/gauge_heart_max.png",
-      "sha256": "6359f714957c617048d4e3903bd5bbfa5eb7ffb4b2acdd677d2b405ab412c620"
+      "sha256": "6359f714957c617048d4e3903bd5bbfa5eb7ffb4b2acdd677d2b405ab412c620",
+      "key": "Status"
     },
     {
       "file": "book_open_brown.png",
       "title": "本（開き）【ブラウン】",
       "page": "https://dot-illust.net/book_open_brown/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/book_open_brown.png",
-      "sha256": "5d2298b4b188d15ee79fbb69371ab3240f57b421c560c1588ad903f05eaafbb6"
+      "sha256": "5d2298b4b188d15ee79fbb69371ab3240f57b421c560c1588ad903f05eaafbb6",
+      "key": "Memory"
     },
     {
       "file": "fukidashi_heart_red_white.png",
       "title": "フキダシ（ハート/レッド）【ホワイト】",
       "page": "https://dot-illust.net/fukidashi_heart_red_white/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/fukidashi_heart_red_white.png",
-      "sha256": "19ac6c24551106eb37e976d516493dd8cded50c2706229ac5b29906ed3c90bae"
+      "sha256": "19ac6c24551106eb37e976d516493dd8cded50c2706229ac5b29906ed3c90bae",
+      "key": "Friends"
     },
     {
-      "file": "button_green_on.png",
-      "title": "押しボタン（ON）【グリーン】",
-      "page": "https://dot-illust.net/button_green_on/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/button_green_on.png",
-      "sha256": "d653283fba04dd8d26aaf3f58d0ebdcd9e5729de3df70857081d1a55968b8858"
+      "key": "Settings",
+      "file": "fukidashi_mugon_white.png",
+      "title": "フキダシ（…）【ホワイト】",
+      "page": "https://dot-illust.net/fukidashi_mugon_white/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/fukidashi_mugon_white.png",
+      "sha256": "756bd05e44232c4b688f9168d22086f5e03e2e35394b5739f6e04757d31d81f0"
     },
     {
       "file": "hane_white.png",
       "title": "羽【ホワイト】",
       "page": "https://dot-illust.net/hane_white/",
       "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/hane_white.png",
-      "sha256": "ed5635d7bb53545d2e47de70573e55237a01da54a40956339ff7c95c17cf174f"
+      "sha256": "ed5635d7bb53545d2e47de70573e55237a01da54a40956339ff7c95c17cf174f",
+      "key": "Angel"
+    }
+  ],
+  "extras": [
+    {
+      "file": "pc_note.png",
+      "title": "ノートパソコン",
+      "page": "https://dot-illust.net/pc_note/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_note.png",
+      "sha256": "641154fb93c8a3ebd2ac62f9a4e801505c261e191653a87e0c94aa43234f49f2",
+      "key": "Pc"
+    },
+    {
+      "key": "Sun",
+      "file": "weather_sunny.png",
+      "title": "晴れ",
+      "page": "https://dot-illust.net/weather_sunny/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/weather_sunny.png",
+      "sha256": "d536be18f6b000db41ef55176ad491e1dc57339c6966d683eea402e887bb1262"
+    },
+    {
+      "key": "Moon",
+      "file": "moon_lightyellow.png",
+      "title": "月【ライトイエロー】",
+      "page": "https://dot-illust.net/moon_lightyellow/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/moon_lightyellow.png",
+      "sha256": "68b0211193a95217681c04bef3d95ad99c59c71344c69a1cbea70c0bb8bede47"
+    },
+    {
+      "key": "Cloud",
+      "file": "weather_cloudy_white.png",
+      "title": "曇り【ホワイト】",
+      "page": "https://dot-illust.net/weather_cloudy_white/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/weather_cloudy_white.png",
+      "sha256": "a10bd622f920aaaae72eab9ac4f461316cc52ebb34ce8441c66d9b4dd9cf2e4b"
+    },
+    {
+      "file": "mark_heart_pink_01.png",
+      "title": "ハートマーク【ピンク01】",
+      "page": "https://dot-illust.net/mark_heart_pink_01/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/mark_heart_pink_01.png",
+      "sha256": "678dca006a1b27bb45265fc66901882fb2bb19ba4ef8e49e5195a124d363b4a2",
+      "key": "Heart"
     }
   ]
 }

@@ -1,3 +1,7 @@
+M PLUS Rounded 1c Medium bitmap subset
+Copyright 2016 The Rounded M+ Project Authors.
+Source: https://github.com/google/fonts/tree/main/ofl/mplusrounded1c
+
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.
 
