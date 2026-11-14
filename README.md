@@ -1,134 +1,87 @@
-# WioGotchi — Wio Terminalの育成ゲーム
+# Gopherを育てるゲーム
 
-Wio Terminal本体だけで遊べる、日本語の小さな育成ゲームです。ごはん、なでなで、睡眠、おさかなキャッチでねこを育てます。内蔵ブザーの効果音と、内蔵加速度センサーによる傾き操作に対応しています。
+Wio TerminalでGopherと暮らす育成ゲームの開発版です。ゲーム名は未定です。約6日の成長、お世話、バグ退治、傾きのミニゲーム、夜の睡眠、世代の記録を実装しています。Bluetoothのおでかけも組み込みましたが、2台での実機確認はこれからです。
+
+![画面プレビュー](preview.png)
+
+ファームウェアと同じ描画関数から生成した画面です。今回の版はビルドとPC上の検証までで、本体にはまだ書き込んでいません。
 
 ## 操作
 
-画面を正面から見たときの、上面の3ボタンです。
+最初にユーザー名と、ねる・おきる時刻を設定します。ユーザー名は英数字・記号の1〜16文字です。Wi-Fi接続、時刻の手入力、microSDカードは不要です。
 
-| 操作 | 遊び方 |
+| 操作 | 動作 |
 | --- | --- |
-| 左ボタン（C） | ごはんをあげる |
-| 中央ボタン（B） | 12秒のおさかなキャッチ。もう一度押すと終了 |
-| 右ボタン（A） | ねる／おきる |
-| 本体を左右に傾ける | ミニゲーム中にねこを移動する |
-| 5方向スイッチの左右 | 傾き操作が無効のときにねこを移動する |
-| 5方向スイッチの中央押し込み | なでる。ミニゲーム中は傾きの持ち方を設定し直す |
-| 5方向スイッチの下 | 手動保存 |
-| 5方向スイッチの上 | 効果音のオン／オフ。画面上部の `ON`／`--` でも確認できる |
-| 5方向スイッチの上を1秒長押し | 画面の明るさを100% → 60% → 30% → 10% → 100%の順に切り替える |
+| 上面右 A | メニューを開く／部屋に戻る |
+| 上面中央 B／5方向スイッチ押し込み | 決定 |
+| 上面左 C | 戻る／ミニゲームを終了する |
+| 5方向スイッチ | 項目を選ぶ |
+| 本体を左右に傾ける | バランスゲーム |
+| 内蔵マイクへ1回息を吹く | デバッグ |
 
-最初の魚キャッチでは「まっすぐ持ってね」の間に本体を普段遊ぶ角度で静かに持ち、次に「右に傾けてね」に合わせて右へ少し傾けます。その後は右に傾けると右、左に傾けると左、元の持ち方へ戻すと中央へ動きます。持ち方を設定している間は制限時間が進みません。2回目以降は同じ設定で始まります。持ち方を変えたらミニゲーム中に中央を押し直してください。センサーが認識されない、読み値が異常、または持ち方の設定が12秒で終わらない場合は、左右スイッチで遊べます。
+名前の入力は左右で位置、上下で文字、Cで削除、Bで確定します。睡眠時刻は左右で項目、上下で15分ずつ変更します。
 
-効果音は、ごはん・なでる・ねる／おきる・ミニゲーム開始／終了・魚キャッチ成功・成長で鳴ります。短い電子音で、ねこの録音音声ではありません。音のオン／オフはその起動中だけ有効で、再起動するとオンに戻ります。
+普段は部屋とGopherを大きく表示。「じょうたい」でおなか・けんこう・なつきど・ごきげんを確認できます。お世話は2〜3時間ごとが目安です。寝ている間はお世話不要で、睡眠時刻の変更は世代交代時だけです。
 
-画面の明るさは上方向の長押し1回につき1段階下がり、最も暗い10%の次は100%に戻ります。ホーム画面では変更時の設定を `LCD 60%` のように表示します。短押しの音切替は指を離したときに動き、長押しでは音は切り替わりません。明るさはミニゲーム中や睡眠中でも変更できます。明るさの設定は再起動すると100%に戻ります。
+バランスゲームは3秒待ってから左右に傾け、最長20秒支えます。デバッグは3秒のあと、虫が高く跳ねたところへ10秒以内に1回息を吹きます。0〜2匹飛ばせて、結果にかかわらず次は30分後です。
 
-バックライトはPWMで調整します。効果音が使うTC0と競合しないよう、明るさにはTC1を使います。
+「せってい」から音、自動消灯、明るさ、通信、ユーザー名を変更できます。自動消灯ありなら1分で画面が消え、どれかのボタンで部屋に戻ります。復帰に使った押し込みはお世話として扱いません。消灯中も育成と保存は続きます。
 
-ボタン・5方向スイッチを1分間操作しないと、自動で画面が消えます。どれかのボタンや5方向スイッチを押すと、消灯前に選んだ明るさで復帰します。復帰のための操作は、長押しも含めて画面を戻すだけに使い、すべてのボタンを離すまでお世話・音切替・明るさ変更は行いません。画面が消えている間も育成と自動保存は続きます。本体の傾きやUSB診断は消灯タイマーをリセットしません。
+## おとなの姿
 
-まんぷく・ごきげん・げんきが一定以上の時間を積み重ねると、2分で「わかねこ」、合計10分で「おとなねこ」に育ちます。ねると元気が回復します。お世話不足でも死にません。電源OFFの間は時間が進みません。
+![8種類のGopher](docs/gopher-forms.png)
 
-## microSDと保存
+育て方で候補を絞り、そこに少し運が加わります。ドラゴーファーは平均10世代に1回程度を目指す特別な姿です。現在の確率は仮調整で、実際の育て方の分布で変わります。
 
-- SDなしでも起動できます。この場合、電源を切ると最初からになります。
-- 公式仕様ではmicroSDは最大16GB。まずFAT32の16GB以下のカードを使ってください。ゲーム自体に必要なデータ容量はごくわずかです。
-- 電源を切ってから本体のmicroSDスロットへ直接挿し、再起動します。PC用カードリーダーは本体で遊ぶだけなら不要です。
-- このプログラムはカードをフォーマットしません。既存の写真なども削除しません。
-- 起動時にSDを認識すると「SD OK」と表示します。15秒ごと、睡眠切替時、ミニゲーム終了時、手動保存時に保存します。
-- 画面の「保存中」が消えた後に電源を切ってください。手動保存後の「保存できたにゃ！」も目安です。自動保存だけの場合、最後の約15秒は戻ることがあります。
-- カードのルートに `/neko-pocket-0.sav` と `/neko-pocket-1.sav` を交互に書きます。CRC付きの最新の正常データから再開します。
-- 片方の保存中に電源が落ちても、もう片方からの復元を試します。ただしカード自体の破損やFATの破損まで保証するものではありません。
-- 保存データが両方とも壊れている／非対応形式の場合は「保存エラー」と表示し、自動上書きを止めます。復旧用にカードのファイルをPCへコピーして確認してください。
-- カードを抜き差しするときは電源を切ります。途中で挿しても、その起動中には読み込み直しません。
+決めたことは [仕様書](docs/requirements.md)、実装範囲と確認状況は [検証記録](docs/validation.md) にまとめています。
 
-## ビルド
+## 保存と時刻
 
-Arduino IDEの追加ボードマネージャーURL:
+本体内の4MB SPIフラッシュの末尾256KBへ、CRC付きの8スロットを順番に保存します。完了印を最後に書き、保存中断や破損時は前の正常な記録へ戻ります。既知のゲームデータか空白の領域だけを使い、別のデータがある領域は消去しません。保存失敗時は画面右上に `!` が出ます。
 
-```text
-https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
-```
+お世話・設定変更後と5分ごとに保存します。突然の電源断で直近の最大約5分が戻ることがあります。直近128世代、累計64人分の交流相手を保持します。世代が上限に達したら古い世代から入れ替わります。相手が上限に達しても既存の記録は保持しますが、新しい相手は記録できません。
 
-1. `Seeed SAMD Boards` 1.8.6をインストールし、ボードは `Seeeduino Wio Terminal` を選択します。
-2. 公式の[Seeed_Arduino_FS](https://github.com/Seeed-Studio/Seeed_Arduino_FS)、[Seeed_Arduino_SFUD](https://github.com/Seeed-Studio/Seeed_Arduino_SFUD)、[Seeed_Arduino_LIS3DHTR](https://github.com/Seeed-Studio/Seeed_Arduino_LIS3DHTR)をZIPライブラリとしてインストールします。LCDライブラリはボードパッケージ付属のものを使います。
-3. `NekoPocket/NekoPocket.ino` を開き、ビルドします。フォントと絵はコードに含まれるのでSDに素材を入れる作業は不要です。
-4. シリアルポートを選び書き込みます。現在本体にあるスケッチは置き換わります。
+RTCを使い、初回の時刻は日本時間でのビルド日時から開始します。**書き込む直前にビルドしてください。** Wi-Fi同期や手入力を使わないため、完全な電源断でRTCが失われた場合は保存時刻から再開します。電源OFF中の経過時間は保証しません。実時間の睡眠・育成を続ける場合は給電を続け、自動消灯を使います。
 
-Arduino CLIのFQBNは `Seeeduino:samd:seeed_wio_terminal` です。
+旧ねこ版のSD保存は移行せず、新しいゲームとして始まります。旧版の実機確認記録は [以前の記録](docs/legacy-neko.md) に残しています。
 
-このフォルダのルートから再ビルド:
+## ビルドと確認
+
+Arduino CLI、Python 3.9以上、C++11コンパイラを使用します。プレビューのPNG生成だけPillowが必要です。生成済みのフォント・ドット絵を使うため、ファームウェアのビルドに画像ツールは不要です。
 
 ```sh
-arduino-cli compile \
-  --fqbn Seeeduino:samd:seeed_wio_terminal \
-  --build-path build \
-  --output-dir firmware \
-  NekoPocket
+arduino-cli core update-index --additional-urls https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+arduino-cli core install Seeeduino:samd@1.8.6 --additional-urls https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+python3 tools/dev.py deps
+python3 tools/dev.py test
+python3 tools/dev.py build
 ```
 
-このPCで以前の会話中に用意した環境は `/Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/` にあります。その環境を使う場合は、このフォルダのルートから次を実行します。
+`deps` はSeeed公式ライブラリの固定バージョンをArduino配布元から取得し、SHA-256を検証します。展開先はGit管理外の `.arduino/libraries/` です。ビルド対象は `Gopher/Gopher.ino`、生成物は `firmware/Gopher.ino.bin` です。スクリプトは本体へ書き込みません。
+
+既存のArduino CLI環境を使う場合:
 
 ```sh
-/Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/tools/arduino-cli compile \
-  --config-file /Users/natsuho.ide/Documents/Codex/2026-11-14/w/work/arduino-cli.yaml \
-  --fqbn Seeeduino:samd:seeed_wio_terminal \
-  --build-path build/arduino \
-  --output-dir build/firmware \
-  NekoPocket
+python3 tools/dev.py build --cli /path/to/arduino-cli --config /path/to/arduino-cli.yaml
+python3 tools/dev.py preview --font /path/to/NotoSansCJKjp-Regular.otf
 ```
 
-コードとGit履歴は「Wio Terminalで育成ゲームを作る」の会話で作成した `outputs/neko-pocket/` から取り込んでいます。Arduinoのスケッチ名とフォルダ名は `NekoPocket` のままです。
+`--font` を省略すると画像シートの見出しだけ英語になります。日本語のゲーム画面は同じです。フォントを追加した場合は `python3 tools/make_font.py /path/to/NotoSansCJKjp-Regular.otf` で再生成します。ライセンスは [FONT-LICENSE.txt](FONT-LICENSE.txt) を参照してください。
 
-## 開発用の確認
+BluetoothにはrpcBLE対応のRTL8720DNファームウェアが必要です。無線側の更新や2台の組み合わせ確認は今回行っていません。Wi-Fiによる接続・同期処理はありません。[Seeed公式Bluetooth案内](https://wiki.seeedstudio.com/Wio-Terminal-Bluetooth-Overview/)
 
-```sh
-clang++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  tests/game_test.cpp -o /tmp/neko-game-test
-/tmp/neko-game-test
-clang++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  tests/display_idle_test.cpp -o /tmp/neko-display-idle-test
-/tmp/neko-display-idle-test
-clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
-/tmp/neko-render /tmp/neko-preview
-```
+USBシリアル115200bpsで `S` を送ると状態JSON、`P` を送ると320×240の画面PPMを返します。診断で育成状態は変更しません。
 
-`tests/render_preview.cpp` は実機と同じ描画関数を使い、ホーム・成長後・睡眠・ミニゲームのPPM画像を生成します。`preview.png` はその4画面の確認画像です。
+## コードの構成
 
-フォントを追加する場合はPillowとNoto Sans CJK JP Regularを用意し、`tools/make_font.py` を実行します。生成済みフォントのライセンスは `FONT-LICENSE.txt` を参照してください。
+| ファイル | 役割 |
+| --- | --- |
+| `Gopher/Model.h` | 育成、時間、病気、進化、履歴 |
+| `Gopher/Ui.h` | メニュー、入力、画面遷移 |
+| `Gopher/Render.h` / `Art.h` | 日本語UI、部屋、ドット絵としぐさ |
+| `Gopher/Activities.h` | バランス、息の検出、活動量 |
+| `Gopher/Social.h` / `Bluetooth.h` | 交流のルール、BLE通信 |
+| `Gopher/Journal.h` / `Hardware.h` | 中断に備えた保存、RTC、実機入出力 |
+| `Gopher/Gopher.ino` | 各機能を接続する本体側ループ |
 
-シリアル115200bpsで `S` を送ると状態JSON、`P` を送ると画面バッファのPPM画像を出力します。診断コマンドで育成データは変更されません。
-
-状態JSONの `displayAsleep` は画面の自動消灯、`idleMs` は最後のボタン操作からの時間、`brightness` は実際のバックライト設定（消灯中は0）です。`care` と `sound` では、復帰操作でお世話や音切替が起きていないことを確認できます。
-
-## 参考
-
-- [Seeed公式：Wio Terminalの導入・ボード・画面・スイッチ](https://wiki.seeedstudio.com/Wio-Terminal-Getting-Started/)
-- [Seeed公式：microSDの対応容量と形式](https://wiki.seeedstudio.com/Wio-Terminal-FS-Overview/)
-- [Seeed公式：内蔵ブザー](https://wiki.seeedstudio.com/Wio-Terminal-Buzzer/)
-- [Seeed公式：内蔵加速度センサー](https://wiki.seeedstudio.com/Wio-Terminal-IMU-Basic/)
-- [Seeed公式：画面とバックライトの明るさ制御](https://wiki.seeedstudio.com/Wio-Terminal-LCD-Basic/#controlling-brightness-of-the-lcd-backlight)
-- Amazon候補：[SanDisk Ultra microSDHC 16GB SDSQUNS-016G](https://www.amazon.co.jp/dp/B074B4P7KD)。2026年11月14日確認時は2,187円・在庫あり。実機でこの型番の動作確認はしていません。
-
-## 確認範囲
-
-成長・睡眠・値の上限下限・全ビットの保存破損検出・ボタンのチャタリング・タイマー周回はホスト上でテスト済み。日本語と4画面の描画は画像で確認済み。Seeed SAMD 1.8.6でビルド済み。
-
-2026年11月14日、接続されたWio Terminal（ATSAMD51x19）のアプリ領域 `0x4000` へ97,872バイトを書き込み、BOSSAの `Verify successful` を確認して再起動しました。元のアプリ領域507,904バイトは `firmware/before-neko-application.bin` にバックアップしています（Git管理対象外）。ブートローダーは変更していません。バックアップからの復元は未検証です。
-
-初版の再起動後、ユーザーが実機でねこの表示を確認しました。初版書き込み直後は診断用シリアルポートに接続できませんでしたが、後のUSB抜き差しで再接続できました。
-
-効果音・傾き操作の更新版はSeeed SAMD 1.8.6でビルド済みです。傾きの持ち方設定・センサー軸や符号が変わった場合の左右操作・中立位置の手ぶれ・不正なセンサー値はホスト上のテストを通過しています。
-
-2026年11月14日、更新版102,832バイトを同じWio Terminalへ書き込み、`Verify successful` を確認して再起動しました。USB診断でゲーム名・SD未挿入・保存エラーなしを取得し、時間とフレーム数が進むことを確認しました。実機の画面バッファを `device-screen.png` に保存して、日本語・ねこ・音オン表示を確認しています。実際の効果音・傾き操作・SD読み書きは未確認です。
-
-その後、ゲーム名と画面タイトルを `WioGotchi` に変更しました。名称変更版はビルドとプレビュー画像の確認まで完了しています。本体がUSB接続されていないため未書き込みです。`device-screen.png` は名称変更前の実機記録で、`preview.png` が現在のタイトルです。既存の保存データを引き継ぐため、保存ファイル名と保存形式は維持しています。
-
-明るさ調整を追加した版は、短押しと長押しの分離・長押しの1回だけの発火・チャタリング・時刻の周回をホスト上でテストし、Seeed SAMD 1.8.6でビルド済みです。
-
-2026年11月14日、明るさ調整版103,456バイトを同じWio Terminalのアプリ領域 `0x4000` へ書き込み、`Verify successful` を確認して再起動しました。USB診断で `wiogotchi-v1`、明るさの設定値が60%から30%へ変化すること、ゲームの時間とフレーム数が進むこと、保存エラーがないことを確認しています。SDは未挿入でした。実際の明るさの見え方と、調光中の効果音は未確認です。
-
-2026年11月14日、自動消灯版を書き込み、無操作59,882msでは画面オン、60,391msでは `displayAsleep: true`・明るさ0となることをUSB診断で確認しました。消灯中もゲームの時間とフレーム数が進むことを確認し、ユーザーがボタン操作で画面が戻ることを確認しています。消灯境界・タイマー更新・復帰操作の抑止・長押し・時刻の周回はホスト上でもテスト済みです。SD未挿入のため、消灯中のSD保存は実機未確認です。
-
-続けて左上の `WioGotchi` の `W` と `i` が重なる字間を修正しました。最終版103,888バイトを本体へ書き込み、`Verify successful` と再起動後のゲーム動作、画面バッファ上でタイトルが重ならず読めることを確認しています。`preview.png` も現在の字間に更新しています。
+細かな回復量・閾値は仮調整です。息の感度、傾きの軸・難しさ、BLEの安定性、実際に6日間遊んだ感触は実機で調整します。

@@ -1,0 +1,36 @@
+#include "canvas.h"
+#include "../Gopher/Render.h"
+using namespace gopher;
+int main(int argc,char** argv) {
+  std::string root=argc>1 ? argv[1] : "build/gopher";
+  Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
+  m.pet.stage=Stage::Baby; m.pet.born=m.now-2*Day;
+  Ui ui; ui.frame=50; Social social; Activity activity;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-room.ppm").c_str());
+  for(unsigned i=0;i<8;++i) {
+    m.pet.stage=Stage::Adult; m.pet.form=Form(i);
+    render(canvas,m,ui,social,activity,1000); canvas.save((root+"-form-"+std::to_string(i)+".ppm").c_str());
+  }
+  m.pet.form=Form::Dere; ui.page=Page::Status;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-status.ppm").c_str());
+  ui.page=Page::Menu; ui.cursor=3;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu.ppm").c_str());
+  ui.page=Page::Home; m.now=20000*Day+23*Hour;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-night.ppm").c_str());
+  m.now=20000*Day+12*Hour; m.pet.bugs=3; ui.page=Page::Activity;
+  activity.start(Round::Debug,0);
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-debug.ppm").c_str());
+  activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
+  activity=Activity(); m.pet.bugs=0; ui.page=Page::Visit;
+  social.phase=VisitPhase::Visiting; social.peer.id=2; strcpy(social.peer.name,"friend");
+  social.peer.form=Form::Maru; social.peer.stage=Stage::Adult; social.peer.color=2;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-visit.ppm").c_str());
+  social.phase=VisitPhase::Idle; m.die(Cause::Age); ui.page=Page::Memories;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-memory.ppm").c_str());
+  ui.openSleep(m); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sleep-setting.ppm").c_str());
+  for(unsigned i=0;i<6;++i) {
+    m.pet.stage=Stage::Baby; m.pet.color=i; ui.home();
+    render(canvas,m,ui,social,activity,1000); canvas.save((root+"-color-"+std::to_string(i)+".ppm").c_str());
+  }
+}

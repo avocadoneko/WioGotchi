@@ -1,0 +1,203 @@
+#include <TFT_eSPI.h>
+#include <LIS3DHTR.h>
+#include "Hardware.h"
+#include "Bluetooth.h"
+#include "Render.h"
+#include "Backlight.h"
+#include "Audio.h"
+
+using namespace gopher;
+TFT_eSPI lcd;
+TFT_eSprite screen(&lcd);
+Model model;
+Ui ui;
+Social social;
+Activity activity;
+Motion motion;
+Clock gameClock;
+FlashBackend flash;
+Journal<FlashBackend> journal(flash,4*1024*1024-8*32768);
+Bluetooth radio;
+LIS3DHTR<TwoWire> accelerometer;
+Backlight backlight;
+Audio audio;
+DisplayIdle idle;
+Button keys[8];
+const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN,WIO_5S_PRESS,WIO_KEY_C,WIO_KEY_B,WIO_KEY_A};
+const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Confirm,Key::Menu};
+uint32_t frameAt=0,sensorAt=0,saveAt=0,beatAt=0;
+uint32_t observedGeneration=0;
+Stage advertisedStage=Stage::Waiting;
+bool ready=false,storageReady=false;
+float tiltX=0;
+
+void TC1_Handler() { backlight.interrupt(); }
+
+void saveGame() {
+  ui.saveError=!storageReady || !journal.save(model);
+  if(!ui.saveError) ui.dirty=false;
+  saveAt=millis();
+}
+void finishDebug(float accuracy,uint32_t ms) {
+  activity.result=model.debugHit(model.sleeping() || !model.alive() ? 0 : accuracy);
+  model.pet.nextDebug=model.now+1800;
+  activity.round=Round::Result; activity.started=ms; activity.balanceResult=false;
+  ui.dirty=true;
+}
+void finishBalance(uint32_t ms) {
+  uint32_t score=uint32_t(activity.balance.seconds*1000);
+  model.played(score); activity.result=score/1000;
+  activity.round=Round::Result; activity.started=ms; activity.balanceResult=true;
+  ui.dirty=true;
+}
+void runActivity(uint32_t ms) {
+  if(activity.round==Round::None) return;
+  if(activity.counting()) {
+    if(activity.round==Round::BalanceCountdown && ui.sensorOk) { activity.center+=tiltX; ++activity.samples; }
+    if(activity.round==Round::DebugCountdown) activity.breath.calibrate(microphoneEnvelope());
+    if(elapsed(ms,activity.started,3000)) {
+      bool debugging=activity.round==Round::DebugCountdown;
+      if(debugging && model.startDebug()!=Result::Ok) { activity=Activity(); ui.home(); return; }
+      // Reserve the retry time before the attempt so a reboot cannot retry it.
+      if(debugging) { saveGame(); ms=millis(); }
+      if(!debugging && activity.samples) activity.center/=activity.samples;
+      activity.round=debugging ? Round::Debug : Round::Balance; activity.started=activity.updated=ms;
+    }
+  } else if(activity.round==Round::Balance) {
+    if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms); return; }
+    float dt=float(uint32_t(ms-activity.updated))/1000; activity.updated=ms;
+    activity.balance.update((tiltX-activity.center)*2.4f,dt);
+    if(activity.balance.done()) finishBalance(ms);
+  } else if(activity.round==Round::Debug) {
+    if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }
+    if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(debugAccuracy(float(ms-activity.started)/1000),ms);
+  } else if(elapsed(ms,activity.started,activity.round==Round::Evolution ? 3500 : 2200)) { activity=Activity(); ui.home(); }
+}
+void handleIntent(uint32_t ms) {
+  Intent intent=ui.intent; ui.intent=Intent::None;
+  if(intent==Intent::None) return;
+  if(intent==Intent::Radio) {
+    if(!social.enabled && social.phase!=VisitPhase::Idle) { radio.send(social.packet(model,MessageKind::Leave)); social.end(model); }
+    radio.setEnabled(social.enabled,model);
+    if(ui.page==Page::Peers && social.enabled) intent=Intent::Scan;
+  }
+  if(intent==Intent::Scan) {
+    ui.scanning=true; render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0);
+    ui.peerCount=radio.scan(ui.peers,model.id); ui.scanning=false; ui.cursor=0;
+  } else if(intent==Intent::Invite) {
+    if(!radio.connect(ui.chosenPeer) || !radio.send(social.packet(model,MessageKind::Invite))) {
+      social.end(model); radio.disconnect(); radio.advertise(model); ui.home(); ui.say("つながらなかったよ",ms);
+    }
+  } else if(intent==Intent::Accept) radio.send(social.packet(model,MessageKind::Accept));
+  else if(intent==Intent::Reject || intent==Intent::Leave) {
+    radio.send(social.packet(model,intent==Intent::Reject ? MessageKind::Reject : MessageKind::Leave));
+    social.end(model); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true;
+  }
+}
+void updateSocial(uint32_t ms) {
+  if(!social.enabled) return;
+  VisitPhase old=social.phase;
+  Message incoming;
+  while(radio.receive(incoming)) {
+    if(incoming.kind==MessageKind::Invite && activity.round!=Round::None) continue;
+    bool previouslyIdle=social.phase==VisitPhase::Idle;
+    if(!social.receive(model,incoming)) continue;
+    if(incoming.kind==MessageKind::Accept) radio.send(social.packet(model,MessageKind::Ready));
+    if(previouslyIdle && social.phase==VisitPhase::Incoming) { ui.page=Page::Incoming; idle.notify(ms); }
+  }
+  Message goodbye=social.packet(model,MessageKind::Leave);
+  bool recorded=social.recorded;
+  social.tick(model);
+  if(!recorded && social.recorded) ui.dirty=true;
+  if(radio.lost() && social.phase!=VisitPhase::Idle) social.end(model);
+  if(old!=VisitPhase::Idle && social.phase==VisitPhase::Idle) { radio.send(goodbye); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true; }
+  if(social.phase!=VisitPhase::Idle && elapsed(ms,beatAt,1000)) { beatAt=ms; radio.send(social.packet(model,MessageKind::Beat)); }
+  if(social.phase==VisitPhase::Visiting) ui.page=Page::Visit;
+  if(advertisedStage!=model.pet.stage || observedGeneration!=model.generation) {
+    advertisedStage=model.pet.stage; observedGeneration=model.generation; radio.advertise(model);
+  }
+}
+void input(uint32_t ms) {
+  bool presses[8], down=false;
+  for(unsigned i=0;i<8;++i) { presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms); down|=keys[i].stable; }
+  bool wasAsleep=idle.asleep;
+  bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured);
+  if(wasAsleep && !idle.asleep) { ui.home(); model.discoverEgg(); }
+  if(allow) for(unsigned i=0;i<8;++i) if(presses[i]) ui.key(actions[i],model,social,activity,ms);
+}
+void notifications(uint32_t ms) {
+  if(model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured) return;
+  uint8_t events=model.takeEvents();
+  if(!events) return;
+  if(idle.asleep) ui.home();
+  idle.notify(ms); ui.dirty=true;
+  if(events&(Evolved|Hatched)) { activity.start(Round::Evolution,ms); ui.page=Page::Activity; }
+  if(events&Died) { activity=Activity(); ui.home(); }
+  if(model.settings.sound) audio.play(events&(Evolved|Hatched) ? Sound::Grow : events&Died ? Sound::Sleep : Sound::Start,ms);
+}
+void diagnostics() {
+  if(!Serial.available()) return;
+  char command=Serial.read();
+  if(command=='S') {
+    Serial.print("{\"game\":\"gopher-v2\",\"stage\":"); Serial.print(unsigned(model.pet.stage));
+    Serial.print(",\"generation\":"); Serial.print(model.generation);
+    Serial.print(",\"clock\":"); Serial.print(model.now);
+    Serial.print(",\"health\":"); Serial.print(model.pet.health);
+    Serial.print(",\"bugs\":"); Serial.print(model.pet.bugs);
+    Serial.print(",\"displayAsleep\":"); Serial.print(idle.asleep ? "true" : "false");
+    Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
+    Serial.print(",\"storageOk\":"); Serial.print(storageReady && !ui.saveError ? "true" : "false");
+    Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
+    Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
+  }
+  if(command=='P') {
+    Serial.print("P6\n320 240\n255\n"); uint8_t row[320*3];
+    for(int y=0;y<240;++y) {
+      for(int x=0;x<320;++x) { uint16_t color=screen.readPixel(x,y); row[x*3]=((color>>11)&31)*255/31; row[x*3+1]=((color>>5)&63)*255/63; row[x*3+2]=(color&31)*255/31; }
+      Serial.write(row,sizeof(row));
+    }
+  }
+}
+void setup() {
+  Serial.begin(115200); analogReadResolution(12); pinMode(WIO_MIC,INPUT);
+  for(auto pin:pins) pinMode(pin,INPUT_PULLUP);
+  lcd.begin(); lcd.setRotation(3); backlight.begin(); audio.begin();
+  screen.setColorDepth(8); ready=screen.createSprite(320,240)!=nullptr;
+  if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
+  storageReady=flash.begin();
+  bool loaded=storageReady && journal.load(model);
+  if(!loaded) model=Model();
+  uint32_t now=gameClock.begin(loaded ? model.now : 0);
+  if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
+  model.advance(now);
+  accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
+  if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
+  ui.boot(model); idle.begin(millis()); saveAt=millis();
+  if(model.settings.configured) model.discoverEgg();
+  render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
+}
+void loop() {
+  if(!ready) { delay(100); return; }
+  uint32_t ms=millis();
+  audio.enabled=model.settings.sound && !model.sleeping(); audio.update(ms);
+  if(!audio.enabled) audio.stop();
+  input(ms);
+  if(elapsed(ms,sensorAt,40)) {
+    sensorAt=ms;
+    if(ui.sensorOk) {
+      float x=accelerometer.getAccelerationX(),y=accelerometer.getAccelerationY(),z=accelerometer.getAccelerationZ();
+      if(isfinite(x)&&isfinite(y)&&isfinite(z)) { tiltX=x; if(!activity.game() && !activity.debugging()) motion.sample(x,y,z); }
+      else ui.sensorOk=false;
+    }
+  }
+  uint32_t now=gameClock.now();
+  bool moving=now/60!=model.now/60 ? motion.minute() : false;
+  model.advance(now,moving,social.phase==VisitPhase::Visiting);
+  if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
+  runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
+  uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
+  if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
+  if((ui.dirty || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,1000)) saveGame();
+  if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
+  diagnostics(); delay(2);
+}

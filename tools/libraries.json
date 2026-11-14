@@ -1,0 +1,22 @@
+[
+  {
+    "archive": "Seeed_Arduino_rpcBLE-1.0.0.zip",
+    "sha256": "3291930d20785aa0798ea41ee2f0c0c91a27d593bd0a26394fa2469c26a0f75c"
+  },
+  {
+    "archive": "Seeed_Arduino_rpcUnified-2.1.4.zip",
+    "sha256": "9f9081ff69966f9a29335b497d6e3f524306cea44adf6441cc1f5744c4ab0f97"
+  },
+  {
+    "archive": "Seeed_Arduino_RTC-2.0.0.zip",
+    "sha256": "2d02943b469715c8ca62a2004c2a03fe185f1669d917b4de26f39de9bd70361e"
+  },
+  {
+    "archive": "Seeed_Arduino_SFUD-2.0.2.zip",
+    "sha256": "5370262d474fabeea7dd77f000ed7b5d7d491eecfb736575b9427abb3653e834"
+  },
+  {
+    "archive": "Grove_3_Axis_Digital_Accelerometer_2g_to_16g_LIS3DHTR-1.2.4.zip",
+    "sha256": "67abbad3353a053436c44643a2af932835e1409db9031a095ddd8bec47daa39e"
+  }
+]

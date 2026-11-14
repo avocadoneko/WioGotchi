@@ -1,4 +1,5 @@
 build/
+.arduino/
 .DS_Store
 *.ppm
 firmware/before-neko-application.bin

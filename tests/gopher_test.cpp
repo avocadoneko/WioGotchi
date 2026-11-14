@@ -1,0 +1,205 @@
+#include "../Gopher/Ui.h"
+#include "../Gopher/Journal.h"
+#include <cassert>
+#include <cstdio>
+#include <vector>
+using namespace gopher;
+static Model baby(uint32_t hour=8) {
+  Model m; m.begin(20000*Day+hour*Hour,12345,1); m.settings.configured=1;
+  m.pet.stage=Stage::Baby; m.pet.born=m.now; return m;
+}
+static void careDay(Model& m,unsigned days) {
+  uint32_t end=m.now+days*Day;
+  while(m.now<end && m.alive()) {
+    if(!m.sleeping()) {
+      m.care(Care::Meal); m.care(Care::Clean); m.care(Care::Pet); m.played(20000);
+    }
+    m.advance(m.now+Hour,true);
+  }
+}
+struct MemoryFlash {
+  std::vector<uint8_t> bytes=std::vector<uint8_t>(8*32768,255);
+  int writesLeft=-1;
+  bool read(uint32_t at,void* data,size_t n) { if(at+n>bytes.size()) return false; memcpy(data,bytes.data()+at,n); return true; }
+  bool erase(uint32_t at,size_t n) { if(at+n>bytes.size()) return false; memset(bytes.data()+at,255,n); return true; }
+  bool write(uint32_t at,const void* data,size_t n) {
+    if(writesLeft==0) return false;
+    if(writesLeft>0) --writesLeft;
+    if(at+n>bytes.size()) return false;
+    const uint8_t* p=static_cast<const uint8_t*>(data);
+    for(size_t i=0;i<n;++i) bytes[at+i]&=p[i]; return true;
+  }
+};
+int main() {
+  assert(sleepError(20*60,4*60)==SleepError::None);
+  assert(sleepError(60,7*60)==SleepError::None);
+  assert(sleepError(20*60,8*60)==SleepError::None);
+  assert(sleepError(60,4*60)==SleepError::TooShort);
+  assert(sleepError(20*60,9*60)==SleepError::TooLong);
+  assert(sleepError(2*60,8*60)==SleepError::BedLate);
+  assert(sleepError(23*60,10*60)==SleepError::WakeLate);
+  assert(sleepError(19*60,8*60)==SleepError::Early);
+  assert(validName("avocadoneko-1") && !validName("") && !validName("bad name") && !validName("abcdefghijklmnopq"));
+  char unterminated[17]; memset(unterminated,'x',sizeof(unterminated)); assert(!validName(unterminated));
+  {
+    Model m; m.begin(20000*Day+8*Hour,12,1); m.settings.configured=1;
+    m.advance(m.now+Hour); assert(m.pet.stage==Stage::Egg);
+    m.discoverEgg(); m.advance(m.now+599); assert(m.pet.stage==Stage::Egg);
+    m.advance(m.now+1); assert(m.pet.stage==Stage::Baby);
+    unsigned color=m.pet.color; careDay(m,3); assert(m.pet.stage==Stage::Adult && m.pet.color==color);
+    assert(!m.setSleep(22*60,7*60));
+    careDay(m,3); assert(m.pet.stage==Stage::Angel && m.memoryCount==1 && m.memories[0].cause==Cause::Age);
+    assert(m.setSleep(22*60,7*60)); m.nextGeneration(); uint32_t left=m.now;
+    m.advance(left+1799); assert(m.pet.stage==Stage::Waiting);
+    m.advance(left+1800); assert(m.pet.stage==Stage::Egg && !m.pet.eggFound);
+    m.advance(m.now+Hour); assert(m.pet.stage==Stage::Egg);
+    m.discoverEgg(); m.advance(m.now+600); assert(m.pet.stage==Stage::Baby && m.generation==2);
+  }
+  {
+    Model m=baby(); uint32_t started=m.now;
+    while(m.alive() && m.now-started<16*Hour) m.advance(m.now+60);
+    assert(!m.alive()); uint32_t lived=m.now-started;
+    assert(lived>=10*Hour && lived<=14*Hour);
+    Model adult=baby(); adult.pet.stage=Stage::Adult; adult.pet.born=adult.now-3*Day;
+    uint32_t a=adult.now;
+    while(adult.alive() && adult.now-a<16*Hour) adult.advance(adult.now+60);
+    assert(!adult.alive() && adult.now-a>=10*Hour);
+  }
+  {
+    Model quiet=baby(23),moving=quiet; quiet.pet.bugs=moving.pet.bugs=2;
+    quiet.pet.health=moving.pet.health=5000;
+    quiet.pet.food=moving.pet.food=3000;
+    quiet.advance(quiet.now+8*Hour,false); moving.advance(moving.now+8*Hour,true);
+    assert(quiet.pet.poop==0 && quiet.pet.food>=2900 && quiet.pet.bugs==2);
+    quiet.advance(quiet.now+60); moving.advance(moving.now+60);
+    assert(quiet.pet.health>moving.pet.health && quiet.pet.bugs==2);
+    assert(quiet.care(Care::Meal)==Result::Ill && quiet.care(Care::Snack)==Result::Ill);
+    assert(quiet.care(Care::Pet)==Result::Ok);
+    Model sleeping=baby(23); sleeping.pet.poop=1; int bond=sleeping.pet.bond;
+    assert(sleeping.care(Care::Clean)==Result::Sleeping);
+    sleeping.advance(sleeping.now+Hour); assert(sleeping.pet.poop==1 && sleeping.pet.bond==bond);
+    Model visiting=baby(); int food=visiting.pet.food,health=visiting.pet.health;
+    visiting.advance(visiting.now+180,false,true);
+    assert(visiting.pet.food==food && visiting.pet.health==health && !visiting.pet.poop);
+  }
+  {
+    Model m=baby(); m.pet.food=10000;
+    assert(m.care(Care::Meal)==Result::Full && m.care(Care::Snack)==Result::Ok);
+    assert(m.pet.food==10000 && m.pet.health<10000);
+    for(int i=0;i<10;++i) m.care(Care::Snack);
+    m.advance(m.now+60); assert(m.pet.bugs==3);
+    assert(m.startDebug()==Result::Ok); m.debugHit(0); assert(m.pet.bugs==3);
+    assert(m.startDebug()==Result::Cooldown);
+    m.advance(m.now+1800); assert(m.startDebug()==Result::Ok); assert(m.debugHit(0.6f)==1 && m.pet.bugs==2);
+    m.pet.joy=1000; int before=m.pet.bond; m.care(Care::Pet); int gain=m.pet.bond-before;
+    before=m.pet.bond; m.care(Care::Pet); assert(m.pet.bond-before<gain);
+    m.pet.bugs=1; m.debugHit(0.6f); m.pet.health=2000; m.pet.food=m.pet.joy=8000; m.pet.poop=0;
+    m.advance(m.now+60); assert(m.pet.health>2000);
+  }
+  {
+    Model a=baby(),b=baby(); b.id=2; strcpy(b.settings.username,"friend");
+    Social sa,sb; sa.enabled=sb.enabled=true;
+    assert(sa.invite(a,Social::profile(b),true,42));
+    assert(sb.receive(b,sa.packet(a,MessageKind::Invite)) && sb.phase==VisitPhase::Incoming);
+    assert(sb.accept(b)); assert(sa.receive(a,sb.packet(b,MessageKind::Accept)));
+    assert(sb.receive(b,sa.packet(a,MessageKind::Ready)));
+    assert(sa.phase==VisitPhase::Visiting && sb.phase==VisitPhase::Visiting);
+    for(int i=1;i<=30;++i) {
+      ++a.now; ++b.now;
+      sa.receive(a,sb.packet(b,MessageKind::Beat)); sb.receive(b,sa.packet(a,MessageKind::Beat));
+      sa.tick(a); sb.tick(b);
+      if(i<30) assert(!sa.recorded);
+    }
+    assert(sa.recorded && sb.recorded && a.friends[0].total==1 && b.friends[0].total==1);
+    assert(a.pet.outings==1 && b.pet.outings==0);
+    unsigned joy=a.pet.joy; sa.end(a); sb.end(b); assert(a.pet.joy>=int(joy));
+    a.recordVisit(2,"renamed"); assert(a.friendCount==1 && a.friends[0].total==2 && a.pet.traits.socialDays==1);
+    a.now+=Day; a.recordVisit(2,"renamed"); assert(a.pet.traits.socialDays==2);
+    a.die(Cause::Bugs); assert(a.memories[0].visits[0]==3);
+    a.nextGeneration(); assert(a.friends[0].total==3 && a.pet.visits[0]==0);
+    b.pet.bugs=1; assert(!sb.accept(b));
+    Message packet; packet.profile=Social::profile(b); packet.session=42; packet.host=2; packet.generation=3;
+    uint8_t bytes[WireSize]; encode(packet,bytes); Message decoded;
+    assert(decode(bytes,WireSize,decoded) && decoded.profile.id==b.id && decoded.generation==3);
+    assert(!decode(bytes,WireSize-1,decoded)); bytes[43]=99; assert(!decode(bytes,WireSize,decoded));
+  }
+  {
+    Model a=baby(),b=baby(); b.id=2;
+    Social s; s.enabled=true;
+    assert(s.invite(a,Social::profile(b),true,43));
+    assert(s.receive(a,s.packet(b,MessageKind::Accept)));
+    a.now+=29; s.heard=a.now; s.end(a); assert(a.friendCount==0);
+    assert(s.invite(a,Social::profile(b),true,44));
+    assert(s.receive(a,s.packet(b,MessageKind::Accept)));
+    a.now+=30; s.heard=a.now; s.end(a); assert(a.friends[0].total==1);
+    assert(s.invite(a,Social::profile(b),true,45));
+    assert(s.receive(a,s.packet(b,MessageKind::Accept)));
+    a.now+=7; s.tick(a); assert(s.phase==VisitPhase::Idle && a.friends[0].total==1);
+    assert(s.invite(a,Social::profile(b),true,46));
+    assert(s.receive(a,s.packet(b,MessageKind::Accept)));
+    a.now=a.now/Day*Day+23*Hour; s.heard=a.now; s.tick(a);
+    assert(s.phase==VisitPhase::Idle);
+    Model night=baby(22); night.pet.born=night.now-6*Day+Hour;
+    night.pet.stage=Stage::Adult; night.pet.food=night.pet.joy=10000;
+    night.advance(night.now+Hour); assert(night.pet.stage==Stage::Angel && night.takeEvents()==0);
+    night.advance(night.now+8*Hour); assert(night.takeEvents()&Died);
+  }
+  {
+    Model m=baby(); MemoryFlash flash; Journal<MemoryFlash> journal(flash,0);
+    assert(journal.save(m)); m.pet.bond=1234;
+    flash.writesLeft=2; assert(!journal.save(m));
+    Model restored; Journal<MemoryFlash> reboot(flash,0); assert(reboot.load(restored)); assert(restored.pet.bond==0);
+    flash.writesLeft=-1; assert(reboot.save(m));
+    Journal<MemoryFlash> again(flash,0); assert(again.load(restored) && restored.pet.bond==1234);
+    // A complete but corrupted latest payload also falls back to the older slot.
+    flash.bytes[32768+sizeof(SaveHeader)+100]^=1;
+    Journal<MemoryFlash> corrupt(flash,0); assert(corrupt.load(restored) && restored.pet.bond==0);
+    // Preserve foreign flash data instead of formatting it.
+    MemoryFlash foreign; memset(foreign.bytes.data(),0x5a,foreign.bytes.size());
+    Journal<MemoryFlash> foreignJournal(foreign,0); assert(!foreignJournal.save(m)); assert(foreign.bytes[200]==0x5a);
+  }
+  {
+    DisplayIdle idle; idle.begin(0); assert(idle.update(59999,false));
+    assert(!idle.update(60000,false)); assert(!idle.update(60001,true) && !idle.asleep);
+    assert(!idle.update(62000,true)); assert(!idle.update(62001,false)); assert(idle.update(62002,true));
+    idle.notify(70000); assert(!idle.asleep); assert(!idle.update(130000,false));
+    assert(idle.update(130001,false,false));
+    DisplayIdle wrap; uint32_t nearWrap=0xfffffff0u; wrap.begin(nearWrap);
+    assert(wrap.update(nearWrap+59999,false) && !wrap.update(nearWrap+60000,false));
+    Button button; assert(!button.update(true,0)); assert(!button.update(false,10));
+    assert(!button.update(true,20)); assert(button.update(true,50)); assert(!button.update(true,51));
+    Ui ui; Model m=baby(); Social s; Activity activity;
+    ui.page=Page::Menu; ui.cursor=5; m.pet.bugs=3;
+    ui.key(Key::Confirm,m,s,activity,1); assert(activity.round==Round::DebugCountdown);
+    ui.key(Key::Back,m,s,activity,2); assert(m.pet.nextDebug==0);
+    activity.round=Round::Debug; ui.page=Page::Activity;
+    ui.key(Key::Back,m,s,activity,3); // interrupted attempts consume the cooldown
+    assert(m.pet.nextDebug==m.now+1800);
+    m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=2;
+    ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
+  }
+  {
+    Breath breath; for(int i=0;i<50;++i) breath.calibrate(15);
+    assert(!breath.sample(500,1000)); assert(!breath.sample(10,1020));
+    assert(!breath.sample(500,2000)); assert(breath.sample(500,2120));
+    Balance balance; for(int i=0;i<1000 && !balance.done();++i) balance.update(0,0.02f);
+    assert(balance.fallen); assert(debugAccuracy(1)>0.99f && debugAccuracy(0)<0.01f);
+  }
+  {
+    unsigned colors[6]={},forms[8]={}; Model m=baby();
+    for(unsigned seed=1;seed<=20000;++seed) {
+      m.randomState=seed*2654435761u; m.pet=Pet(); m.pet.eggFound=1; m.pet.since=m.now-600; m.lifecycle(); ++colors[m.pet.color];
+      m.pet.traits.awake=1000; m.pet.traits.healthy=seed%4 ? 900 : 200;
+      m.pet.traits.movement[0]=m.pet.traits.movement[1]=seed%4 ? 60 : 0;
+      ++forms[unsigned(m.evolve())];
+    }
+    assert(colors[0]>11500 && colors[0]<12500);
+    for(unsigned i=1;i<6;++i) assert(colors[i]>1300 && colors[i]<1900);
+    assert(forms[7]>1600 && forms[7]<2400);
+    for(unsigned seed=1;seed<=100;++seed) {
+      Model round=baby(); round.randomState=seed*1234567; round.pet.traits.excessSnacks=80;
+      Form result=round.evolve(); assert(result==Form::Maru || result==Form::Dragon);
+    }
+  }
+  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, input, sensors, probability targets");
+}

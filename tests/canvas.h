@@ -1,4 +1,5 @@
-#include "../NekoPocket/Render.h"
+#pragma once
+#include <stdint.h>
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -31,14 +32,3 @@ struct Canvas {
     for(auto& row:pixels) for(auto c:row) { char b[]={char(((c>>11)&31)*255/31),char(((c>>5)&63)*255/63),char((c&31)*255/31)}; f.write(b,3); }
   }
 };
-int main(int argc,char** argv) {
-  Canvas c; neko::Pet p; neko::View v; v.frame=20;
-  std::string prefix=argc>1 ? argv[1] : "preview";
-  neko::render(c,p,v); c.save((prefix+"-home.ppm").c_str());
-  p.growth=600; v.sd=true; v.happy=true; v.message="おおきくなったにゃ！";
-  neko::render(c,p,v); c.save((prefix+"-adult.ppm").c_str());
-  p.sleeping=true; v.happy=false; v.message="おやすみにゃ…";
-  neko::render(c,p,v); c.save((prefix+"-sleep.ppm").c_str());
-  p.sleeping=false; v.game=true; v.tilt=true; v.drop=50; v.lane=1; v.target=2; v.score=3;
-  neko::render(c,p,v); c.save((prefix+"-game.ppm").c_str());
-}

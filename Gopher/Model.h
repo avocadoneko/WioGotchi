@@ -1,0 +1,293 @@
+#pragma once
+#include "Input.h"
+#include <string.h>
+namespace gopher {
+constexpr uint32_t Minute=60, Hour=3600, Day=86400;
+constexpr unsigned FriendLimit=64, HistoryLimit=128;
+enum class Stage : uint8_t { Waiting, Egg, Baby, Adult, Angel };
+enum class Form : uint8_t { Maru, Yaruki, Happy, Dere, Osha, Uto, Bosa, Dragon };
+enum class Cause : uint8_t { None, Age, Hunger, Bugs, Dirty, Lonely, Snacks };
+enum class Care : uint8_t { Meal, Snack, Clean, Pet };
+enum class Result : uint8_t { Ok, Full, Sleeping, Ill, Unavailable, Cooldown, Capacity };
+enum Event : uint8_t { Need=1, Danger=2, Evolved=4, Died=8, Hatched=16 };
+inline const char* formName(Form form) {
+  static const char* names[]={"まるゴーファー","やるきゴーファー","ハッピーゴーファー","でれゴーファー","おしゃゴーファー","うとゴーファー","ぼさゴーファー","ドラゴーファー"};
+  return names[unsigned(form)<8 ? unsigned(form) : 0];
+}
+inline const char* causeName(Cause cause) {
+  static const char* names[]={"","じゅみょう","ごはんぶそく","バグ","そうじぶそく","さみしさ","おやつのたべすぎ"};
+  return names[unsigned(cause)<7 ? unsigned(cause) : 0];
+}
+struct Settings {
+  char username[17]="gopher";
+  uint16_t bed=23*60, wake=7*60;
+  uint8_t sound=1, autoOff=1, brightness=100, configured=0;
+};
+enum class SleepError : uint8_t { None, BedLate, WakeLate, TooShort, TooLong, Early };
+inline SleepError sleepError(uint16_t bed,uint16_t wake) {
+  if(bed>=1440 || (bed>60 && bed<20*60)) return bed<12*60 ? SleepError::BedLate : SleepError::Early;
+  if(wake>9*60) return SleepError::WakeLate;
+  if(wake<4*60) return SleepError::Early;
+  unsigned span=(wake+1440-bed)%1440;
+  return span<360 ? SleepError::TooShort : span>720 ? SleepError::TooLong : SleepError::None;
+}
+inline const char* sleepErrorText(SleepError error) {
+  switch(error) {
+    case SleepError::BedLate: return "寝るのが遅すぎるよ！";
+    case SleepError::WakeLate: return "起きるのが遅いよ！";
+    case SleepError::TooShort: return "ねるじかんが みじかいよ";
+    case SleepError::TooLong: return "ねるじかんが ながいよ";
+    case SleepError::Early: return "じかんを たしかめてね";
+    default: return "";
+  }
+}
+inline bool validName(const char* name) {
+  unsigned n=0;
+  while(n<17 && name[n]) { if(name[n]<33 || name[n]>126) return false; ++n; }
+  return n>0 && n<=16;
+}
+inline unsigned level(int value) { return unsigned(clamp((value+2499)/2500,0,4)); }
+struct Friend {
+  uint64_t id=0;
+  char name[17]={};
+  uint32_t total=0, lastEvolutionDay=0xffffffffu;
+};
+struct Tendencies {
+  uint32_t awake=0, healthy=0, cheerful=0, rested=0, neglected=0, buggy=0;
+  uint16_t movement[4]={}, pets=0, plays=0, excessSnacks=0, socialDays=0, outings=0;
+};
+struct Pet {
+  Stage stage=Stage::Egg;
+  Form form=Form::Maru;
+  uint8_t color=0, bugs=0, poop=0, eggFound=0;
+  uint32_t since=0, born=0, ageAtDeath=0, awake=0, poopSince=0, poopAt=0;
+  uint32_t nextDebug=0, outings=0;
+  int32_t food=8000, health=10000, bond=0, joy=8000;
+  uint16_t risk=0, sleepMinutes=0, sleepMoving=0;
+  uint32_t lastCare[4]={}, lastPlay=0;
+  Tendencies traits;
+  uint16_t visits[FriendLimit]={};
+};
+struct Memory {
+  uint32_t generation=0, lived=0;
+  Stage stage=Stage::Baby;
+  Form form=Form::Maru;
+  uint8_t color=0;
+  Cause cause=Cause::None;
+  uint16_t visits[FriendLimit]={};
+};
+struct Model {
+  uint32_t schema=2, now=0, generation=1, randomState=1, lastMinute=0;
+  uint64_t id=0;
+  Settings settings;
+  Pet pet;
+  Friend friends[FriendLimit];
+  Memory memories[HistoryLimit];
+  uint16_t memoryCount=0, friendCount=0;
+  uint8_t pendingEvents=0, needNotified=0, dangerNotified=0, wasSleeping=0;
+  uint32_t random() { uint32_t x=randomState; x^=x<<13; x^=x>>17; x^=x<<5; return randomState=x ? x : 1; }
+  void begin(uint32_t timestamp,uint32_t seed,uint64_t device) {
+    now=timestamp; lastMinute=now/60; randomState=seed ? seed : 1; id=device;
+    pet.since=now;
+  }
+  bool sleeping() const {
+    unsigned minute=(now/60)%1440;
+    return settings.bed>=1200 ? minute>=settings.bed || minute<settings.wake : minute>=settings.bed && minute<settings.wake;
+  }
+  bool alive() const { return pet.stage==Stage::Baby || pet.stage==Stage::Adult; }
+  bool canSocialize() const { return settings.configured && alive() && !sleeping() && !pet.bugs; }
+  uint32_t age() const { return alive() ? now-pet.born : pet.ageAtDeath; }
+  void discoverEgg() { if(pet.stage==Stage::Egg && !pet.eggFound) { pet.eggFound=1; pet.since=now; } }
+  bool setSleep(uint16_t bed,uint16_t wake) {
+    if(alive() || sleepError(bed,wake)!=SleepError::None) return false;
+    settings.bed=bed; settings.wake=wake; return true;
+  }
+  void nextGeneration() {
+    if(pet.stage!=Stage::Angel) return;
+    ++generation; pet=Pet(); pet.stage=Stage::Waiting; pet.since=now;
+    needNotified=dangerNotified=0;
+  }
+  uint16_t potency(uint32_t previous) const { return !previous || now-previous>=1800 ? 100 : now-previous>=300 ? 50 : 20; }
+  Result care(Care action) {
+    if(!alive()) return Result::Unavailable;
+    if(sleeping()) return Result::Sleeping;
+    if(pet.bugs && (action==Care::Meal || action==Care::Snack)) return Result::Ill;
+    unsigned index=unsigned(action);
+    unsigned power=potency(pet.lastCare[index]);
+    if(action==Care::Meal) {
+      if(pet.food>=9500) return Result::Full;
+      pet.food=clamp(pet.food+4000,0,10000);
+      if(!pet.poop) pet.health=clamp(pet.health+int(300*power/100),0,10000);
+    } else if(action==Care::Snack) {
+      if(pet.food>=9000) {
+        pet.health=clamp(pet.health-400,0,10000); pet.risk=uint16_t(clamp(pet.risk+20,0,60000));
+        if(power>=50) ++pet.traits.excessSnacks;
+        if(!pet.health) die(Cause::Snacks);
+      }
+      pet.food=clamp(pet.food+800,0,10000); pet.joy=clamp(pet.joy+int(1800*power/100),0,10000);
+    } else if(action==Care::Clean) {
+      if(!pet.poop) return Result::Unavailable;
+      pet.poop=0; pet.poopSince=pet.awake; pet.health=clamp(pet.health+300,0,10000);
+    } else {
+      pet.bond=clamp(pet.bond+int(300*power/100),0,10000);
+      pet.joy=clamp(pet.joy+int(600*power/100),0,10000);
+      if(power>=50) ++pet.traits.pets;
+    }
+    pet.lastCare[index]=now; return Result::Ok;
+  }
+  Result played(uint32_t milliseconds) {
+    if(!canSocialize()) return pet.bugs ? Result::Ill : Result::Unavailable;
+    unsigned power=potency(pet.lastPlay);
+    pet.joy=clamp(pet.joy+int((1000+milliseconds/5)*power/100),0,10000);
+    pet.bond=clamp(pet.bond+int(250*power/100),0,10000);
+    pet.food=clamp(pet.food-300,0,10000);
+    if(power>=50) ++pet.traits.plays;
+    pet.lastPlay=now; return Result::Ok;
+  }
+  Result startDebug() {
+    if(!alive() || !pet.bugs) return Result::Unavailable;
+    if(sleeping()) return Result::Sleeping;
+    if(now<pet.nextDebug) return Result::Cooldown;
+    pet.nextDebug=now+1800; return Result::Ok;
+  }
+  unsigned debugHit(float accuracy) {
+    pet.nextDebug=now+1800;
+    if(!pet.bugs || accuracy<0.35f) return 0;
+    unsigned count=accuracy>0.8f && random()%100<35 ? 2 : 1;
+    count=count>pet.bugs ? pet.bugs : count;
+    pet.bugs-=count; if(!pet.bugs) pet.risk=0;
+    return count;
+  }
+  Form evolve() {
+    const Tendencies& t=pet.traits;
+    unsigned activeDays=0, movement=0, people=0;
+    for(unsigned i=0;i<4;++i) { movement+=t.movement[i]; activeDays+=t.movement[i]>=15; }
+    for(unsigned i=0;i<friendCount;++i) people+=pet.visits[i]>0;
+    // Rarity is a tuning target, not a deterministic ten-generation guarantee.
+    unsigned dragonChance=(t.healthy*2>=t.awake && activeDays>=2) ? 12 : 3;
+    if(random()%100<dragonChance) return Form::Dragon;
+    uint32_t weights[]={1u+t.excessSnacks*12u,1u+activeDays*24u+movement/5u,
+      1u+t.plays*5u+t.cheerful/120u,1u+unsigned(pet.bond)/200u+t.pets*3u,
+      1u+people*12u+t.socialDays*5u+t.outings*2u,1u+t.rested/45u,1u+t.neglected/30u+t.buggy/60u};
+    // Care narrows the candidates before luck chooses one. Equal tendencies
+    // remain tied; there is no default adult form.
+    uint32_t ranked[7]; memcpy(ranked,weights,sizeof(weights));
+    for(unsigned i=0;i<3;++i) for(unsigned j=i+1;j<7;++j)
+      if(ranked[j]>ranked[i]) { uint32_t swap=ranked[i]; ranked[i]=ranked[j]; ranked[j]=swap; }
+    for(auto& weight:weights) if(weight<ranked[2] || weight*2<ranked[0]) weight=0;
+    uint32_t sum=0; for(auto weight:weights) sum+=weight;
+    uint32_t choice=random()%sum;
+    for(unsigned i=0;i<7;++i) { if(choice<weights[i]) return Form(i); choice-=weights[i]; }
+    return Form::Dere;
+  }
+  void die(Cause cause) {
+    if(!alive()) return;
+    Memory record; record.generation=generation; record.lived=now-pet.born;
+    record.stage=pet.stage; record.form=pet.form; record.color=pet.color; record.cause=cause;
+    memcpy(record.visits,pet.visits,sizeof(record.visits));
+    if(memoryCount==HistoryLimit) { memmove(memories,memories+1,sizeof(Memory)*(HistoryLimit-1)); --memoryCount; }
+    memories[memoryCount++]=record;
+    pet.ageAtDeath=record.lived; pet.stage=Stage::Angel; pet.since=now;
+    pendingEvents|=Died;
+  }
+  void minute(bool moving,bool visiting) {
+    if(!alive()) return;
+    bool asleep=sleeping();
+    if(asleep) { ++pet.sleepMinutes; pet.sleepMoving+=moving; wasSleeping=1; return; }
+    if(wasSleeping) {
+      unsigned still=pet.sleepMinutes-pet.sleepMoving;
+      unsigned recovery=(pet.sleepMinutes+still*3u)*6u/4u;
+      pet.health=clamp(pet.health+int(recovery),0,10000);
+      if(pet.stage==Stage::Baby) pet.traits.rested+=still;
+      pet.sleepMinutes=pet.sleepMoving=0; wasSleeping=0;
+    }
+    if(visiting) return;
+    ++pet.awake;
+    pet.food=clamp(pet.food-(pet.stage==Stage::Baby ? 21 : 14),0,10000);
+    pet.joy=clamp(pet.joy-(pet.stage==Stage::Baby ? 21 : 14),0,10000);
+    if(pet.awake-pet.poopAt>=(pet.stage==Stage::Baby ? 120u : 180u)) {
+      if(!pet.poop) pet.poopSince=pet.awake;
+      if(pet.poop<3) ++pet.poop;
+      pet.poopAt=pet.awake;
+    }
+    bool hungry=pet.food<2500, sad=pet.joy<2500, dirty=pet.poop && pet.awake-pet.poopSince>=240;
+    unsigned pressures=unsigned(hungry)+unsigned(sad)+unsigned(dirty)+unsigned(pet.bugs>0);
+    if(hungry || sad || dirty) { if(pet.risk<60000) ++pet.risk; }
+    else pet.risk=pet.risk>2 ? pet.risk-2 : 0;
+    if(!pet.bugs && pet.risk>=120) pet.bugs=3;
+    int loss=pet.bugs ? 20 : hungry ? 16 : sad || dirty ? 12 : 0;
+    if(pressures>=2) loss+=6;
+    if(loss) pet.health=clamp(pet.health-loss,0,10000);
+    else if(pet.food>=2500 && pet.joy>=2500 && !pet.poop) pet.health=clamp(pet.health+3,0,10000);
+    if(pet.stage==Stage::Baby) {
+      auto& t=pet.traits; ++t.awake; t.healthy+=pet.health>=7000; t.cheerful+=pet.joy>=7000;
+      t.neglected+=bool(hungry || sad || dirty); t.buggy+=pet.bugs>0;
+      if(moving) { unsigned day=(now-pet.born)/Day; if(day<4 && t.movement[day]<65535) ++t.movement[day]; }
+    }
+    if(pet.health==0) die(pet.bugs ? Cause::Bugs : hungry ? Cause::Hunger : dirty ? Cause::Dirty : Cause::Lonely);
+    uint8_t need=(pet.food<5000 ? 1 : 0)|(pet.joy<5000 ? 2 : 0)|(pet.poop ? 4 : 0)|(pet.bugs ? 8 : 0);
+    bool danger=pet.health<2500;
+    if(need & ~needNotified) pendingEvents|=Need;
+    needNotified=need;
+    if(danger && !dangerNotified) { pendingEvents|=Danger; dangerNotified=1; }
+    if(!danger) dangerNotified=0;
+  }
+  void advance(uint32_t target,bool moving=false,bool visiting=false) {
+    if(target<now) return;
+    while(lastMinute<target/60) {
+      now=++lastMinute*60; lifecycle(); minute(moving,visiting);
+    }
+    now=target; lifecycle();
+  }
+  void lifecycle() {
+    if(pet.stage==Stage::Waiting && now-pet.since>=1800) { pet=Pet(); pet.since=now; }
+    if(pet.stage==Stage::Egg && pet.eggFound && now-pet.since>=600) {
+      pet.stage=Stage::Baby; pet.born=pet.since+600;
+      unsigned roll=random()%100; pet.color=roll<60 ? 0 : 1+(roll-60)/8;
+      pendingEvents|=Hatched;
+    }
+    if(pet.stage==Stage::Baby && now-pet.born>=3*Day) {
+      pet.form=evolve(); pet.stage=Stage::Adult; pendingEvents|=Evolved;
+    }
+    if(pet.stage==Stage::Adult && now-pet.born>=6*Day) die(Cause::Age);
+  }
+  uint8_t takeEvents() { if(sleeping()) return 0; uint8_t value=pendingEvents; pendingEvents=0; return value; }
+  int friendIndex(uint64_t peer,const char* name) {
+    if(!peer || peer==id || !validName(name)) return -1;
+    for(unsigned i=0;i<friendCount;++i) if(friends[i].id==peer) {
+      strncpy(friends[i].name,name,16); friends[i].name[16]=0; return int(i);
+    }
+    if(friendCount==FriendLimit) return -1;
+    unsigned i=friendCount++; friends[i].id=peer;
+    strncpy(friends[i].name,name,16); friends[i].name[16]=0;
+    return int(i);
+  }
+  bool recordVisit(uint64_t peer,const char* name,bool outgoing=false) {
+    if(!alive()) return false;
+    int index=friendIndex(peer,name); if(index<0) return false;
+    Friend& entry=friends[index]; ++entry.total;
+    if(outgoing) ++pet.outings;
+    if(pet.visits[index]<65535) ++pet.visits[index];
+    if(entry.lastEvolutionDay!=now/Day) {
+      entry.lastEvolutionDay=now/Day;
+      if(pet.stage==Stage::Baby) { ++pet.traits.socialDays; if(outgoing) ++pet.traits.outings; }
+    }
+    return true;
+  }
+  bool valid() const {
+    if(!(schema==2 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+      && pet.bugs<=3 && pet.poop<=3 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
+      && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
+      && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None
+      && (settings.brightness==100 || settings.brightness==60 || settings.brightness==30 || settings.brightness==10)
+      && settings.sound<=1 && settings.autoOff<=1 && settings.configured<=1 && pet.sleepMoving<=pet.sleepMinutes)) return false;
+    for(unsigned i=0;i<friendCount;++i) if(!friends[i].id || !validName(friends[i].name)) return false;
+    for(unsigned i=0;i<memoryCount;++i) {
+      const Memory& m=memories[i];
+      if((m.stage!=Stage::Baby && m.stage!=Stage::Adult) || unsigned(m.form)>7 || m.color>5
+          || unsigned(m.cause)<1 || unsigned(m.cause)>6) return false;
+    }
+    return true;
+  }
+};
+}

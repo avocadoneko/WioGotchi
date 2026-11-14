@@ -1,8 +1,8 @@
 #pragma once
 #include <Arduino.h>
-#include "Game.h"
+#include "Input.h"
 
-namespace neko {
+namespace gopher {
 enum class Sound { Feed, Pet, Sleep, Wake, Catch, Finish, Grow, Start };
 struct Note { uint16_t hz, ms; };
 class Audio {

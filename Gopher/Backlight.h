@@ -1,7 +1,7 @@
 #pragma once
 #include <Arduino.h>
 
-namespace neko {
+namespace gopher {
 // LCD_BACKLIGHT (PC05) has no analogWrite PWM output. Use TC1 interrupts
 // for ~1.2 kHz PWM, independently of tone(), which owns TC0 on SAMD51.
 class Backlight {
