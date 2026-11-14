@@ -1,5 +1,6 @@
 #pragma once
 #include "Input.h"
+#include <new>
 #include <string.h>
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
@@ -85,6 +86,8 @@ struct Model {
   Memory memories[HistoryLimit];
   uint16_t memoryCount=0, friendCount=0;
   uint8_t pendingEvents=0, needNotified=0, dangerNotified=0, wasSleeping=0;
+  // Construct in place: a temporary Model exceeds rpcUnified's 20 KB task stack.
+  void reset() { this->~Model(); new (this) Model(); }
   uint32_t random() { uint32_t x=randomState; x^=x<<13; x^=x>>17; x^=x<<5; return randomState=x ? x : 1; }
   void begin(uint32_t timestamp,uint32_t seed,uint64_t device) {
     now=timestamp; lastMinute=now/60; randomState=seed ? seed : 1; id=device;

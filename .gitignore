@@ -3,3 +3,4 @@ build/
 .DS_Store
 *.ppm
 firmware/before-neko-application.bin
+firmware/before-gopher-application.bin

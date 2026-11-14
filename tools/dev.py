@@ -71,9 +71,24 @@ def build(cli, config):
     if config:
         command += ["--config-file", Path(config).resolve()]
     environment = dict(os.environ, TZ="Asia/Tokyo")
-    run(command + ["compile", "--fqbn", FQBN, "--libraries", LIBRARIES,
+    # The RTC initial value includes __DATE__/__TIME__; cached objects would
+    # otherwise keep an older build time even when rebuilding before upload.
+    run(command + ["compile", "--clean", "--fqbn", FQBN, "--libraries", LIBRARIES,
+                   "--build-property", "compiler.cpp.extra_flags=-fstack-usage",
                    "--build-path", BUILD / "gopher", "--output-dir", BUILD / "gopher-firmware",
                    ROOT / "Gopher"], env=environment)
+    # rpcUnified runs setup/loop on a 20 KB task stack. Leave room for callees
+    # by rejecting any individual sketch function that reserves over 4 KB.
+    report = BUILD / "gopher/sketch/Gopher.ino.cpp.su"
+    frames = []
+    for line in report.read_text().splitlines():
+        name, size, kind = line.rsplit("\t", 2)
+        if kind != "static" or int(size) > 4096:
+            raise RuntimeError("Sketch stack budget exceeded: " + line)
+        frames.append(int(size))
+    if not frames:
+        raise RuntimeError("Missing sketch stack usage data")
+    print("Stack frame check passed; largest frame:", max(frames), "bytes")
     destination = ROOT / "firmware/Gopher.ino.bin"
     destination.parent.mkdir(exist_ok=True)
     shutil.copy2(BUILD / "gopher-firmware/Gopher.ino.bin", destination)

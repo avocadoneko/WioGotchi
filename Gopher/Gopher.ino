@@ -166,7 +166,7 @@ void setup() {
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
   storageReady=flash.begin();
   bool loaded=storageReady && journal.load(model);
-  if(!loaded) model=Model();
+  if(!loaded) model.reset();
   uint32_t now=gameClock.begin(loaded ? model.now : 0);
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
   model.advance(now);

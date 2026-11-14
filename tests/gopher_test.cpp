@@ -31,6 +31,11 @@ struct MemoryFlash {
   }
 };
 int main() {
+  {
+    Model m=baby(); m.pet.bond=9999; m.friendCount=2; m.memoryCount=3;
+    m.reset(); assert(m.valid() && !m.friendCount && !m.memoryCount && !m.pet.bond && !m.id);
+    assert(m.pet.stage==Stage::Egg && !m.settings.configured);
+  }
   assert(sleepError(20*60,4*60)==SleepError::None);
   assert(sleepError(60,7*60)==SleepError::None);
   assert(sleepError(20*60,8*60)==SleepError::None);
