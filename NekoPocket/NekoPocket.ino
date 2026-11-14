@@ -8,6 +8,7 @@
 #include "Tilt.h"
 #include "Audio.h"
 #include "Backlight.h"
+#include "DisplayIdle.h"
 
 TFT_eSPI lcd;
 TFT_eSprite screen(&lcd);
@@ -18,7 +19,9 @@ neko::Tilt tilt;
 neko::Audio audio;
 neko::Backlight backlight;
 neko::HoldButton upButton;
+neko::DisplayIdle displayIdle;
 uint8_t brightnessStep=0;
+const uint8_t brightnessLevels[]={100,60,30,10};
 char brightnessMessage[32];
 const uint8_t pins[] = {WIO_KEY_C,WIO_KEY_B,WIO_KEY_A,WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_PRESS,WIO_5S_DOWN,WIO_5S_UP};
 neko::Button keys[7];
@@ -42,9 +45,8 @@ void say(const char* message, bool happy=false) {
   view.message=message; messageAt=millis(); view.happy=happy; happyAt=millis();
 }
 void dimScreen() {
-  const uint8_t levels[]={100,60,30,10};
   brightnessStep=(brightnessStep+1)%4;
-  backlight.setBrightness(levels[brightnessStep]);
+  backlight.setBrightness(brightnessLevels[brightnessStep]);
   snprintf(brightnessMessage,sizeof(brightnessMessage),"LCD %u%%",backlight.brightness());
   say(brightnessMessage);
 }
@@ -65,7 +67,7 @@ void loadPet() {
 bool savePet() {
   if(!view.sd || storageLocked) return false;
   view.saving=true;
-  neko::render(screen,pet,view); screen.pushSprite(0,0);
+  if(!displayIdle.asleep) { neko::render(screen,pet,view); screen.pushSprite(0,0); }
   int next=activeSlot==0 ? 1 : 0;
   neko::Save s; s.sequence=sequence+1; s.pet=pet; s.crc=neko::checksum(s);
   File f=SD.open(slots[next],FILE_WRITE);
@@ -121,6 +123,28 @@ void act(int key, uint32_t now) {
   if(key==2) { pet.sleep(); say(pet.sleeping ? "おやすみにゃ…" : "おはようにゃ！"); audio.play(pet.sleeping ? neko::Sound::Sleep : neko::Sound::Wake,now); savePet(); }
   if(key==5) { if(pet.pet()) { say("なでなで。ごろごろ…",true); audio.play(neko::Sound::Pet,now); } else say("すやすや。いいゆめ"); }
 }
+void handleInput(uint32_t now) {
+  bool pressed[7], anyDown=false;
+  for(int i=0;i<7;++i) {
+    pressed[i]=keys[i].update(digitalRead(pins[i])==LOW,now);
+    anyDown=anyDown || keys[i].stable;
+  }
+  neko::Press up=upButton.update(digitalRead(pins[7])==LOW,now);
+  anyDown=anyDown || upButton.button.stable;
+  bool wasAsleep=displayIdle.asleep;
+  bool allowActions=displayIdle.update(now,anyDown);
+  if(wasAsleep!=displayIdle.asleep) {
+    if(displayIdle.asleep) backlight.setBrightness(0);
+    else {
+      neko::render(screen,pet,view); screen.pushSprite(0,0);
+      backlight.setBrightness(brightnessLevels[brightnessStep]);
+    }
+  }
+  if(!allowActions) return;
+  for(int i=0;i<7;++i) if(pressed[i]) act(i,now);
+  if(up==neko::Press::Tap) act(7,now);
+  if(up==neko::Press::Hold) dimScreen();
+}
 void diagnostics() {
   if(!Serial.available()) return;
   char cmd=Serial.read();
@@ -130,6 +154,10 @@ void diagnostics() {
     Serial.print(",\"sd\":"); Serial.print(view.sd ? "true" : "false");
     Serial.print(",\"saveError\":"); Serial.print(view.saveError ? "true" : "false");
     Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
+    Serial.print(",\"displayAsleep\":"); Serial.print(displayIdle.asleep ? "true" : "false");
+    Serial.print(",\"idleMs\":"); Serial.print(uint32_t(millis()-displayIdle.lastActivity));
+    Serial.print(",\"care\":"); Serial.print(pet.care);
+    Serial.print(",\"sound\":"); Serial.print(audio.enabled ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(view.frame); Serial.println("}");
   }
   if(cmd=='P') {
@@ -161,6 +189,7 @@ void setup() {
   }
   loadPet();
   tickAt=frameAt=saveAt=millis();
+  displayIdle.begin(tickAt);
   actionAt=millis()-700;
   neko::render(screen,pet,view); screen.pushSprite(0,0);
 }
@@ -168,10 +197,7 @@ void loop() {
   if(!ready) { delay(100); return; }
   uint32_t now=millis();
   audio.update(now);
-  for(int i=0;i<7;++i) if(keys[i].update(digitalRead(pins[i])==LOW,now)) act(i,now);
-  neko::Press up=upButton.update(digitalRead(pins[7])==LOW,now);
-  if(up==neko::Press::Tap) act(7,now);
-  if(up==neko::Press::Hold) dimScreen();
+  handleInput(now);
   while(neko::elapsed(now,tickAt,1000)) {
     tickAt+=1000; uint8_t stage=pet.stage(); pet.tick();
     if(stage!=pet.stage()) { say("おおきくなったにゃ！",true); audio.play(neko::Sound::Grow,now); }
@@ -209,7 +235,7 @@ void loop() {
   if(view.sd && !view.game && neko::elapsed(now,saveAt,15000)) savePet();
   if(neko::elapsed(now,frameAt,80)) {
     frameAt=now; ++view.frame;
-    neko::render(screen,pet,view); screen.pushSprite(0,0);
+    if(!displayIdle.asleep) { neko::render(screen,pet,view); screen.pushSprite(0,0); }
   }
   diagnostics();
   delay(2);

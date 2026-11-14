@@ -26,6 +26,8 @@ Wio Terminal本体だけで遊べる、日本語の小さな育成ゲームで�
 
 バックライトはPWMで調整します。効果音が使うTC0と競合しないよう、明るさにはTC1を使います。
 
+ボタン・5方向スイッチを1分間操作しないと、自動で画面が消えます。どれかのボタンや5方向スイッチを押すと、消灯前に選んだ明るさで復帰します。復帰のための操作は、長押しも含めて画面を戻すだけに使い、すべてのボタンを離すまでお世話・音切替・明るさ変更は行いません。画面が消えている間も育成と自動保存は続きます。本体の傾きやUSB診断は消灯タイマーをリセットしません。
+
 まんぷく・ごきげん・げんきが一定以上の時間を積み重ねると、2分で「わかねこ」、合計10分で「おとなねこ」に育ちます。ねると元気が回復します。お世話不足でも死にません。電源OFFの間は時間が進みません。
 
 ## microSDと保存
@@ -85,6 +87,9 @@ arduino-cli compile \
 clang++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
   tests/game_test.cpp -o /tmp/neko-game-test
 /tmp/neko-game-test
+clang++ -std=c++11 -Wall -Wextra -Werror -fsanitize=address,undefined \
+  tests/display_idle_test.cpp -o /tmp/neko-display-idle-test
+/tmp/neko-display-idle-test
 clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 /tmp/neko-render /tmp/neko-preview
 ```
@@ -94,6 +99,8 @@ clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 フォントを追加する場合はPillowとNoto Sans CJK JP Regularを用意し、`tools/make_font.py` を実行します。生成済みフォントのライセンスは `FONT-LICENSE.txt` を参照してください。
 
 シリアル115200bpsで `S` を送ると状態JSON、`P` を送ると画面バッファのPPM画像を出力します。診断コマンドで育成データは変更されません。
+
+状態JSONの `displayAsleep` は画面の自動消灯、`idleMs` は最後のボタン操作からの時間、`brightness` は実際のバックライト設定（消灯中は0）です。`care` と `sound` では、復帰操作でお世話や音切替が起きていないことを確認できます。
 
 ## 参考
 
@@ -121,3 +128,7 @@ clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 明るさ調整を追加した版は、短押しと長押しの分離・長押しの1回だけの発火・チャタリング・時刻の周回をホスト上でテストし、Seeed SAMD 1.8.6でビルド済みです。
 
 2026年11月14日、明るさ調整版103,456バイトを同じWio Terminalのアプリ領域 `0x4000` へ書き込み、`Verify successful` を確認して再起動しました。USB診断で `wiogotchi-v1`、明るさの設定値が60%から30%へ変化すること、ゲームの時間とフレーム数が進むこと、保存エラーがないことを確認しています。SDは未挿入でした。実際の明るさの見え方と、調光中の効果音は未確認です。
+
+2026年11月14日、自動消灯版を書き込み、無操作59,882msでは画面オン、60,391msでは `displayAsleep: true`・明るさ0となることをUSB診断で確認しました。消灯中もゲームの時間とフレーム数が進むことを確認し、ユーザーがボタン操作で画面が戻ることを確認しています。消灯境界・タイマー更新・復帰操作の抑止・長押し・時刻の周回はホスト上でもテスト済みです。SD未挿入のため、消灯中のSD保存は実機未確認です。
+
+続けて左上の `WioGotchi` の `W` と `i` が重なる字間を修正しました。最終版103,888バイトを本体へ書き込み、`Verify successful` と再起動後のゲーム動作、画面バッファ上でタイトルが重ならず読めることを確認しています。`preview.png` も現在の字間に更新しています。

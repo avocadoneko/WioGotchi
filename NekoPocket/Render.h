@@ -14,12 +14,17 @@ template<class C> void text(C& c, const char* s, int x, int y, uint16_t color=in
     uint32_t cp = *p++;
     if (cp >= 0xe0 && cp < 0xf0) { cp = ((cp & 15) << 12) | ((p[0] & 63) << 6) | (p[1] & 63); p += 2; }
     else if (cp >= 0xc0 && cp < 0xe0) { cp = ((cp & 31) << 6) | (*p++ & 63); }
+    int advance=cp<128 ? 8 : 14;
     for (unsigned i=0; i<glyphCount; ++i) if (glyphs[i].code == cp) {
       for (int yy=0; yy<16; ++yy) for (int xx=0; xx<14; ++xx)
-        if (glyphs[i].rows[yy] & (1u << (13-xx))) c.drawPixel(x+xx,y+yy,color);
+        if (glyphs[i].rows[yy] & (1u << (13-xx))) {
+          c.drawPixel(x+xx,y+yy,color);
+          // Wide Latin glyphs such as W must not overlap the next letter.
+          if(cp<128 && advance<xx+2) advance=xx+2;
+        }
       break;
     }
-    x += cp < 128 ? 8 : 14;
+    x += advance;
   }
 }
 template<class C> void heart(C& c, int x, int y, uint16_t col) {
