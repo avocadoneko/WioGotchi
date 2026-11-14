@@ -55,12 +55,15 @@ struct View {
   const char* message = "よろしくにゃ！";
   uint32_t frame = 0;
   bool happy = false, sd = false, saving = false, saveError = false, game = false;
+  bool sound=true, tilt=false;
+  uint8_t tiltPhase=2;
   int lane=1, target=1, drop=0, score=0, remaining=12;
 };
 template<class C> void render(C& c, const Pet& p, const View& v) {
   c.fillRect(0,0,320,240,cream);
   c.fillRect(0,0,320,27,green);
   text(c,"NEKO POCKET",12,5,white);
+  text(c,v.sound ? "ON" : "--",193,5,white);
   text(c,v.saveError ? "保存エラー" : v.sd ? (v.saving ? "保存中" : "SD OK") : "SDなし",230,5,white);
   const char* stages[]={"こねこ", "わかねこ", "おとなねこ"};
   text(c,stages[p.stage()],12,32,green);
@@ -88,10 +91,11 @@ template<class C> void render(C& c, const Pet& p, const View& v) {
   meter(c,"まんぷく",58,p.food,orange); meter(c,"ごきげん",93,p.joy,pink); meter(c,"げんき",128,p.energy,green);
   heart(c,222,165,pink); snprintf(buf,sizeof(buf),"%d",p.bond); text(c,buf,239,163,ink);
   if (v.game) {
-    snprintf(buf,sizeof(buf),"あと%d秒  %d匹",v.remaining,v.score); text(c,buf,20,193,green);
+    if(v.tilt && v.tiltPhase<2) text(c,v.tiltPhase==0 ? "まっすぐ持ってね" : "右に傾けてね",20,193,green);
+    else { snprintf(buf,sizeof(buf),"あと%d秒  %d匹",v.remaining,v.score); text(c,buf,20,193,green); }
   } else text(c,v.message,14,193,ink);
   c.fillRect(0,215,320,25,green);
-  if(v.game) text(c,"左右で移動 / Bでおわる",16,220,white);
+  if(v.game) text(c,v.tilt ? "傾けて移動 / Bでおわる" : "左右で移動 / Bでおわる",16,220,white);
   else {
     text(c,"C ごはん",13,220,white); text(c,"B あそぶ",119,220,white);
     text(c,p.sleeping ? "A おきる" : "A ねる",225,220,white);

@@ -1,19 +1,26 @@
 #include <TFT_eSPI.h>
 #include <Seeed_FS.h>
+#include <LIS3DHTR.h>
 #include "SD/Seeed_SD.h"
 #include "Game.h"
 #include "Save.h"
 #include "Render.h"
+#include "Tilt.h"
+#include "Audio.h"
 
 TFT_eSPI lcd;
 TFT_eSprite screen(&lcd);
 neko::Pet pet;
 neko::View view;
-const uint8_t pins[] = {WIO_KEY_C,WIO_KEY_B,WIO_KEY_A,WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_PRESS,WIO_5S_DOWN};
-neko::Button keys[7];
+LIS3DHTR<TwoWire> accelerometer;
+neko::Tilt tilt;
+neko::Audio audio;
+const uint8_t pins[] = {WIO_KEY_C,WIO_KEY_B,WIO_KEY_A,WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_PRESS,WIO_5S_DOWN,WIO_5S_UP};
+neko::Button keys[8];
 const char* slots[] = {"/neko-pocket-0.sav","/neko-pocket-1.sav"};
 uint32_t sequence=0, tickAt=0, frameAt=0, saveAt=0, messageAt=0, happyAt=0, actionAt=0;
 uint32_t gameAt=0, dropAt=0;
+uint32_t tiltAt=0, calibrationAt=0;
 int activeSlot=-1;
 bool storageLocked=false, ready=false;
 char scoreMessage[64];
@@ -60,12 +67,20 @@ void finishGame() {
   view.game=false; pet.played(view.score);
   snprintf(scoreMessage,sizeof(scoreMessage),"%d匹！たのしかったにゃ",view.score);
   say(scoreMessage,true);
+  audio.play(neko::Sound::Finish,millis());
   savePet();
 }
 void act(int key, uint32_t now) {
+  if(key==7) {
+    audio.toggle(); view.sound=audio.enabled;
+    if(audio.enabled) audio.play(neko::Sound::Start,now);
+    say(audio.enabled ? "音あり：上で音を切る" : "音なし：上で音を出す");
+    return;
+  }
   if(view.game) {
-    if(key==3 && view.lane>0) --view.lane;
-    if(key==4 && view.lane<2) ++view.lane;
+    if(key==5 && view.tilt) { tilt.reset(); view.tiltPhase=0; calibrationAt=now; }
+    if(key==3 && !view.tilt && view.lane>0) --view.lane;
+    if(key==4 && !view.tilt && view.lane<2) ++view.lane;
     if(key==1) finishGame();
     return;
   }
@@ -77,17 +92,20 @@ void act(int key, uint32_t now) {
   if(!neko::elapsed(now,actionAt,700)) return;
   actionAt=now;
   if(key==0) {
-    if(pet.feed()) say("もぐもぐ。おいしいにゃ！",true);
+    if(pet.feed()) { say("もぐもぐ。おいしいにゃ！",true); audio.play(neko::Sound::Feed,now); }
     else say(pet.sleeping ? "すやすや。あとでね" : "もうおなかいっぱいにゃ");
   }
   if(key==1) {
     if(pet.canPlay()) {
       view.game=true; view.score=0; view.lane=1; view.target=random(3); view.drop=0;
       view.remaining=12; gameAt=dropAt=now;
+      view.tilt=bool(accelerometer); view.tiltPhase=view.tilt ? tilt.phase : 2;
+      calibrationAt=now;
+      audio.play(neko::Sound::Start,now);
     } else say(pet.sleeping ? "すやすや。あとでね" : "すこしねむりたいにゃ");
   }
-  if(key==2) { pet.sleep(); say(pet.sleeping ? "おやすみにゃ…" : "おはようにゃ！"); savePet(); }
-  if(key==5) { if(pet.pet()) say("なでなで。ごろごろ…",true); else say("すやすや。いいゆめ"); }
+  if(key==2) { pet.sleep(); say(pet.sleeping ? "おやすみにゃ…" : "おはようにゃ！"); audio.play(pet.sleeping ? neko::Sound::Sleep : neko::Sound::Wake,now); savePet(); }
+  if(key==5) { if(pet.pet()) { say("なでなで。ごろごろ…",true); audio.play(neko::Sound::Pet,now); } else say("すやすや。いいゆめ"); }
 }
 void diagnostics() {
   if(!Serial.available()) return;
@@ -113,12 +131,18 @@ void diagnostics() {
 }
 void setup() {
   Serial.begin(115200);
+  audio.begin();
   for(auto pin:pins) pinMode(pin,INPUT_PULLUP);
   lcd.begin(); lcd.setRotation(3);
   screen.setColorDepth(8);
   ready=screen.createSprite(320,240)!=nullptr;
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
   randomSeed(analogRead(WIO_LIGHT) ^ micros());
+  accelerometer.begin(Wire1);
+  if(accelerometer) {
+    accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ);
+    accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G);
+  }
   loadPet();
   tickAt=frameAt=saveAt=millis();
   actionAt=millis()-700;
@@ -127,26 +151,40 @@ void setup() {
 void loop() {
   if(!ready) { delay(100); return; }
   uint32_t now=millis();
-  for(int i=0;i<7;++i) if(keys[i].update(digitalRead(pins[i])==LOW,now)) act(i,now);
+  audio.update(now);
+  for(int i=0;i<8;++i) if(keys[i].update(digitalRead(pins[i])==LOW,now)) act(i,now);
   while(neko::elapsed(now,tickAt,1000)) {
     tickAt+=1000; uint8_t stage=pet.stage(); pet.tick();
-    if(stage!=pet.stage()) say("おおきくなったにゃ！",true);
+    if(stage!=pet.stage()) { say("おおきくなったにゃ！",true); audio.play(neko::Sound::Grow,now); }
   }
   if(view.game) {
+    if(view.tilt && neko::elapsed(now,tiltAt,40)) {
+      tiltAt=now;
+      bool calibrated=tilt.phase==2;
+      bool ok=tilt.update(accelerometer.getAccelerationX(),accelerometer.getAccelerationY());
+      view.tiltPhase=tilt.phase;
+      if(!ok) view.tilt=false;
+      if(!calibrated && tilt.phase==2) { gameAt=dropAt=now; audio.play(neko::Sound::Start,now); }
+      if(tilt.phase==2) view.lane=tilt.lane;
+    }
+    if(view.tilt && tilt.phase<2) {
+      gameAt=dropAt=now;
+      if(neko::elapsed(now,calibrationAt,12000)) { view.tilt=false; say("左右スイッチでも遊べるよ"); }
+    }
     uint32_t duration=now-gameAt;
     view.remaining=12-duration/1000;
     if(duration>=12000) finishGame();
     else {
       view.drop=(now-dropAt)*100/1100;
       if(neko::elapsed(now,dropAt,1100)) {
-        if(view.lane==view.target) ++view.score;
+        if(view.lane==view.target) { ++view.score; audio.play(neko::Sound::Catch,now); }
         view.target=random(3); dropAt=now; view.drop=0;
       }
     }
   }
   if(view.happy && neko::elapsed(now,happyAt,2000)) view.happy=false;
   if(!view.game && neko::elapsed(now,messageAt,5500)) {
-    view.message=pet.sleeping ? "すやすや…" : pet.food<30 ? "おなかがすいたにゃ" : pet.energy<20 ? "ねむくなってきたにゃ" : "中央：なでる  下：保存";
+    view.message=pet.sleeping ? "すやすや…" : pet.food<30 ? "おなかがすいたにゃ" : pet.energy<20 ? "ねむくなってきたにゃ" : "中央なでる 下保存 上音";
   }
   if(view.sd && !view.game && neko::elapsed(now,saveAt,15000)) savePet();
   if(neko::elapsed(now,frameAt,80)) {

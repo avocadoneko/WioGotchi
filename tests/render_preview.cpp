@@ -39,6 +39,6 @@ int main(int argc,char** argv) {
   neko::render(c,p,v); c.save((prefix+"-adult.ppm").c_str());
   p.sleeping=true; v.happy=false; v.message="おやすみにゃ…";
   neko::render(c,p,v); c.save((prefix+"-sleep.ppm").c_str());
-  p.sleeping=false; v.game=true; v.drop=50; v.lane=1; v.target=2; v.score=3;
+  p.sleeping=false; v.game=true; v.tilt=true; v.drop=50; v.lane=1; v.target=2; v.score=3;
   neko::render(c,p,v); c.save((prefix+"-game.ppm").c_str());
 }

@@ -1,5 +1,6 @@
 #include "../NekoPocket/Game.h"
 #include "../NekoPocket/Save.h"
+#include "../NekoPocket/Tilt.h"
 #include <cassert>
 #include <cstdio>
 int main() {
@@ -33,5 +34,25 @@ int main() {
   assert(!button.update(false,210)); assert(!button.update(false,240));
   assert(!button.stable); assert(elapsed(20,0xfffffff0,36));
   assert(!elapsed(19,0xfffffff0,36));
-  puts("PASS: care, sleep, bounds, growth, corrupted saves, wraparound, debounce");
+  // Calibrate on either axis and either mounting direction; tilting right must
+  // always choose the right lane, and a neutral/noisy grip must stay centered.
+  for(int axis=0;axis<2;++axis) for(int sign=-1;sign<=1;sign+=2) {
+    Tilt t;
+    for(int i=0;i<15;++i) assert(t.update(0.05f,-0.03f));
+    assert(t.phase==1);
+    for(int i=0;i<20;++i) assert(t.update(0.06f,-0.02f));
+    assert(t.phase==1);
+    float dx=axis==0 ? sign*0.4f : 0, dy=axis==1 ? sign*0.4f : 0;
+    for(int i=0;i<4;++i) assert(t.update(0.05f+dx,-0.03f+dy));
+    assert(t.phase==2);
+    for(int i=0;i<10;++i) t.update(0.05f+dx,-0.03f+dy);
+    assert(t.lane==2);
+    for(int i=0;i<20;++i) t.update(0.05f,-0.03f);
+    assert(t.lane==1);
+    for(int i=0;i<10;++i) t.update(0.05f-dx,-0.03f-dy);
+    assert(t.lane==0);
+    assert(!t.update(NAN,0) && !t.update(0,INFINITY) && !t.update(4,0));
+    t.reset(); assert(t.phase==0 && t.lane==1);
+  }
+  puts("PASS: care, sleep, bounds, growth, corrupted saves, wraparound, debounce, tilt calibration/direction/noise/invalid samples");
 }

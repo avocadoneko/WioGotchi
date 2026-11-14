@@ -1,6 +1,6 @@
 # NEKO POCKET — Wio Terminalで育てるねこ
 
-Wio Terminal本体だけで遊べる、日本語の小さな育成ゲームです。ごはん、なでなで、睡眠、おさかなキャッチでねこを育てます。
+Wio Terminal本体だけで遊べる、日本語の小さな育成ゲームです。ごはん、なでなで、睡眠、おさかなキャッチでねこを育てます。内蔵ブザーの効果音と、内蔵加速度センサーによる傾き操作に対応しています。
 
 ## 操作
 
@@ -11,9 +11,15 @@ Wio Terminal本体だけで遊べる、日本語の小さな育成ゲームで�
 | 左ボタン（C） | ごはんをあげる |
 | 中央ボタン（B） | 12秒のおさかなキャッチ。もう一度押すと終了 |
 | 右ボタン（A） | ねる／おきる |
-| 5方向スイッチの左右 | ミニゲーム中にねこを移動する |
-| 5方向スイッチの中央押し込み | なでる |
+| 本体を左右に傾ける | ミニゲーム中にねこを移動する |
+| 5方向スイッチの左右 | 傾き操作が無効のときにねこを移動する |
+| 5方向スイッチの中央押し込み | なでる。ミニゲーム中は傾きの持ち方を設定し直す |
 | 5方向スイッチの下 | 手動保存 |
+| 5方向スイッチの上 | 効果音のオン／オフ。画面上部の `ON`／`--` でも確認できる |
+
+最初の魚キャッチでは「まっすぐ持ってね」の間に本体を普段遊ぶ角度で静かに持ち、次に「右に傾けてね」に合わせて右へ少し傾けます。その後は右に傾けると右、左に傾けると左、元の持ち方へ戻すと中央へ動きます。持ち方を設定している間は制限時間が進みません。2回目以降は同じ設定で始まります。持ち方を変えたらミニゲーム中に中央を押し直してください。センサーが認識されない、読み値が異常、または持ち方の設定が12秒で終わらない場合は、左右スイッチで遊べます。
+
+効果音は、ごはん・なでる・ねる／おきる・ミニゲーム開始／終了・魚キャッチ成功・成長で鳴ります。短い電子音で、ねこの録音音声ではありません。音のオン／オフはその起動中だけ有効で、再起動するとオンに戻ります。
 
 まんぷく・ごきげん・げんきが一定以上の時間を積み重ねると、2分で「わかねこ」、合計10分で「おとなねこ」に育ちます。ねると元気が回復します。お世話不足でも死にません。電源OFFの間は時間が進みません。
 
@@ -39,7 +45,7 @@ https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
 ```
 
 1. `Seeed SAMD Boards` 1.8.6をインストールし、ボードは `Seeeduino Wio Terminal` を選択します。
-2. 公式の[Seeed_Arduino_FS](https://github.com/Seeed-Studio/Seeed_Arduino_FS)と[Seeed_Arduino_SFUD](https://github.com/Seeed-Studio/Seeed_Arduino_SFUD)をZIPライブラリとしてインストールします。LCDライブラリはボードパッケージ付属のものを使います。
+2. 公式の[Seeed_Arduino_FS](https://github.com/Seeed-Studio/Seeed_Arduino_FS)、[Seeed_Arduino_SFUD](https://github.com/Seeed-Studio/Seeed_Arduino_SFUD)、[Seeed_Arduino_LIS3DHTR](https://github.com/Seeed-Studio/Seeed_Arduino_LIS3DHTR)をZIPライブラリとしてインストールします。LCDライブラリはボードパッケージ付属のものを使います。
 3. `NekoPocket/NekoPocket.ino` を開き、ビルドします。フォントと絵はコードに含まれるのでSDに素材を入れる作業は不要です。
 4. シリアルポートを選び書き込みます。現在本体にあるスケッチは置き換わります。
 
@@ -75,6 +81,8 @@ clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 
 - [Seeed公式：Wio Terminalの導入・ボード・画面・スイッチ](https://wiki.seeedstudio.com/Wio-Terminal-Getting-Started/)
 - [Seeed公式：microSDの対応容量と形式](https://wiki.seeedstudio.com/Wio-Terminal-FS-Overview/)
+- [Seeed公式：内蔵ブザー](https://wiki.seeedstudio.com/Wio-Terminal-Buzzer/)
+- [Seeed公式：内蔵加速度センサー](https://wiki.seeedstudio.com/Wio-Terminal-IMU-Basic/)
 - Amazon候補：[SanDisk Ultra microSDHC 16GB SDSQUNS-016G](https://www.amazon.co.jp/dp/B074B4P7KD)。2026年11月14日確認時は2,187円・在庫あり。実機でこの型番の動作確認はしていません。
 
 ## 確認範囲
@@ -84,3 +92,5 @@ clang++ -std=c++11 tests/render_preview.cpp -o /tmp/neko-render
 2026年11月14日、接続されたWio Terminal（ATSAMD51x19）のアプリ領域 `0x4000` へ97,872バイトを書き込み、BOSSAの `Verify successful` を確認して再起動しました。元のアプリ領域507,904バイトは `firmware/before-neko-application.bin` にバックアップしています（Git管理対象外）。ブートローダーは変更していません。バックアップからの復元は未検証です。
 
 再起動後、ユーザーが実機でねこの表示を確認しました。USBの製品名 `Seeed Wio Terminal` も検出しています。診断用シリアルポートは未接続のため、USBからの状態取得・画面キャプチャは未確認です。物理ボタンの動作とSD読み書きも未確認です。
+
+効果音・傾き操作の更新版はSeeed SAMD 1.8.6でビルド済みです。傾きの持ち方設定・センサー軸や符号が変わった場合の左右操作・中立位置の手ぶれ・不正なセンサー値はホスト上のテストを通過しています。更新版の実機書き込みと音・傾き操作は未確認です。
