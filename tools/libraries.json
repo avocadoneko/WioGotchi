@@ -12,6 +12,10 @@
     "sha256": "2d02943b469715c8ca62a2004c2a03fe185f1669d917b4de26f39de9bd70361e"
   },
   {
+    "archive": "Seeed_Arduino_FS-2.1.5.zip",
+    "sha256": "837d9fbd41e7cea8bd6bf3dd88e32f474aee141facabea05504c9833dd337c6b"
+  },
+  {
     "archive": "Seeed_Arduino_SFUD-2.0.2.zip",
     "sha256": "5370262d474fabeea7dd77f000ed7b5d7d491eecfb736575b9427abb3653e834"
   },

@@ -255,6 +255,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c.canvas,buf,245,5);
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
+    text(c,ui.sdBackupOk ? "SD OK" : ui.sdBackupError ? "SD !" : ui.sdAvailable ? "SD..." : "SD --",244,6,White);
     const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","すがたをみる"};
     for(unsigned i=0;i<(QuickLifecycle ? 7u : 6u);++i) {
       int y=35+int(i)*(QuickLifecycle ? 24 : 28);

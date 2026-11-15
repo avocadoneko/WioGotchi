@@ -37,6 +37,7 @@ struct Ui {
   NameEditor name;
   uint16_t bed=23*60, wake=7*60;
   bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
+  bool sdAvailable=false, sdBackupOk=false, sdBackupError=false;
   Intent intent=Intent::None;
   Profile peers[8];
   uint8_t peerCount=0;

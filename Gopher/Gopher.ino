@@ -1,6 +1,7 @@
 #include <TFT_eSPI.h>
 #include <LIS3DHTR.h>
 #include "Hardware.h"
+#include "SdBackup.h"
 #include "Bluetooth.h"
 #include "Render.h"
 #include "Backlight.h"
@@ -15,8 +16,9 @@ Social social;
 Activity activity;
 Motion motion;
 Clock gameClock;
-FlashBackend flash;
-Journal<FlashBackend> journal(flash,QuickLifecycle ? ReviewSaveBase : NormalSaveBase);
+FlashBackend primaryFlash;
+Journal<FlashBackend> journal(primaryFlash,QuickLifecycle ? ReviewSaveBase : NormalSaveBase);
+SdBackup sdBackup;
 Bluetooth radio;
 LIS3DHTR<TwoWire> accelerometer;
 Backlight backlight;
@@ -33,8 +35,12 @@ float tiltX=0;
 
 void TC1_Handler() { backlight.interrupt(); }
 
+void backupStatus() {
+  ui.sdAvailable=sdBackup.mounted(); ui.sdBackupOk=sdBackup.ok(); ui.sdBackupError=sdBackup.failed();
+}
 void saveGame() {
   ui.saveError=!storageReady || !journal.save(model);
+  sdBackup.save(model); backupStatus();
   if(!ui.saveError) ui.dirty=false;
   saveAt=millis();
 }
@@ -158,8 +164,14 @@ void diagnostics() {
     Serial.print(",\"flashReady\":"); Serial.print(storageReady ? "true" : "false");
     Serial.print(",\"restoredFromSave\":"); Serial.print(restoredFromSave ? "true" : "false");
     Serial.print(",\"saveError\":"); Serial.print(unsigned(journal.error()));
-    Serial.print(",\"flashError\":"); Serial.print(flash.error());
+    Serial.print(",\"flashError\":"); Serial.print(primaryFlash.error());
     Serial.print(",\"saveRegion\":"); Serial.print(journal.region());
+    Serial.print(",\"sdMounted\":"); Serial.print(sdBackup.mounted() ? "true" : "false");
+    Serial.print(",\"sdBackupOk\":"); Serial.print(sdBackup.ok() ? "true" : "false");
+    Serial.print(",\"restoredFromSD\":"); Serial.print(sdBackup.restored ? "true" : "false");
+    Serial.print(",\"sdError\":"); Serial.print(sdBackup.error());
+    Serial.print(",\"sdRevision\":"); Serial.print(sdBackup.revision());
+    Serial.print(",\"sdDirectory\":\""); Serial.print(sdBackup.directory()); Serial.print('"');
     Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
@@ -192,14 +204,16 @@ void setup() {
   lcd.begin(); lcd.setRotation(3); backlight.begin(); audio.begin();
   screen.setColorDepth(8); ready=screen.createSprite(320,240)!=nullptr;
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
-  storageReady=flash.begin();
+  storageReady=primaryFlash.begin();
   bool loaded=storageReady && journal.load(model);
   bool loadedReview=loaded;
+  sdBackup.begin(deviceIdentity(),QuickLifecycle,millis());
+  if(!loaded) loaded=sdBackup.load(model);
   if(!loaded && storageReady && QuickLifecycle) {
-    Journal<FlashBackend> normalSave(flash,NormalSaveBase);
+    Journal<FlashBackend> normalSave(primaryFlash,NormalSaveBase);
     loaded=normalSave.load(model);
   }
-  restoredFromSave=loaded;
+  restoredFromSave=loaded; backupStatus();
   if(!loaded) model.reset();
   uint32_t now=gameClock.begin(loaded ? model.now : 0);
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
@@ -238,7 +252,8 @@ void loop() {
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
-  if((ui.dirty || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
+  sdBackup.poll(ms,activity.round==Round::None); backupStatus(); ms=millis();
+  if((ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
   if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
   diagnostics(); delay(2);
 }

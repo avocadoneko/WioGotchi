@@ -1,5 +1,7 @@
 #include "../Gopher/Ui.h"
 #include "../Gopher/Journal.h"
+#include "../Gopher/FileSlots.h"
+#include "file_store.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -270,6 +272,64 @@ int main() {
     assert(foreignJournal.error()==SaveFailure::NoSpace);
   }
   {
+    Model m=baby(); MemoryFiles card;
+    card.files["/photo.jpg"]={1,2,3,4};
+    std::string folder;
+    {
+      FileSlots<MemoryFiles> slots(card); assert(slots.begin(m.id,true)); folder=slots.directory();
+      card.files[folder+"/T0.SAV"]=std::vector<uint8_t>(64,255); // unrecognized files are never replaced
+      Journal<FileSlots<MemoryFiles>> journal(slots,0);
+      assert(journal.save(m) && journal.error()==SaveFailure::None && journal.revision()==1);
+      m.pet.bond=1234; assert(journal.save(m) && journal.revision()==2);
+      card.writesLeft=2; m.pet.bond=4321;
+      assert(!journal.save(m) && journal.error()==SaveFailure::Write); // power loss before commit
+    }
+    card.writesLeft=-1;
+    {
+      FileSlots<MemoryFiles> slots(card); assert(slots.begin(m.id,true));
+      Model restored; Journal<FileSlots<MemoryFiles>> journal(slots,0);
+      assert(journal.load(restored) && restored.pet.bond==1234);
+      assert(journal.error()==SaveFailure::None);
+      card.files[folder+"/T2.SAV"][sizeof(SaveHeader)+100]^=1;
+      assert(journal.load(restored) && restored.pet.bond==0); // CRC fallback to previous backup
+      for(unsigned i=0;i<12;++i) { m.pet.bond=int(i); assert(journal.save(m)); }
+    }
+    {
+      FileSlots<MemoryFiles> slots(card); assert(slots.begin(m.id,true));
+      // Startup with a good primary save must still continue the SD sequence.
+      Journal<FileSlots<MemoryFiles>> journal(slots,0); m.pet.bond=9876;
+      assert(journal.save(m) && journal.revision()>12);
+      Model restored; Journal<FileSlots<MemoryFiles>> reboot(slots,0);
+      assert(reboot.load(restored) && restored.pet.bond==9876);
+    }
+    {
+      FileSlots<MemoryFiles> normal(card); assert(normal.begin(m.id,false));
+      Journal<FileSlots<MemoryFiles>> journal(normal,0); Model restored;
+      assert(!journal.load(restored)); assert(journal.save(m));
+    }
+    {
+      FileSlots<MemoryFiles> other(card); assert(other.begin(m.id+1,true));
+      assert(folder!=other.directory());
+      Journal<FileSlots<MemoryFiles>> journal(other,0); Model restored;
+      assert(!journal.load(restored));
+    }
+    assert(card.files["/photo.jpg"]==std::vector<uint8_t>({1,2,3,4}));
+    assert(card.files[folder+"/T0.SAV"]==std::vector<uint8_t>(64,255));
+    auto before=card.files;
+    card.present=false;
+    FileSlots<MemoryFiles> absent(card); assert(!absent.begin(m.id,true));
+    assert(card.files==before);
+    MemoryFlash flash; Journal<MemoryFlash> primary(flash,0); assert(primary.save(m));
+  }
+  {
+    Model m=baby(); MemoryFiles card; FileSlots<MemoryFiles> slots(card);
+    assert(slots.begin(m.id,true));
+    std::string name=std::string(slots.directory())+"/T0.SAV";
+    card.files[name]={9,8,7}; card.hidden=name; // failed metadata lookup must not truncate an existing file
+    Journal<FileSlots<MemoryFiles>> journal(slots,0);
+    assert(!journal.save(m)); assert(card.files[name]==std::vector<uint8_t>({9,8,7}));
+  }
+  {
     DisplayIdle idle; idle.begin(0); assert(idle.update(59999,false));
     assert(!idle.update(60000,false)); assert(!idle.update(60001,true) && !idle.asleep);
     assert(!idle.update(62000,true)); assert(!idle.update(62001,false)); assert(idle.update(62002,true));
@@ -330,5 +390,5 @@ int main() {
       Form result=round.evolve(); assert(result==Form::Maru || result==Form::Dragon);
     }
   }
-  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, input, sensors, probability targets");
+  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets");
 }
