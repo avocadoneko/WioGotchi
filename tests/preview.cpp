@@ -29,11 +29,11 @@ int main(int argc,char** argv) {
   render(roomCanvas,m,roomUi,social,activity,1000);
   // Opening status must preserve every pixel below its upper-half overlay.
   for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==roomCanvas.pixels[y][x]);
-  ui.page=Page::Menu; ui.cursor=3;
+  ui.openMenu(MenuTab::Care); ui.cursor=3;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu.ppm").c_str());
-  ui.cursor=9;
+  ui.key(Key::Middle,m,social,activity,1000); ui.cursor=3;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-more.ppm").c_str());
-  ui.cursor=int(menuCount(m))-1;
+  ui.cursor=int(menuCount(m,ui.menu))-1;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-credits.ppm").c_str());
   ui.page=Page::Credits;
   for(unsigned i=0;i<CreditsPages;++i) {
@@ -74,6 +74,8 @@ int main(int argc,char** argv) {
   social.phase=VisitPhase::Idle; m.die(Cause::Age); ui.page=Page::Memories;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-memory.ppm").c_str());
   ui.home(); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-angel.ppm").c_str());
+  ui.openMenu(MenuTab::Other); ui.cursor=4;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-farewell.ppm").c_str());
   ui.openSleep(m); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sleep-setting.ppm").c_str());
   for(unsigned i=0;i<6;++i) {
     m.pet.stage=Stage::Baby; m.pet.color=i; ui.home();

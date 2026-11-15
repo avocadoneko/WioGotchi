@@ -24,7 +24,7 @@ Audio audio;
 DisplayIdle idle;
 Button keys[8];
 const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN,WIO_5S_PRESS,WIO_KEY_C,WIO_KEY_B,WIO_KEY_A};
-const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Confirm,Key::Menu};
+const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Middle,Key::Menu};
 uint32_t frameAt=0,sensorAt=0,saveAt=0,beatAt=0;
 uint32_t observedGeneration=0;
 Stage advertisedStage=Stage::Waiting;

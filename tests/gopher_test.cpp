@@ -61,7 +61,7 @@ int main() {
     editor.erase(); assert(strlen(editor.value)==15 && editor.insert());
     editor.begin("gopher"); editor.erase(); assert(!editor.value[0]);
     Model m; m.begin(20000*Day+8*Hour,1,1); Ui ui; Social s; Activity a; ui.boot(m);
-    assert(ui.page==Page::Prologue); ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1);
+    assert(ui.page==Page::Prologue); ui.key(Key::Middle,m,s,a,0); assert(ui.prologue==1);
     ui.key(Key::Back,m,s,a,0); assert(ui.prologue==0);
     ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::Name);
     ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::SleepPromise && !strcmp(m.settings.username,"gopher"));
@@ -72,17 +72,16 @@ int main() {
     ui.openName(m); ui.name.erase(); ui.key(Key::Menu,m,s,a,2); assert(ui.page==Page::Name);
     ui.home(); ui.key(Key::Back,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
-    ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu);
-    for(unsigned i=0;i<10;++i) assert(menuItem(i)!=7);
-    assert(menuItem(menuCount(m)-1,hasFarewell(m))==CreditsItem);
-    ui.cursor=int(menuCount(m))-1; ui.key(Key::Confirm,m,s,a,6);
+    ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+    assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
+    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Confirm,m,s,a,6);
     assert(ui.page==Page::Credits && ui.cursor==0);
     ui.key(Key::Left,m,s,a,7); assert(ui.cursor==int(CreditsPages)-1);
-    ui.key(Key::Confirm,m,s,a,8); assert(ui.cursor==0);
-    ui.key(Key::Back,m,s,a,9); assert(ui.page==Page::Menu && unsigned(ui.cursor)==menuCount(m)-1);
+    ui.key(Key::Middle,m,s,a,8); assert(ui.cursor==0);
+    ui.key(Key::Back,m,s,a,9); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && unsigned(ui.cursor)==menuCount(m,ui.menu)-1);
     m.pet.stage=Stage::Angel;
-    assert(menuItem(menuCount(m)-1,hasFarewell(m))==CreditsItem);
-    assert(menuItem(menuCount(m)-2,hasFarewell(m))==11);
+    assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
+    assert(menuItem(menuCount(m,ui.menu)-2,ui.menu,hasFarewell(m))==11);
     ui.home(); ui.key(Key::Confirm,m,s,a,10);
     assert(ui.page==Page::Sleep && ui.newGeneration);
     ui.key(Key::Confirm,m,s,a,11);
@@ -94,6 +93,39 @@ int main() {
       ui.key(Key::Confirm,m,s,a,12); assert(ui.field==1);
       ui.key(Key::Back,m,s,a,13); assert(ui.page==Page::Settings && ui.cursor==6);
     }
+  }
+  {
+    Model m=baby(); m.pet.poop=2; Ui ui; Social s; Activity a;
+    ui.key(Key::Middle,m,s,a,0);
+    assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && menuCount(m,ui.menu)==6);
+    ui.cursor=2; ui.key(Key::Middle,m,s,a,1);
+    assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.cursor==0);
+    assert(m.pet.poop==2 && a.round==Round::None); // middle switches tabs, never selects clean
+    ui.cursor=3; ui.key(Key::Middle,m,s,a,2);
+    assert(ui.menu==MenuTab::Other && ui.cursor==3); // pressing the active tab is harmless
+    ui.key(Key::Back,m,s,a,3);
+    assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && ui.cursor==0);
+    ui.key(Key::Left,m,s,a,4); assert(ui.cursor==5);
+    ui.key(Key::Right,m,s,a,5); assert(ui.cursor==0);
+    ui.cursor=2; ui.key(Key::Confirm,m,s,a,6);
+    assert(ui.page==Page::Activity && a.round==Round::Clean && !m.pet.poop);
+    ui.key(Key::Menu,m,s,a,7); ui.key(Key::Menu,m,s,a,8);
+    assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+    bool seen[MenuCount]={};
+    for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
+      assert(menuCount(m,tab)<=6);
+      for(unsigned i=0;i<menuCount(m,tab);++i) {
+        unsigned item=menuItem(i,tab,hasFarewell(m));
+        assert(item<MenuCount && item!=7 && item!=11 && !seen[item]); seen[item]=true;
+      }
+    }
+    for(unsigned i=0;i<MenuCount;++i) assert(seen[i]==(i!=7 && i!=11));
+    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9); assert(ui.cursor==0);
+    ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
+    m.pet.stage=Stage::Angel; ui.key(Key::Menu,m,s,a,11);
+    assert(menuCount(m,ui.menu)==6);
+    ui.cursor=4; ui.key(Key::Confirm,m,s,a,12);
+    assert(ui.page==Page::Sleep && ui.newGeneration);
   }
   {
     Model m=baby(); m.pet.bond=9999; m.friendCount=2; m.memoryCount=3;

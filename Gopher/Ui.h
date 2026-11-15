@@ -6,7 +6,8 @@
 #include "Development.h"
 namespace gopher {
 enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites };
-enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu };
+enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
+enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=13, CreditsItem=12;
 constexpr unsigned PreviewForms=10;
@@ -14,12 +15,14 @@ inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? S
 inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
 inline const char* previewName(unsigned row) { return row==9 ? "てんし" : row ? formName(previewForm(row)) : "ベビゴーファー"; }
 inline bool hasFarewell(const Model& m) { return m.pet.stage==Stage::Angel && !m.sleeping(); }
-inline unsigned menuCount(const Model& m) { return hasFarewell(m) ? MenuCount-1 : MenuCount-2; }
-// Status has a dedicated room shortcut, so it is omitted from the menu grid.
-inline unsigned menuItem(unsigned position,bool farewell=false) {
-  unsigned item=position<7 ? position : position+1;
-  if(!farewell && item>=11) ++item;
-  return item;
+inline unsigned menuCount(const Model& m,MenuTab tab) {
+  return tab==MenuTab::Care || hasFarewell(m) ? 6 : 5;
+}
+// Both tabs fit one grid; status keeps its dedicated room shortcut.
+inline unsigned menuItem(unsigned position,MenuTab tab,bool farewell=false) {
+  if(tab==MenuTab::Care) return position;
+  static const unsigned items[]={6,8,9,10,11,CreditsItem};
+  return items[position+(!farewell && position>=4 ? 1 : 0)];
 }
 inline const char* menuName(unsigned n) {
   static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","なおす","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
@@ -27,6 +30,7 @@ inline const char* menuName(unsigned n) {
 }
 struct Ui {
   Page page=Page::Home;
+  MenuTab menu=MenuTab::Care;
   int cursor=0, field=0, memory=0;
   uint32_t frame=0, toastAt=0;
   const char* toast=nullptr;
@@ -40,6 +44,10 @@ struct Ui {
   unsigned prologue=0;
   bool go=true;
   void home() { page=Page::Home; cursor=0; }
+  void openMenu(MenuTab tab) {
+    if(page!=Page::Menu || menu!=tab) cursor=0;
+    menu=tab; page=Page::Menu;
+  }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; }
   void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; }
@@ -51,6 +59,11 @@ struct Ui {
     else if(r!=Result::Ok && r!=Result::Full) say("いまは できないよ",now);
   }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
+    if(page==Page::Menu) {
+      if(key==Key::Back) { openMenu(MenuTab::Care); return; }
+      if(key==Key::Middle) { openMenu(MenuTab::Other); return; }
+    }
+    if(key==Key::Middle) key=Key::Confirm;
     bool confirm=key==Key::Confirm;
     int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
     if(page==Page::Prologue) {
@@ -123,7 +136,7 @@ struct Ui {
     if(page==Page::Visit) { if(key==Key::Back || confirm || key==Key::Menu) intent=Intent::Leave; return; }
     if(page==Page::Home && key==Key::Back) { page=Page::Status; return; }
     if(page==Page::Credits) {
-      if(key==Key::Back) { page=Page::Menu; cursor=int(menuCount(m))-1; }
+      if(key==Key::Back) { openMenu(MenuTab::Other); cursor=int(menuCount(m,menu))-1; }
       else if(key==Key::Menu) home();
       else if(direction || confirm) cursor=(cursor+(direction ? direction : 1)+int(CreditsPages))%int(CreditsPages);
       return;
@@ -136,21 +149,21 @@ struct Ui {
       return;
     }
     if(key==Key::Back || key==Key::Menu) {
-      if(page==Page::Home) { page=Page::Menu; cursor=0; }
+      if(page==Page::Home) openMenu(MenuTab::Other);
       else if(page==Page::MemoryFriends) page=Page::Memories;
       else home();
       return;
     }
     if(page==Page::Home) {
       if(confirm && hasFarewell(m)) { openSleep(m,true); return; }
-      if(confirm || direction) { page=Page::Menu; cursor=0; }
+      if(confirm || direction) openMenu(MenuTab::Care);
       return;
     }
     if(page==Page::Menu) {
-      unsigned count=menuCount(m);
+      unsigned count=menuCount(m,menu);
       if(direction) cursor=(cursor+direction+int(count))%count;
       if(!confirm) return;
-      unsigned item=menuItem(unsigned(cursor),hasFarewell(m));
+      unsigned item=menuItem(unsigned(cursor),menu,hasFarewell(m));
       if(item<4) {
         Result r=m.care(Care(item)); result(r,ms);
         if(r==Result::Ok || r==Result::Full) {

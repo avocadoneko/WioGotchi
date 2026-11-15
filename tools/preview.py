@@ -35,7 +35,7 @@ sheet([("form-" + str(i), forms[i] if args.font else "Form " + str(i + 1)) for i
       4, 1, "docs/gopher-forms.png")
 screenshot("room").resize((960, 720), Image.Resampling.NEAREST).save(ROOT / "docs/gopher-room.png")
 sheet([(name,label) for name,label in [("name-setup","なまえ"),("sleep-setting","ねるじかん"),
-       ("menu","おせわ"),("menu-more","メニュー")]] if args.font else
+       ("menu","おせわ"),("menu-more","そのた")]] if args.font else
       [(name,name) for name in ["name-setup","sleep-setting","menu","menu-more"]],
       2, 2, "docs/gopher-controls.png")
 sheet([(name,label) for name,label in [("room","へや"),("snack","おやつ"),
@@ -57,6 +57,7 @@ sheet([(name,label) for name,label in [("menu-credits","メニューの さい�
       2, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
+sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
 sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
 frames=[]
 for pose in [0,1,0,2,0,3]:

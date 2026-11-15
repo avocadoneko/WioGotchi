@@ -40,7 +40,7 @@ template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=In
 }
 template<class C> void title(C& c,const char* label) { c.fillRect(0,0,320,28,Blue); text(c,label,12,6,White); }
 // The three keycaps follow the actual top buttons, left to right.
-template<class C> void controls(SceneCanvas<C>& scene,const char* left="もどる",const char* middle="きめる",const char* right="へや") {
+template<class C> void controls(SceneCanvas<C>& scene,const char* left="もどる",const char* middle="きめる",const char* right="へや",int selected=-1) {
   C& c=scene.canvas;
   const char* labels[]={left,middle,right};
   c.fillRect(0,0,320,28,Paper);
@@ -48,10 +48,10 @@ template<class C> void controls(SceneCanvas<C>& scene,const char* left="もど�
     int x=3+int(i)*66;
     bool active=labels[i] && *labels[i];
     c.fillRoundRect(x,2,63,23,4,active ? Ink : rgb(200,219,230));
-    c.fillRoundRect(x+1,3,61,19,3,active ? Panel : Paper);
+    c.fillRoundRect(x+1,3,61,19,3,int(i)==selected ? Blue : active ? Panel : Paper);
     c.fillRect(x+6,4,51,1,White);
     if(active) {
-      text(c,labels[i],x+(63-textWidth(labels[i]))/2,5,Ink,x+62);
+      text(c,labels[i],x+(63-textWidth(labels[i]))/2,5,int(i)==selected ? White : Ink,x+62);
     }
   }
 }
@@ -177,7 +177,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       controls(c,"またね","いいよ","またね");
     }
     if(ui.page==Page::Visit) controls(c,"かえる","かえる","かえる");
-    if(ui.page==Page::Home) controls(c,"ようす",hasFarewell(m) ? "みおくる" : "おせわ","メニュー");
+    if(ui.page==Page::Home) controls(c,"ようす",hasFarewell(m) ? "みおくる" : "おせわ","そのた");
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;
       if(activity.counting()) {
@@ -206,15 +206,16 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       controls(c,activity.game() || activity.debugging() ? "やめる" : "もどる",nullptr,"へや");
     }
   } else if(ui.page==Page::Menu) {
-    unsigned start=unsigned(ui.cursor)/6*6, count=menuCount(m);
-    for(unsigned j=0;j<6 && start+j<count;++j) {
-      unsigned position=start+j,item=menuItem(position,hasFarewell(m)); int x=8+int(j%3)*105,y=20+int(j/3)*91;
-      bool selected=int(position)==ui.cursor;
+    unsigned count=menuCount(m,ui.menu);
+    for(unsigned j=0;j<count;++j) {
+      unsigned item=menuItem(j,ui.menu,hasFarewell(m)); int x=8+int(j%3)*105,y=10+int(j/3)*91;
+      bool selected=int(j)==ui.cursor;
       c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
       if(selected) { c.fillRect(x,y,96,3,Blue); c.fillRect(x,y+79,96,3,Blue); }
       icon(c,item,x+32,y+10,true,32); text(c,menuName(item),x+(96-textWidth(menuName(item)))/2,y+55,Ink,x+95);
     }
-    controls(c);
+    text(c,"スイッチを おして きめる",(320-textWidth("スイッチを おして きめる"))/2,192);
+    controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);
