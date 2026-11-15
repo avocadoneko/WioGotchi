@@ -4,6 +4,9 @@
 #include <string.h>
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
+struct LifeTimings { uint32_t egg,baby,adult,waiting; };
+constexpr LifeTimings NormalTimings={600,3*Day,3*Day,1800};
+constexpr LifeTimings ReviewTimings={60,60,60,60};
 constexpr unsigned FriendLimit=64, HistoryLimit=128;
 enum class Stage : uint8_t { Waiting, Egg, Baby, Adult, Angel };
 enum class Form : uint8_t { Maru, Yaruki, Happy, Dere, Osha, Uto, Bosa, Dragon };
@@ -235,24 +238,24 @@ struct Model {
     if(danger && !dangerNotified) { pendingEvents|=Danger; dangerNotified=1; }
     if(!danger) dangerNotified=0;
   }
-  void advance(uint32_t target,bool moving=false,bool visiting=false) {
+  void advance(uint32_t target,bool moving=false,bool visiting=false,const LifeTimings& timing=NormalTimings) {
     if(target<now) return;
     while(lastMinute<target/60) {
-      now=++lastMinute*60; lifecycle(); minute(moving,visiting);
+      now=++lastMinute*60; lifecycle(timing); minute(moving,visiting);
     }
-    now=target; lifecycle();
+    now=target; lifecycle(timing);
   }
-  void lifecycle() {
-    if(pet.stage==Stage::Waiting && now-pet.since>=1800) { pet=Pet(); pet.since=now; }
-    if(pet.stage==Stage::Egg && pet.eggFound && now-pet.since>=600) {
-      pet.stage=Stage::Baby; pet.born=pet.since+600;
+  void lifecycle(const LifeTimings& timing=NormalTimings) {
+    if(pet.stage==Stage::Waiting && now-pet.since>=timing.waiting) { pet=Pet(); pet.since=now; }
+    if(pet.stage==Stage::Egg && pet.eggFound && now-pet.since>=timing.egg) {
+      pet.stage=Stage::Baby; pet.born=pet.since+timing.egg;
       unsigned roll=random()%100; pet.color=roll<60 ? 0 : 1+(roll-60)/8;
       pendingEvents|=Hatched;
     }
-    if(pet.stage==Stage::Baby && now-pet.born>=3*Day) {
+    if(pet.stage==Stage::Baby && now-pet.born>=timing.baby) {
       pet.form=evolve(); pet.stage=Stage::Adult; pendingEvents|=Evolved;
     }
-    if(pet.stage==Stage::Adult && now-pet.born>=6*Day) die(Cause::Age);
+    if(pet.stage==Stage::Adult && now-pet.born>=timing.baby+timing.adult) die(Cause::Age);
   }
   uint8_t takeEvents() { if(sleeping()) return 0; uint8_t value=pendingEvents; pendingEvents=0; return value; }
   int friendIndex(uint64_t peer,const char* name) {

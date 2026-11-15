@@ -99,11 +99,11 @@
   ],
   "extras": [
     {
-      "file": "pc_note.png",
-      "title": "ノートパソコン",
-      "page": "https://dot-illust.net/pc_note/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_note.png",
-      "sha256": "641154fb93c8a3ebd2ac62f9a4e801505c261e191653a87e0c94aa43234f49f2",
+      "file": "pc_desktop.png",
+      "title": "デスクトップパソコン",
+      "page": "https://dot-illust.net/pc_desktop/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_desktop.png",
+      "sha256": "e62e74f6fb5b9cbdf83c4574a50588e892f15bdb4833c643d32b9cc60a14cce2",
       "key": "Pc"
     },
     {

@@ -32,6 +32,19 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m; m.begin(20000*Day+12*Hour,1,1); m.settings.configured=1;
+    m.discoverEgg(); uint32_t found=m.now;
+    m.advance(found+59,false,false,ReviewTimings); assert(m.pet.stage==Stage::Egg);
+    m.advance(found+60,false,false,ReviewTimings); assert(m.pet.stage==Stage::Baby);
+    m.advance(found+119,false,false,ReviewTimings); assert(m.pet.stage==Stage::Baby);
+    m.advance(found+120,false,false,ReviewTimings); assert(m.pet.stage==Stage::Adult);
+    m.advance(found+179,false,false,ReviewTimings); assert(m.pet.stage==Stage::Adult);
+    m.advance(found+180,false,false,ReviewTimings); assert(m.pet.stage==Stage::Angel);
+    m.nextGeneration(); uint32_t left=m.now;
+    m.advance(left+59,false,false,ReviewTimings); assert(m.pet.stage==Stage::Waiting);
+    m.advance(left+60,false,false,ReviewTimings); assert(m.pet.stage==Stage::Egg && !m.pet.eggFound);
+  }
+  {
     bool available[127]={}; unsigned characters=0;
     for(unsigned group=0;group<4;++group) for(const char* p=NameEditor::letters(group);*p;++p) {
       assert(*p>=33 && *p<=126 && !available[unsigned(*p)]); available[unsigned(*p)]=true; ++characters;
@@ -61,6 +74,26 @@ int main() {
     ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
     ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu);
     for(unsigned i=0;i<10;++i) assert(menuItem(i)!=7);
+    assert(menuItem(menuCount(m)-1,hasFarewell(m))==CreditsItem);
+    ui.cursor=int(menuCount(m))-1; ui.key(Key::Confirm,m,s,a,6);
+    assert(ui.page==Page::Credits && ui.cursor==0);
+    ui.key(Key::Left,m,s,a,7); assert(ui.cursor==int(CreditsPages)-1);
+    ui.key(Key::Confirm,m,s,a,8); assert(ui.cursor==0);
+    ui.key(Key::Back,m,s,a,9); assert(ui.page==Page::Menu && unsigned(ui.cursor)==menuCount(m)-1);
+    m.pet.stage=Stage::Angel;
+    assert(menuItem(menuCount(m)-1,hasFarewell(m))==CreditsItem);
+    assert(menuItem(menuCount(m)-2,hasFarewell(m))==11);
+    ui.home(); ui.key(Key::Confirm,m,s,a,10);
+    assert(ui.page==Page::Sleep && ui.newGeneration);
+    ui.key(Key::Confirm,m,s,a,11);
+    assert(ui.page==Page::Home && m.pet.stage==Stage::Waiting && m.generation==2);
+    if(QuickLifecycle) {
+      ui.page=Page::Settings; ui.cursor=6; ui.key(Key::Confirm,m,s,a,10);
+      assert(ui.page==Page::Sprites && ui.cursor==0 && ui.field==0);
+      ui.key(Key::Left,m,s,a,11); assert(ui.cursor==int(PreviewForms)-1);
+      ui.key(Key::Confirm,m,s,a,12); assert(ui.field==1);
+      ui.key(Key::Back,m,s,a,13); assert(ui.page==Page::Settings && ui.cursor==6);
+    }
   }
   {
     Model m=baby(); m.pet.bond=9999; m.friendCount=2; m.memoryCount=3;

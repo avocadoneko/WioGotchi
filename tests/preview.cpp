@@ -1,11 +1,23 @@
 #include "canvas.h"
 #include "../Gopher/Render.h"
+#include <cassert>
 using namespace gopher;
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
   Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
   m.pet.stage=Stage::Baby; m.pet.born=m.now-2*Day;
   Ui ui; ui.frame=50; Social social; Activity activity;
+  for(unsigned row=0;row<PreviewForms;++row) for(unsigned pose=0;pose<4;++pose) {
+    canvas.fillRect(0,0,320,240,Paper);
+    gopherArt(canvas,85,20,3,previewStage(row),previewForm(row),0,0,false,false,false,false,int(pose));
+    const char* name=previewName(row);
+    text(canvas,name,(320-textWidth(name))/2,195);
+    canvas.save((root+"-sprite-"+std::to_string(row)+"-"+std::to_string(pose)+".ppm").c_str());
+  }
+  for(const auto& sprite:gopherSprites) for(unsigned i=0;i<sprite.count;++i) {
+    unsigned at=sprite.runs[i*2],packed=sprite.runs[i*2+1];
+    assert(at<2500 && (packed&31)<=16 && (packed>>5)>0 && at%50+(packed>>5)<=50);
+  }
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-room.ppm").c_str());
   for(unsigned i=0;i<8;++i) {
     m.pet.stage=Stage::Adult; m.pet.form=Form(i);
@@ -13,10 +25,21 @@ int main(int argc,char** argv) {
   }
   m.pet.form=Form::Dere; ui.page=Page::Status;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-status.ppm").c_str());
+  Canvas roomCanvas; Ui roomUi=ui; roomUi.home();
+  render(roomCanvas,m,roomUi,social,activity,1000);
+  // Opening status must preserve every pixel below its upper-half overlay.
+  for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==roomCanvas.pixels[y][x]);
   ui.page=Page::Menu; ui.cursor=3;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu.ppm").c_str());
   ui.cursor=9;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-more.ppm").c_str());
+  ui.cursor=int(menuCount(m))-1;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-credits.ppm").c_str());
+  ui.page=Page::Credits;
+  for(unsigned i=0;i<CreditsPages;++i) {
+    ui.cursor=int(i); render(canvas,m,ui,social,activity,1000);
+    canvas.save((root+"-credits-"+std::to_string(i)+".ppm").c_str());
+  }
   ui.openName(m);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name.ppm").c_str());
   m.settings.configured=0;
@@ -50,6 +73,7 @@ int main(int argc,char** argv) {
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-visit.ppm").c_str());
   social.phase=VisitPhase::Idle; m.die(Cause::Age); ui.page=Page::Memories;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-memory.ppm").c_str());
+  ui.home(); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-angel.ppm").c_str());
   ui.openSleep(m); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sleep-setting.ppm").c_str());
   for(unsigned i=0;i<6;++i) {
     m.pet.stage=Stage::Baby; m.pet.color=i; ui.home();

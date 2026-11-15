@@ -20,13 +20,15 @@
 | ともだち | [フキダシ（ハート/レッド）【ホワイト】](https://dot-illust.net/fukidashi_heart_red_white/) |
 | せってい | [フキダシ（…）【ホワイト】](https://dot-illust.net/fukidashi_mugon_white/) |
 | みおくる | [羽【ホワイト】](https://dot-illust.net/hane_white/) |
-| 部屋・交流 | [ノートパソコン](https://dot-illust.net/pc_note/) |
+| 部屋・交流 | [デスクトップパソコン](https://dot-illust.net/pc_desktop/) |
 | 窓・睡眠のやくそく | [晴れ](https://dot-illust.net/weather_sunny/) |
 | 窓・睡眠のやくそく | [月【ライトイエロー】](https://dot-illust.net/moon_lightyellow/) |
 | 窓・バランスゲーム | [曇り【ホワイト】](https://dot-illust.net/weather_cloudy_white/) |
 | なつきど・なでる・ぷろろーぐ | [ハートマーク【ピンク01】](https://dot-illust.net/mark_heart_pink_01/) |
 
-Gopher・たまご・虫・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器は、このプロジェクトの描画コード。聴診器はサイト内に対応する素材が見つからなかったため自作した。Gopherの絵はavocadonekoさんの丸い雰囲気を参考にした仮のドット絵。
+たまご・虫・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器・クレジットのマークは、このプロジェクトの描画コード。聴診器はサイト内に対応する素材が見つからなかったため自作した。
+
+Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材・フォントの表記はメニューの最後の「クレジット」からも確認できる。
 
 ## 初回の準備
 

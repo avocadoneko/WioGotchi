@@ -28,7 +28,17 @@ public:
   }
   bool read(uint32_t address,void* data,size_t count) { return device && (result=sfud_read(device,address,count,static_cast<uint8_t*>(data)))==SFUD_SUCCESS; }
   bool write(uint32_t address,const void* data,size_t count) { return device && (result=sfud_write(device,address,count,static_cast<const uint8_t*>(data)))==SFUD_SUCCESS; }
-  bool erase(uint32_t address,size_t count) { return device && (result=sfud_erase(device,address,count))==SFUD_SUCCESS; }
+  bool erase(uint32_t address,size_t count) {
+    if(!device || address%4096 || count%4096) return false;
+    // The vendor HAL sets INSTRADDR only for 0x20 / 0xd8 erases. SFDP may
+    // choose 0x52 for a 32 KiB slot, which leaves the address unchanged.
+    // Force supported 4 KiB sector commands at each exact target address.
+    for(size_t offset=0;offset<count;offset+=4096) {
+      result=sfud_erase(device,address+offset,4096);
+      if(result!=SFUD_SUCCESS) return false;
+    }
+    return true;
+  }
 };
 class Clock {
   RTC_SAMD51 rtc;
@@ -38,7 +48,7 @@ public:
     rtc.begin(); uint32_t current=rtc.now().unixtime();
     uint32_t compiled=DateTime(__DATE__,__TIME__).unixtime();
     resumed=current>=compiled && current>=saved;
-    if(!resumed) { current=saved ? saved : compiled; rtc.adjust(DateTime(current)); }
+    if(!resumed) { current=saved>compiled ? saved : compiled; rtc.adjust(DateTime(current)); }
     return current;
   }
   uint32_t now() { return rtc.now().unixtime(); }

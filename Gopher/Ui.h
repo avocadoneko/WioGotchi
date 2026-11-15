@@ -2,15 +2,27 @@
 #include "Activities.h"
 #include "Social.h"
 #include "NameEditor.h"
+#include "Credits.h"
+#include "Development.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
-constexpr unsigned MenuCount=12;
+constexpr unsigned MenuCount=13, CreditsItem=12;
+constexpr unsigned PreviewForms=10;
+inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
+inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
+inline const char* previewName(unsigned row) { return row==9 ? "てんし" : row ? formName(previewForm(row)) : "ベビゴーファー"; }
+inline bool hasFarewell(const Model& m) { return m.pet.stage==Stage::Angel && !m.sleeping(); }
+inline unsigned menuCount(const Model& m) { return hasFarewell(m) ? MenuCount-1 : MenuCount-2; }
 // Status has a dedicated room shortcut, so it is omitted from the menu grid.
-inline unsigned menuItem(unsigned position) { return position<7 ? position : position+1; }
+inline unsigned menuItem(unsigned position,bool farewell=false) {
+  unsigned item=position<7 ? position : position+1;
+  if(!farewell && item>=11) ++item;
+  return item;
+}
 inline const char* menuName(unsigned n) {
-  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","なおす","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる"};
+  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","なおす","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
   return names[n%MenuCount];
 }
 struct Ui {
@@ -110,6 +122,19 @@ struct Ui {
     }
     if(page==Page::Visit) { if(key==Key::Back || confirm || key==Key::Menu) intent=Intent::Leave; return; }
     if(page==Page::Home && key==Key::Back) { page=Page::Status; return; }
+    if(page==Page::Credits) {
+      if(key==Key::Back) { page=Page::Menu; cursor=int(menuCount(m))-1; }
+      else if(key==Key::Menu) home();
+      else if(direction || confirm) cursor=(cursor+(direction ? direction : 1)+int(CreditsPages))%int(CreditsPages);
+      return;
+    }
+    if(page==Page::Sprites) {
+      if(key==Key::Back) { page=Page::Settings; cursor=6; }
+      else if(key==Key::Menu) home();
+      else if(direction) cursor=(cursor+direction+int(PreviewForms))%int(PreviewForms);
+      else if(confirm) field=(field+1)%5;
+      return;
+    }
     if(key==Key::Back || key==Key::Menu) {
       if(page==Page::Home) { page=Page::Menu; cursor=0; }
       else if(page==Page::MemoryFriends) page=Page::Memories;
@@ -117,14 +142,15 @@ struct Ui {
       return;
     }
     if(page==Page::Home) {
+      if(confirm && hasFarewell(m)) { openSleep(m,true); return; }
       if(confirm || direction) { page=Page::Menu; cursor=0; }
       return;
     }
     if(page==Page::Menu) {
-      unsigned count=m.pet.stage==Stage::Angel && !m.sleeping() ? MenuCount-1 : MenuCount-2;
+      unsigned count=menuCount(m);
       if(direction) cursor=(cursor+direction+int(count))%count;
       if(!confirm) return;
-      unsigned item=menuItem(unsigned(cursor));
+      unsigned item=menuItem(unsigned(cursor),hasFarewell(m));
       if(item<4) {
         Result r=m.care(Care(item)); result(r,ms);
         if(r==Result::Ok || r==Result::Full) {
@@ -148,11 +174,13 @@ struct Ui {
       } else if(item==8) { page=Page::Memories; memory=m.memoryCount ? m.memoryCount-1 : 0; }
       else if(item==9) { page=Page::Friends; cursor=0; }
       else if(item==10) { page=Page::Settings; cursor=0; }
+      else if(item==CreditsItem) { page=Page::Credits; cursor=0; }
       else openSleep(m,true);
       return;
     }
     if(page==Page::Settings) {
-      if(direction) cursor=(cursor+direction+6)%6;
+      int count=QuickLifecycle ? 7 : 6;
+      if(direction) cursor=(cursor+direction+count)%count;
       if(!confirm) return;
       if(cursor==0) openName(m);
       if(cursor==1) say("つぎのせだいで",ms);
@@ -160,6 +188,7 @@ struct Ui {
       if(cursor==3) m.settings.autoOff=!m.settings.autoOff;
       if(cursor==4) { const uint8_t levels[]={100,60,30,10}; unsigned i=0; while(i<3 && levels[i]!=m.settings.brightness) ++i; m.settings.brightness=levels[(i+1)%4]; }
       if(cursor==5) { social.enabled=!social.enabled; intent=Intent::Radio; }
+      if(cursor==6 && QuickLifecycle) { page=Page::Sprites; cursor=field=0; return; }
       dirty=true; return;
     }
     if(page==Page::Memories) {

@@ -67,6 +67,7 @@ template<class C> void picture(C& c,Illustration illustration,int x,int y,int si
   }
 }
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
+  if(kind==CreditsItem) { copyrightIcon(c,x,y,size,filled); return; }
   picture(c,Illustration(kind%MenuCount),x,y,size,filled);
 }
 template<class C> void room(C& c,unsigned hour) {
@@ -108,12 +109,10 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     text(c,m.settings.username,20,8,Ink,155); text(c,social.peer.name,174,8,Ink,315); return;
   }
   if(m.pet.stage==Stage::Waiting) return;
-  if(m.pet.stage==Stage::Egg) { egg(c,ui.page==Page::Status ? 77 : 161,169,ui.frame); return; }
+  if(m.pet.stage==Stage::Egg) { egg(c,161,169,ui.frame); return; }
   if(m.pet.stage==Stage::Angel && !m.sleeping()) {
-    c.fillCircle(160,78,24,Gold); c.fillCircle(160,78,18,(m.now/Hour)%24>=19 ? rgb(91,111,141) : Paper);
-    c.fillCircle(118,145,20,Paper); c.fillCircle(202,145,20,Paper);
-    const Memory& memory=m.memories[m.memoryCount ? m.memoryCount-1 : 0];
-    gopherArt(c,110,98,2,memory.stage,memory.form,memory.color,ui.frame,false,true);
+    c.fillRoundRect(98,32,207,29,4,Paper); text(c,"おわかれの じかん",108,38);
+    gopherArt(c,110,74,2,Stage::Angel,Form::Maru,0,ui.frame);
     return;
   }
   bool asleep=m.sleeping(), happy=activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
@@ -126,10 +125,9 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     text(c,"z",87,136,Paper); return;
   }
   int bob=m.pet.health>2500 && ui.frame%24<12 ? -2 : 0;
-  bool sidebar=ui.page==Page::Status;
-  int x=(sidebar ? 0 : 85)+(m.pet.form==Form::Dere && stage==Stage::Adult && ui.frame%100<40 ? 5 : 0);
+  int x=85+(m.pet.form==Form::Dere && stage==Stage::Adult && ui.frame%100<40 ? 5 : 0);
   if(activity.round==Round::Refuse) x+=ui.frame%8<4 ? -5 : 5;
-  gopherArt(c,sidebar || stage==Stage::Baby ? x+25 : x,(sidebar ? 101 : stage==Stage::Baby ? 103 : 58)+bob,sidebar || stage==Stage::Baby ? 2 : 3,stage,m.pet.form,m.pet.color,ui.frame,false,happy,m.pet.health<2500);
+  gopherArt(c,stage==Stage::Baby ? x+25 : x,(stage==Stage::Baby ? 103 : 58)+bob,stage==Stage::Baby ? 2 : 3,stage,m.pet.form,m.pet.color,ui.frame,false,happy,m.pet.health<2500);
   if(activity.round==Round::Pet) {
     picture(c,Illustration::Pet,137+int(sinf(ui.frame*0.2f)*12),stage==Stage::Baby ? 76 : 29,48);
     picture(c,Illustration::Heart,217,43,32);
@@ -179,7 +177,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       controls(c,"またね","いいよ","またね");
     }
     if(ui.page==Page::Visit) controls(c,"かえる","かえる","かえる");
-    if(ui.page==Page::Home) controls(c,"ようす","おせわ","メニュー");
+    if(ui.page==Page::Home) controls(c,"ようす",hasFarewell(m) ? "みおくる" : "おせわ","メニュー");
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;
       if(activity.counting()) {
@@ -208,9 +206,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       controls(c,activity.game() || activity.debugging() ? "やめる" : "もどる",nullptr,"へや");
     }
   } else if(ui.page==Page::Menu) {
-    unsigned start=unsigned(ui.cursor)/6*6, count=m.pet.stage==Stage::Angel && !m.sleeping() ? MenuCount-1 : MenuCount-2;
+    unsigned start=unsigned(ui.cursor)/6*6, count=menuCount(m);
     for(unsigned j=0;j<6 && start+j<count;++j) {
-      unsigned position=start+j,item=menuItem(position); int x=8+int(j%3)*105,y=20+int(j/3)*91;
+      unsigned position=start+j,item=menuItem(position,hasFarewell(m)); int x=8+int(j%3)*105,y=20+int(j/3)*91;
       bool selected=int(position)==ui.cursor;
       c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
       if(selected) { c.fillRect(x,y,96,3,Blue); c.fillRect(x,y+79,96,3,Blue); }
@@ -219,34 +217,46 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     controls(c);
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity);
-    c.fillRect(158,0,162,212,Ink); c.fillRect(160,0,160,212,Paper);
-    c.fillRect(160,0,160,28,Blue); text(c,"じょうたい",174,6,White);
+    c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);
     const char* labels[]={"おなか","けんこう","なつきど","ごきげん"};
     int values[]={m.pet.food,m.pet.health,m.pet.bond,m.pet.joy};
     for(unsigned i=0;i<4;++i) {
-      int x=172,y=33+int(i)*42;
+      int x=12+int(i%2)*160,y=3+int(i/2)*43;
       text(c,labels[i],x,y);
       for(unsigned j=0;j<4;++j) {
         bool full=j<level(values[i]);
-        if(i==0) icon(c,0,x+int(j)*32,y+15,full,22);
-        else picture(c,i==1 ? Illustration::Status : i==2 ? Illustration::Heart : Illustration::Play,x+int(j)*32,y+15,22,full);
+        if(i==0) icon(c,0,x+int(j)*32,y+16,full,22);
+        else picture(c,i==1 ? Illustration::Status : i==2 ? Illustration::Heart : Illustration::Play,x+int(j)*32,y+16,22,full);
       }
     }
-    snprintf(buf,sizeof(buf),"%luせだい %luにち",(unsigned long)m.generation,(unsigned long)(m.age()/Day)); text(c,buf,172,195);
     controls(c,"もどる",nullptr,"へや");
+  } else if(ui.page==Page::Credits) {
+    title(c,"クレジット");
+    for(unsigned i=0;i<8;++i) text(c,creditLine(unsigned(ui.cursor),i),12,38+int(i)*21);
+    controls(c,"もどる","つぎへ","へや");
+    snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c.canvas,buf,245,5);
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
-    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん"};
-    for(unsigned i=0;i<6;++i) {
-      int y=37+int(i)*28;
-      if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,25,3,Selected);
+    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","すがたをみる"};
+    for(unsigned i=0;i<(QuickLifecycle ? 7u : 6u);++i) {
+      int y=35+int(i)*(QuickLifecycle ? 24 : 28);
+      if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,23,3,Selected);
       text(c,labels[i],18,y);
       if(i==0) text(c,m.settings.username,171,y,Ink,311);
       else if(i==1) { snprintf(buf,sizeof(buf),"%02u:%02u-%02u:%02u",m.settings.bed/60,m.settings.bed%60,m.settings.wake/60,m.settings.wake%60); text(c,buf,177,y); }
       else if(i==4) { snprintf(buf,sizeof(buf),"%u%%",m.settings.brightness); text(c,buf,240,y); }
-      else text(c,(i==2 ? m.settings.sound : i==3 ? m.settings.autoOff : social.enabled) ? "ON" : "OFF",246,y);
+      else if(i<6) text(c,(i==2 ? m.settings.sound : i==3 ? m.settings.autoOff : social.enabled) ? "ON" : "OFF",246,y);
     }
     controls(c);
+  } else if(ui.page==Page::Sprites) {
+    static const char* poses[]={"じどう","ふだん","しぐさ","うれしい","おやすみ"};
+    title(c,poses[ui.field%5]);
+    unsigned row=unsigned(ui.cursor)%PreviewForms;
+    gopherArt(c,85,32,3,previewStage(row),previewForm(row),0,ui.frame,false,false,false,false,ui.field-1);
+    const char* name=previewName(row);
+    text(c,name,(320-textWidth(name))/2,190);
+    controls(c,"もどる","しぐさ","へや");
+    snprintf(buf,sizeof(buf),"%u/%u",row+1,PreviewForms); text(c.canvas,buf,245,5);
   } else if(ui.page==Page::Name) {
     title(c,"おなまえは？");
     const NameEditor& editor=ui.name;

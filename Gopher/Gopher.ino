@@ -16,7 +16,7 @@ Activity activity;
 Motion motion;
 Clock gameClock;
 FlashBackend flash;
-Journal<FlashBackend> journal(flash,4*1024*1024-8*32768);
+Journal<FlashBackend> journal(flash,QuickLifecycle ? ReviewSaveBase : NormalSaveBase);
 Bluetooth radio;
 LIS3DHTR<TwoWire> accelerometer;
 Backlight backlight;
@@ -132,7 +132,7 @@ void input(uint32_t ms) {
   if(pressed) audio.play(Sound::Click,ms);
 }
 void notifications(uint32_t ms) {
-  if(model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured) return;
+  if(model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured || ui.page==Page::Sprites) return;
   uint8_t events=model.takeEvents();
   if(!events) return;
   if(idle.asleep) ui.home();
@@ -147,6 +147,8 @@ void diagnostics() {
   if(command=='S') {
     Serial.print("{\"game\":\"gopher-v2\",\"stage\":"); Serial.print(unsigned(model.pet.stage));
     Serial.print(",\"generation\":"); Serial.print(model.generation);
+    Serial.print(",\"quickLifecycle\":"); Serial.print(QuickLifecycle ? "true" : "false");
+    Serial.print(",\"form\":"); Serial.print(unsigned(model.pet.form));
     Serial.print(",\"clock\":"); Serial.print(model.now);
     Serial.print(",\"health\":"); Serial.print(model.pet.health);
     Serial.print(",\"bugs\":"); Serial.print(model.pet.bugs);
@@ -161,6 +163,17 @@ void diagnostics() {
     Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
+  if(QuickLifecycle && command>='0' && command<='9') {
+    ui.page=Page::Sprites; ui.cursor=command-'0'; ui.field=0;
+    idle.notify(millis()); frameAt=millis()-80;
+  }
+  if(QuickLifecycle && command=='J' && ui.page==Page::Sprites) {
+    ui.field=(ui.field+1)%5; idle.notify(millis()); frameAt=millis()-80;
+  }
+  if(QuickLifecycle && command=='X') {
+    ui.home(); ui.boot(model); idle.notify(millis()); frameAt=millis()-80;
+  }
+  if(QuickLifecycle && command=='W') saveGame();
   if(command=='P') {
     Serial.print("P6\n320 240\n255\n"); uint8_t row[320*3];
     for(int y=0;y<240;++y) {
@@ -177,14 +190,26 @@ void setup() {
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
   storageReady=flash.begin();
   bool loaded=storageReady && journal.load(model);
+  bool loadedReview=loaded;
+  if(!loaded && storageReady && QuickLifecycle) {
+    Journal<FlashBackend> normalSave(flash,NormalSaveBase);
+    loaded=normalSave.load(model);
+  }
   restoredFromSave=loaded;
   if(!loaded) model.reset();
   uint32_t now=gameClock.begin(loaded ? model.now : 0);
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
-  model.advance(now);
+  if(QuickLifecycle && loaded) {
+    // Restart only the current review interval; preserve the normal save bank.
+    model.now=now; model.lastMinute=now/60;
+    if(model.pet.stage==Stage::Egg || model.pet.stage==Stage::Waiting) model.pet.since=now;
+    if(model.pet.stage==Stage::Baby) model.pet.born=now;
+    if(model.pet.stage==Stage::Adult) model.pet.born=now-ReviewTimings.baby;
+  }
+  model.advance(now,false,false,activeTimings());
   accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
   if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
-  ui.boot(model); ui.dirty=!loaded; idle.begin(millis()); saveAt=millis();
+  ui.boot(model); ui.dirty=!loadedReview || QuickLifecycle; idle.begin(millis()); saveAt=millis();
   if(model.settings.configured) model.discoverEgg();
   render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
 }
@@ -204,12 +229,12 @@ void loop() {
   }
   uint32_t now=gameClock.now();
   bool moving=now/60!=model.now/60 ? motion.minute() : false;
-  model.advance(now,moving,social.phase==VisitPhase::Visiting);
+  model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
-  if((ui.dirty || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,1000)) saveGame();
+  if((ui.dirty || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
   if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
   diagnostics(); delay(2);
 }

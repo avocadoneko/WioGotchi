@@ -51,4 +51,18 @@ sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","お�
        ("snack","おやつ"),("night","おやすみ")]] if args.font else
       [(name,name) for name in ["prologue-1","menu","snack","night"]],
       2, 2, "docs/gopher-updates.png")
-print("Rendered preview.png and docs/gopher-{room,forms}.png")
+sheet([(name,label) for name,label in [("menu-credits","メニューの さいご"),("credits-0","せいさく・げんさく"),
+       ("credits-1","ドットえそざい"),("credits-2","フォント")]] if args.font else
+      [(name,name) for name in ["menu-credits","credits-0","credits-1","credits-2"]],
+      2, 2, "docs/gopher-credits.png")
+sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
+sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
+sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
+frames=[]
+for pose in [0,1,0,2,0,3]:
+    frame=Image.new("RGB",(960,720),"#f0faff")
+    for row in range(9):
+        frame.paste(screenshot("sprite-"+str(row)+"-"+str(pose)),((row%3)*320,(row//3)*240))
+    frames.append(frame)
+frames[0].save(ROOT/"docs/gopher-gestures.gif",save_all=True,append_images=frames[1:],duration=[900,600,600,900,600,1200],loop=0)
+print("Rendered preview.png and docs/gopher-{room,forms,credits,status}.png")
