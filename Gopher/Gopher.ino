@@ -190,6 +190,16 @@ void diagnostics() {
     ui.home(); ui.boot(model); idle.notify(millis()); frameAt=millis()-80;
   }
   if(QuickLifecycle && command=='W') saveGame();
+  if(QuickLifecycle && command=='R') {
+    uint32_t born=model.pet.born,since=model.pet.since;
+    restartLifeStage(model,model.now,NormalTimings);
+    Journal<FlashBackend> normalSave(primaryFlash,NormalSaveBase);
+    bool copied=storageReady && normalSave.save(model);
+    model.pet.born=born; model.pet.since=since;
+    Serial.print("{\"normalCopyOk\":"); Serial.print(copied ? "true" : "false");
+    Serial.print(",\"generation\":"); Serial.print(model.generation);
+    Serial.print(",\"saveError\":"); Serial.print(unsigned(normalSave.error())); Serial.println("}");
+  }
   if(command=='P') {
     Serial.print("P6\n320 240\n255\n"); uint8_t row[320*3];
     for(int y=0;y<240;++y) {
@@ -217,13 +227,8 @@ void setup() {
   if(!loaded) model.reset();
   uint32_t now=gameClock.begin(loaded ? model.now : 0);
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
-  if(QuickLifecycle && loaded) {
-    // Restart only the current review interval; preserve the normal save bank.
-    model.now=now; model.lastMinute=now/60;
-    if(model.pet.stage==Stage::Egg || model.pet.stage==Stage::Waiting) model.pet.since=now;
-    if(model.pet.stage==Stage::Baby) model.pet.born=now;
-    if(model.pet.stage==Stage::Adult) model.pet.born=now-ReviewTimings.baby;
-  }
+  // Restart only the current review interval; normal restarts keep elapsed age.
+  if(QuickLifecycle && loaded) restartLifeStage(model,now,ReviewTimings);
   model.advance(now,false,false,activeTimings());
   accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
   if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }

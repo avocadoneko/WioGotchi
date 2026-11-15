@@ -34,6 +34,20 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m=baby(); m.generation=14; m.pet.bond=1234;
+    uint32_t start=m.now+120;
+    restartLifeStage(m,start,NormalTimings);
+    assert(m.generation==14 && m.pet.bond==1234 && m.pet.born==start);
+    m.now=start+NormalTimings.baby-1; m.lifecycle(); assert(m.pet.stage==Stage::Baby);
+    m.now=start+NormalTimings.baby; m.lifecycle(); assert(m.pet.stage==Stage::Adult);
+    restartLifeStage(m,m.now,NormalTimings); uint32_t adult=m.now;
+    m.now=adult+NormalTimings.adult-1; m.lifecycle(); assert(m.pet.stage==Stage::Adult);
+    m.now=adult+NormalTimings.adult; m.lifecycle(); assert(m.pet.stage==Stage::Angel);
+    m.nextGeneration(); restartLifeStage(m,m.now,NormalTimings); uint32_t egg=m.now;
+    m.now=egg+599; m.lifecycle(); assert(m.pet.stage==Stage::Egg);
+    m.now=egg+600; m.lifecycle(); assert(m.pet.stage==Stage::Baby);
+  }
+  {
     Model m; m.begin(20000*Day+12*Hour,1,1); m.settings.configured=1;
     m.discoverEgg(); uint32_t found=m.now;
     m.advance(found+59,false,false,ReviewTimings); assert(m.pet.stage==Stage::Egg);
