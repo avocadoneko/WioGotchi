@@ -51,10 +51,10 @@ sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","お�
        ("snack","おやつ"),("night","おやすみ")]] if args.font else
       [(name,name) for name in ["prologue-1","menu","snack","night"]],
       2, 2, "docs/gopher-updates.png")
-sheet([(name,label) for name,label in [("menu-credits","メニューの さいご"),("credits-0","せいさく・げんさく"),
-       ("credits-1","ドットえそざい"),("credits-2","フォント")]] if args.font else
-      [(name,name) for name in ["menu-credits","credits-0","credits-1","credits-2"]],
-      2, 2, "docs/gopher-credits.png")
+sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
+       ("credits-1","Go Gopher"),("credits-2","Assets & Font")]] if args.font else
+      [(name,name) for name in ["credits-0","credits-1","credits-2"]],
+      3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")

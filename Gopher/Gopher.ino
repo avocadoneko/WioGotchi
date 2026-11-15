@@ -170,6 +170,10 @@ void diagnostics() {
   if(QuickLifecycle && command=='J' && ui.page==Page::Sprites) {
     ui.field=(ui.field+1)%5; idle.notify(millis()); frameAt=millis()-80;
   }
+  if(QuickLifecycle && (command=='C' || (command=='N' && ui.page==Page::Credits))) {
+    ui.cursor=command=='C' ? 0 : (ui.cursor+1)%int(CreditsPages); ui.page=Page::Credits;
+    idle.notify(millis()); frameAt=millis()-80;
+  }
   if(QuickLifecycle && command=='X') {
     ui.home(); ui.boot(model); idle.notify(millis()); frameAt=millis()-80;
   }

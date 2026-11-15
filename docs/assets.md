@@ -48,3 +48,9 @@ PNGはGit管理外の `assets/dot-illust/` にコピーされ、ファームウ�
 ## フォント
 
 日本語は [M PLUS Rounded 1c Medium](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c) から必要な文字だけを14×16ピクセルへ変換。丸みのある形で、画面上でも読みやすさを保つ。出典・SHA-256は `tools/font.json`、配布条件と著作権表示は `FONT-LICENSE.txt` に記録。生成したビットマップは元のフォント名で配布しない。
+
+## 制作者アイコン
+
+クレジットの1ページ目には、avocadonekoから提供された `assets/creator/Bjork-profile_v2_round.png` を使用。原本の透明な丸い形を維持し、136×136へ縮小して実機のRGB332へ変換する。絵を描き直す処理は行わない。
+
+`python3 tools/make_creator_icon.py` で `Gopher/CreatorIcon.generated.h` を再生成できる。横方向の連続する同色画素で符号化し、表示時に画像全体の追加バッファは作らない。ユーザー提供の原本と生成ヘッダーはこのプロジェクトでGit管理する。

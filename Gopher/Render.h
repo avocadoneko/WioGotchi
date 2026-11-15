@@ -3,6 +3,7 @@
 #include "Art.h"
 #include "Font.h"
 #include "DotIcons.generated.h"
+#include "CreatorIcon.generated.h"
 #include <stdio.h>
 namespace gopher {
 // Leave the upper 28 pixels for guides beneath the three physical buttons.
@@ -15,27 +16,32 @@ template<class C> struct SceneCanvas {
   void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) { canvas.fillRoundRect(x,y+28,w,h,r,color); }
   void fillTriangle(int ax,int ay,int bx,int by,int cx,int cy,uint16_t color) { canvas.fillTriangle(ax,ay+28,bx,by+28,cx,cy+28,color); }
 };
+inline uint32_t nextCodepoint(const uint8_t*& p) {
+  uint32_t cp=*p++;
+  if(cp>=0xe0 && cp<0xf0 && p[0] && p[1]) { cp=((cp&15)<<12)|((p[0]&63)<<6)|(p[1]&63); p+=2; }
+  else if(cp>=0xc0 && cp<0xe0 && *p) { cp=((cp&31)<<6)|(*p++&63); }
+  return cp;
+}
 inline int textWidth(const char* value) {
-  int width=0;
-  for(const unsigned char* p=reinterpret_cast<const unsigned char*>(value);*p;++p)
-    if((*p&0xc0)!=0x80) width+=*p<128 ? 8 : 14;
+  int width=0; const uint8_t* p=reinterpret_cast<const uint8_t*>(value);
+  while(*p) width+=nextCodepoint(p)<256 ? 8 : 14;
   return width;
 }
-template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=Ink,int limit=320) {
+template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=Ink,int limit=320,int scale=1) {
   const uint8_t* p=reinterpret_cast<const uint8_t*>(value);
   while(*p) {
-    uint32_t cp=*p++;
-    if(cp>=0xe0 && cp<0xf0 && p[0] && p[1]) { cp=((cp&15)<<12)|((p[0]&63)<<6)|(p[1]&63); p+=2; }
-    else if(cp>=0xc0 && cp<0xe0 && *p) { cp=((cp&31)<<6)|(*p++&63); }
-    int advance=cp<128 ? 8 : 14;
-    if(x+14>limit) break;
+    uint32_t cp=nextCodepoint(p);
+    int advance=cp<256 ? 8 : 14;
+    if(x+14*scale>limit) break;
     for(unsigned i=0;i<glyphCount;++i) if(glyphs[i].code==cp) {
       for(int yy=0;yy<16;++yy) for(int xx=0;xx<14;++xx) if(glyphs[i].rows[yy]&(1u<<(13-xx))) {
-        c.drawPixel(x+xx,y+yy,color); if(cp<128 && advance<xx+2) advance=xx+2;
+        if(scale==1) c.drawPixel(x+xx,y+yy,color);
+        else c.fillRect(x+xx*scale,y+yy*scale,scale,scale,color);
+        if(cp<256 && advance<xx+2) advance=xx+2;
       }
       break;
     }
-    x+=advance;
+    x+=advance*scale;
   }
 }
 template<class C> void title(C& c,const char* label) { c.fillRect(0,0,320,28,Blue); text(c,label,12,6,White); }
@@ -232,8 +238,19 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     controls(c,"もどる",nullptr,nullptr);
   } else if(ui.page==Page::Credits) {
-    title(c,"クレジット");
-    for(unsigned i=0;i<8;++i) text(c,creditLine(unsigned(ui.cursor),i),12,38+int(i)*21);
+    unsigned page=unsigned(ui.cursor)%CreditsPages;
+    title(c,creditTitle(page));
+    if(page==0) {
+      int x=(320-int(CreatorIconSize))/2;
+      for(unsigned i=0;i<CreatorIconRunCount;++i) {
+        const uint16_t* run=creatorIconRuns+i*3;
+        c.fillRect(x+int(run[0]%CreatorIconSize),33+int(run[0]/CreatorIconSize),run[1],1,run[2]);
+      }
+      text(c,CreatorName,(320-textWidth(CreatorName)*2)/2,174,Ink,320,2);
+    } else for(unsigned i=0;i<8;++i) {
+      const char* line=creditLine(page,i);
+      text(c,line,(320-textWidth(line))/2,38+int(i)*21);
+    }
     controls(c,"もどる","つぎへ","へや");
     snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c.canvas,buf,245,5);
   } else if(ui.page==Page::Settings) {
