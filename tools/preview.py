@@ -56,6 +56,7 @@ sheet([(name,label) for name,label in [("menu-credits","メニューの さい�
       [(name,name) for name in ["menu-credits","credits-0","credits-1","credits-2"]],
       2, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
+sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
 sheet([("angel","みおくる"),("next-egg","すぐに つぎのたまご")],2,2,"docs/gopher-next-generation.png")

@@ -5,6 +5,9 @@ using namespace gopher;
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
   Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
+  assert(Canvas::displayColor(Paper)!=White && Canvas::displayColor(Panel)!=White);
+  assert(Canvas::displayColor(Panel)!=Canvas::displayColor(Paper));
+  assert(Canvas::displayColor(Selected)!=Canvas::displayColor(Panel));
   m.pet.stage=Stage::Baby; m.pet.born=m.now-2*Day;
   Ui ui; ui.frame=50; Social social; Activity activity;
   for(unsigned row=0;row<PreviewForms;++row) for(unsigned pose=0;pose<4;++pose) {

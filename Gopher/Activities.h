@@ -14,17 +14,23 @@ struct Motion {
   bool minute() { bool value=movingSamples>=25; movingSamples=0; return value; }
 };
 struct Balance {
-  float angle=0.03f, velocity=0, seconds=0;
+  float angle=0, velocity=0, seconds=0, filteredTilt=0;
   bool fallen=false;
   void update(float tilt,float dt) {
     if(fallen || seconds>=20) return;
-    dt=fminf(fmaxf(dt,0),0.05f);
-    seconds=fminf(20,seconds+dt);
-    float wind=(sinf(seconds*2.0f)+0.6f*sinf(seconds*4.7f))*(0.18f+seconds*0.025f);
-    velocity+=(angle*1.8f+wind+fmaxf(-1,fminf(1,tilt))*3.4f)*dt;
-    velocity*=powf(0.85f,dt);
-    angle+=velocity*dt;
-    fallen=fabsf(angle)>0.68f;
+    dt=fminf(fmaxf(dt,0),0.25f);
+    tilt=fmaxf(-1,fminf(1,tilt));
+    float target=fabsf(tilt)<=0.06f ? 0 : copysignf((fabsf(tilt)-0.06f)/0.94f,tilt);
+    while(dt>0 && !done()) {
+      float step=fminf(fminf(dt,0.02f),20-seconds);
+      seconds+=step; dt-=step;
+      filteredTilt+=(target-filteredTilt)*(1-expf(-6*step));
+      float wind=(sinf(seconds*0.9f)+0.55f*sinf(seconds*1.8f))*(0.09f+seconds*0.035f);
+      velocity+=(angle*(0.25f+seconds*0.025f)+wind+filteredTilt*(0.3f+seconds*0.035f))*step;
+      velocity*=expf(-1.8f*step);
+      angle+=velocity*step;
+      fallen=fabsf(angle)>1.0f;
+    }
   }
   bool done() const { return fallen || seconds>=20; }
 };

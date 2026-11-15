@@ -6,7 +6,13 @@
 #include <string>
 struct Canvas {
   uint16_t pixels[240][320]={};
-  void drawPixel(int x,int y,uint16_t c) { if(x>=0 && x<320 && y>=0 && y<240) pixels[y][x]=c; }
+  static uint16_t displayColor(uint16_t c) {
+    // Match TFT_eSprite's 16-to-8 conversion and RGB332 readPixel expansion.
+    uint16_t packed=((c&0xe000)>>8)|((c&0x0700)>>6)|((c&0x0018)>>3);
+    const uint8_t blue[]={0,11,21,31};
+    return ((packed&0xe0)<<8)|((packed&0xc0)<<5)|((packed&0x1c)<<6)|((packed&0x1c)<<3)|blue[packed&3];
+  }
+  void drawPixel(int x,int y,uint16_t c) { if(x>=0 && x<320 && y>=0 && y<240) pixels[y][x]=displayColor(c); }
   void fillRect(int x,int y,int w,int h,uint16_t c) {
     for(int yy=std::max(0,y); yy<std::min(240,y+h); ++yy)
       for(int xx=std::max(0,x); xx<std::min(320,x+w); ++xx) drawPixel(xx,yy,c);

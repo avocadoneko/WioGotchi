@@ -59,6 +59,19 @@ struct Ui {
     else if(r!=Result::Ok && r!=Result::Full) say("いまは できないよ",now);
   }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
+    if(page==Page::Home) {
+      if(hasFarewell(m)) {
+        if(key==Key::Middle || key==Key::Confirm) openSleep(m,true);
+        return;
+      }
+      if(key==Key::Back) { openMenu(MenuTab::Care); return; }
+      if(key==Key::Middle) { openMenu(MenuTab::Other); return; }
+      if(key==Key::Menu) { page=Page::Status; return; }
+    }
+    if(page==Page::Status) {
+      if(key==Key::Back) home();
+      return;
+    }
     if(page==Page::Menu) {
       if(key==Key::Back) { openMenu(MenuTab::Care); return; }
       if(key==Key::Middle) { openMenu(MenuTab::Other); return; }
@@ -134,7 +147,6 @@ struct Ui {
       return;
     }
     if(page==Page::Visit) { if(key==Key::Back || confirm || key==Key::Menu) intent=Intent::Leave; return; }
-    if(page==Page::Home && key==Key::Back) { page=Page::Status; return; }
     if(page==Page::Credits) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=int(menuCount(m,menu))-1; }
       else if(key==Key::Menu) home();
@@ -149,13 +161,11 @@ struct Ui {
       return;
     }
     if(key==Key::Back || key==Key::Menu) {
-      if(page==Page::Home) openMenu(MenuTab::Other);
-      else if(page==Page::MemoryFriends) page=Page::Memories;
+      if(page==Page::MemoryFriends) page=Page::Memories;
       else home();
       return;
     }
     if(page==Page::Home) {
-      if(confirm && hasFarewell(m)) { openSleep(m,true); return; }
       if(confirm || direction) openMenu(MenuTab::Care);
       return;
     }

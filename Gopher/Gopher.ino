@@ -53,7 +53,7 @@ void finishBalance(uint32_t ms) {
 void runActivity(uint32_t ms) {
   if(activity.round==Round::None) return;
   if(activity.counting()) {
-    if(activity.round==Round::BalanceCountdown && ui.sensorOk) { activity.center+=tiltX; ++activity.samples; }
+    if(activity.round==Round::BalanceCountdown && ui.sensorOk && elapsed(ms,activity.started,2500)) { activity.center+=tiltX; ++activity.samples; }
     if(activity.round==Round::DebugCountdown) activity.breath.calibrate(microphoneEnvelope());
     if(elapsed(ms,activity.started,3000)) {
       bool debugging=activity.round==Round::DebugCountdown;
@@ -66,7 +66,7 @@ void runActivity(uint32_t ms) {
   } else if(activity.round==Round::Balance) {
     if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms); return; }
     float dt=float(uint32_t(ms-activity.updated))/1000; activity.updated=ms;
-    activity.balance.update((tiltX-activity.center)*2.4f,dt);
+    activity.balance.update((tiltX-activity.center)*1.8f,dt);
     if(activity.balance.done()) finishBalance(ms);
   } else if(activity.round==Round::Debug) {
     if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }

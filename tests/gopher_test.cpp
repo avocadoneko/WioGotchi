@@ -74,9 +74,11 @@ int main() {
     m.settings.configured=1; ui.openName(m); ui.name.focus=NameFocus::Tabs; ui.name.group=4;
     ui.key(Key::Confirm,m,s,a,1); assert(ui.page==Page::Settings);
     ui.openName(m); ui.name.erase(); ui.key(Key::Menu,m,s,a,2); assert(ui.page==Page::Name);
-    ui.home(); ui.key(Key::Back,m,s,a,3); assert(ui.page==Page::Status);
+    ui.home(); ui.key(Key::Menu,m,s,a,3); assert(ui.page==Page::Status);
+    ui.key(Key::Menu,m,s,a,3); assert(ui.page==Page::Status);
+    ui.key(Key::Middle,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
-    ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+    ui.key(Key::Middle,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
     assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
     ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Confirm,m,s,a,6);
     assert(ui.page==Page::Credits && ui.cursor==0);
@@ -86,7 +88,9 @@ int main() {
     m.pet.stage=Stage::Angel;
     assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
     assert(menuItem(menuCount(m,ui.menu)-2,ui.menu,hasFarewell(m))==11);
-    ui.home(); ui.key(Key::Confirm,m,s,a,10);
+    ui.home(); ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
+    ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
+    ui.key(Key::Middle,m,s,a,10);
     assert(ui.page==Page::Sleep && ui.newGeneration);
     ui.key(Key::Confirm,m,s,a,11);
     assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound && m.generation==2);
@@ -100,7 +104,7 @@ int main() {
   }
   {
     Model m=baby(); m.pet.poop=2; Ui ui; Social s; Activity a;
-    ui.key(Key::Middle,m,s,a,0);
+    ui.key(Key::Back,m,s,a,0);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && menuCount(m,ui.menu)==6);
     ui.cursor=2; ui.key(Key::Middle,m,s,a,1);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.cursor==0);
@@ -113,7 +117,7 @@ int main() {
     ui.key(Key::Right,m,s,a,5); assert(ui.cursor==0);
     ui.cursor=2; ui.key(Key::Confirm,m,s,a,6);
     assert(ui.page==Page::Activity && a.round==Round::Clean && !m.pet.poop);
-    ui.key(Key::Menu,m,s,a,7); ui.key(Key::Menu,m,s,a,8);
+    ui.key(Key::Menu,m,s,a,7); ui.key(Key::Middle,m,s,a,8);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
     bool seen[MenuCount]={};
     for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
@@ -126,7 +130,9 @@ int main() {
     for(unsigned i=0;i<MenuCount;++i) assert(seen[i]==(i!=7 && i!=11));
     ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9); assert(ui.cursor==0);
     ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
-    m.pet.stage=Stage::Angel; ui.key(Key::Menu,m,s,a,11);
+    ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Status);
+    ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
+    m.pet.stage=Stage::Angel; ui.openMenu(MenuTab::Other);
     assert(menuCount(m,ui.menu)==6);
     ui.cursor=4; ui.key(Key::Confirm,m,s,a,12);
     assert(ui.page==Page::Sleep && ui.newGeneration);
@@ -287,8 +293,26 @@ int main() {
     Breath breath; for(int i=0;i<50;++i) breath.calibrate(15);
     assert(!breath.sample(500,1000)); assert(!breath.sample(10,1020));
     assert(!breath.sample(500,2000)); assert(breath.sample(500,2120));
-    Balance balance; for(int i=0;i<1000 && !balance.done();++i) balance.update(0,0.02f);
-    assert(balance.fallen); assert(debugAccuracy(1)>0.99f && debugAccuracy(0)<0.01f);
+    for(float dt:{0.02f,0.1f}) {
+      Balance balance;
+      while(!balance.done() && balance.seconds<5) balance.update(0.035f*sinf(balance.seconds*30),dt);
+      assert(!balance.fallen); // hand tremor must not end the opening seconds
+      while(!balance.done()) balance.update(0,dt);
+      assert(balance.fallen && balance.seconds>10 && balance.seconds<20);
+      Balance controlled; float input=0; unsigned tick=0;
+      while(!controlled.done()) {
+        // Give the player 200 ms between corrections rather than perfect reactions.
+        if(tick++%unsigned(0.2f/dt)==0) input=-controlled.angle*1.8f-controlled.velocity*0.9f;
+        controlled.update(input,dt);
+      }
+      assert(!controlled.fallen && controlled.seconds==20);
+    }
+    Balance leaning;
+    while(!leaning.done() && leaning.seconds<3) leaning.update(1,0.02f);
+    assert(!leaning.fallen);
+    while(!leaning.done()) leaning.update(1,0.02f);
+    assert(leaning.fallen && leaning.seconds<20);
+    assert(debugAccuracy(1)>0.99f && debugAccuracy(0)<0.01f);
   }
   {
     unsigned colors[6]={},forms[8]={}; Model m=baby();

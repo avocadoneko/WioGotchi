@@ -4,8 +4,9 @@
 #include <math.h>
 namespace gopher {
 constexpr uint16_t rgb(int r,int g,int b) { return ((r>>3)<<11)|((g>>2)<<5)|(b>>3); }
-constexpr uint16_t Ink=rgb(39,66,84), Paper=rgb(240,250,255), Pink=rgb(241,151,164), Blue=rgb(94,169,207), Gold=rgb(250,201,103);
-constexpr uint16_t Panel=rgb(224,243,253), Selected=rgb(187,226,247), White=rgb(255,255,255);
+// Keep the light-blue surfaces distinct after the display's RGB332 conversion.
+constexpr uint16_t Ink=rgb(39,66,84), Paper=rgb(216,240,255), Pink=rgb(241,151,164), Blue=rgb(94,169,207), Gold=rgb(250,201,103);
+constexpr uint16_t Panel=rgb(184,216,255), Selected=rgb(144,184,240), White=rgb(255,255,255);
 // Sprite cells share a foot baseline. Eyes are a separate code-drawn layer so
 // every pose keeps the original reference's low, parallel gaze.
 inline unsigned gopherPose(unsigned row,uint32_t frame,bool sleeping,bool pleased,bool weak) {
