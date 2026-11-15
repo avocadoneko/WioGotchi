@@ -77,6 +77,9 @@ int main(int argc,char** argv) {
   ui.openMenu(MenuTab::Other); ui.cursor=4;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-farewell.ppm").c_str());
   ui.openSleep(m); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sleep-setting.ppm").c_str());
+  ui.openSleep(m,true); ui.key(Key::Confirm,m,social,activity,1000);
+  assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound);
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-next-egg.ppm").c_str());
   for(unsigned i=0;i<6;++i) {
     m.pet.stage=Stage::Baby; m.pet.color=i; ui.home();
     render(canvas,m,ui,social,activity,1000); canvas.save((root+"-color-"+std::to_string(i)+".ppm").c_str());

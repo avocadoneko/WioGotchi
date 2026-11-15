@@ -58,6 +58,7 @@ sheet([(name,label) for name,label in [("menu-credits","メニューの さい�
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
+sheet([("angel","みおくる"),("next-egg","すぐに つぎのたまご")],2,2,"docs/gopher-next-generation.png")
 sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
 frames=[]
 for pose in [0,1,0,2,0,3]:

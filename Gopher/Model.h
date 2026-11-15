@@ -4,9 +4,9 @@
 #include <string.h>
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
-struct LifeTimings { uint32_t egg,baby,adult,waiting; };
-constexpr LifeTimings NormalTimings={600,3*Day,3*Day,1800};
-constexpr LifeTimings ReviewTimings={60,60,60,60};
+struct LifeTimings { uint32_t egg,baby,adult; };
+constexpr LifeTimings NormalTimings={600,3*Day,3*Day};
+constexpr LifeTimings ReviewTimings={60,60,60};
 constexpr unsigned FriendLimit=64, HistoryLimit=128;
 enum class Stage : uint8_t { Waiting, Egg, Baby, Adult, Angel };
 enum class Form : uint8_t { Maru, Yaruki, Happy, Dere, Osha, Uto, Bosa, Dragon };
@@ -110,7 +110,7 @@ struct Model {
   }
   void nextGeneration() {
     if(pet.stage!=Stage::Angel) return;
-    ++generation; pet=Pet(); pet.stage=Stage::Waiting; pet.since=now;
+    ++generation; pet=Pet(); discoverEgg();
     needNotified=dangerNotified=0;
   }
   uint16_t potency(uint32_t previous) const { return !previous || now-previous>=1800 ? 100 : now-previous>=300 ? 50 : 20; }
@@ -246,7 +246,8 @@ struct Model {
     now=target; lifecycle(timing);
   }
   void lifecycle(const LifeTimings& timing=NormalTimings) {
-    if(pet.stage==Stage::Waiting && now-pet.since>=timing.waiting) { pet=Pet(); pet.since=now; }
+    // Keep the old stage value readable, but remove the delay from older saves.
+    if(pet.stage==Stage::Waiting) { pet=Pet(); discoverEgg(); }
     if(pet.stage==Stage::Egg && pet.eggFound && now-pet.since>=timing.egg) {
       pet.stage=Stage::Baby; pet.born=pet.since+timing.egg;
       unsigned roll=random()%100; pet.color=roll<60 ? 0 : 1+(roll-60)/8;

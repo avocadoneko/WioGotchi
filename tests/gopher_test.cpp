@@ -41,8 +41,12 @@ int main() {
     m.advance(found+179,false,false,ReviewTimings); assert(m.pet.stage==Stage::Adult);
     m.advance(found+180,false,false,ReviewTimings); assert(m.pet.stage==Stage::Angel);
     m.nextGeneration(); uint32_t left=m.now;
-    m.advance(left+59,false,false,ReviewTimings); assert(m.pet.stage==Stage::Waiting);
-    m.advance(left+60,false,false,ReviewTimings); assert(m.pet.stage==Stage::Egg && !m.pet.eggFound);
+    assert(m.pet.stage==Stage::Egg && m.pet.eggFound && m.pet.since==left);
+    m.advance(left+59,false,false,ReviewTimings); assert(m.pet.stage==Stage::Egg);
+    m.advance(left+60,false,false,ReviewTimings); assert(m.pet.stage==Stage::Baby && m.generation==2);
+    Model legacy=baby(); legacy.pet.stage=Stage::Waiting;
+    legacy.advance(legacy.now,false,false,ReviewTimings);
+    assert(legacy.pet.stage==Stage::Egg && legacy.pet.eggFound && legacy.pet.since==legacy.now);
   }
   {
     bool available[127]={}; unsigned characters=0;
@@ -85,7 +89,7 @@ int main() {
     ui.home(); ui.key(Key::Confirm,m,s,a,10);
     assert(ui.page==Page::Sleep && ui.newGeneration);
     ui.key(Key::Confirm,m,s,a,11);
-    assert(ui.page==Page::Home && m.pet.stage==Stage::Waiting && m.generation==2);
+    assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound && m.generation==2);
     if(QuickLifecycle) {
       ui.page=Page::Settings; ui.cursor=6; ui.key(Key::Confirm,m,s,a,10);
       assert(ui.page==Page::Sprites && ui.cursor==0 && ui.field==0);
@@ -151,10 +155,9 @@ int main() {
     assert(!m.setSleep(22*60,7*60));
     careDay(m,3); assert(m.pet.stage==Stage::Angel && m.memoryCount==1 && m.memories[0].cause==Cause::Age);
     assert(m.setSleep(22*60,7*60)); m.nextGeneration(); uint32_t left=m.now;
-    m.advance(left+1799); assert(m.pet.stage==Stage::Waiting);
-    m.advance(left+1800); assert(m.pet.stage==Stage::Egg && !m.pet.eggFound);
-    m.advance(m.now+Hour); assert(m.pet.stage==Stage::Egg);
-    m.discoverEgg(); m.advance(m.now+600); assert(m.pet.stage==Stage::Baby && m.generation==2);
+    assert(m.pet.stage==Stage::Egg && m.pet.eggFound && m.memoryCount==1);
+    m.advance(left+599); assert(m.pet.stage==Stage::Egg);
+    m.advance(left+600); assert(m.pet.stage==Stage::Baby && m.generation==2);
   }
   {
     Model m=baby(); uint32_t started=m.now;
