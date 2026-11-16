@@ -74,7 +74,7 @@ void runActivity(uint32_t ms) {
     if(activity.balance.done()) finishBalance(ms,true);
   } else if(activity.round==Round::Debug) {
     if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }
-    if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(debugAccuracy(float(ms-activity.started)/1000),ms);
+    if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(activity.flies.accuracy(model.pet.bugs,activity.breath.loudSince),ms);
   } else if(elapsed(ms,activity.started,activity.duration())) { activity=Activity(); ui.home(); }
 }
 void handleIntent(uint32_t ms) {
@@ -125,8 +125,11 @@ void input(uint32_t ms) {
   bool presses[8], down=false;
   for(unsigned i=0;i<8;++i) { presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms); down|=keys[i].stable; }
   bool wasAsleep=idle.asleep;
-  bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured);
-  if(wasAsleep && !idle.asleep) { ui.home(); model.discoverEgg(); }
+  bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured && !ui.clockRequired);
+  if(wasAsleep && !idle.asleep) {
+    if(ui.clockRequired) ui.openClock(model,ui.clock.timestamp());
+    else { ui.home(); model.discoverEgg(); }
+  }
   bool pressed=false;
   for(unsigned i=0;i<8;++i) if(presses[i]) {
     pressed=true;
@@ -136,14 +139,14 @@ void input(uint32_t ms) {
   if(pressed) audio.play(Sound::Click,ms);
 }
 void notifications(uint32_t ms) {
-  if(model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured || ui.page==Page::Sprites) return;
+  if(ui.clockRequired || model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured || ui.page==Page::Sprites) return;
   uint8_t events=model.takeEvents();
   if(!events) return;
   if(idle.asleep) ui.home();
   idle.notify(ms); ui.dirty=true;
   if(events&(Evolved|Hatched)) { activity.start(Round::Evolution,ms); ui.page=Page::Activity; }
   if(events&Died) { activity=Activity(); ui.home(); }
-  if(model.settings.sound && audibleEvent(events)) audio.play(events&(Evolved|Hatched) ? Sound::Grow : events&Died ? Sound::Sleep : Sound::Start,ms);
+  if(model.settings.sound && audibleEvent(events)) audio.play(events&Died ? Sound::Sleep : events&(Evolved|Hatched) ? Sound::Grow : Sound::Start,ms);
 }
 void updateRoomMotion(uint32_t ms) {
   bool visible=ui.page==Page::Home || ui.page==Page::Status;
@@ -158,6 +161,7 @@ void diagnostics() {
     Serial.print(",\"quickLifecycle\":"); Serial.print(QuickLifecycle ? "true" : "false");
     Serial.print(",\"form\":"); Serial.print(unsigned(model.pet.form));
     Serial.print(",\"clock\":"); Serial.print(model.now);
+    Serial.print(",\"clockNeedsInput\":"); Serial.print(ui.clockRequired ? "true" : "false");
     Serial.print(",\"health\":"); Serial.print(model.pet.health);
     Serial.print(",\"food\":"); Serial.print(model.pet.food);
     Serial.print(",\"joy\":"); Serial.print(model.pet.joy);
@@ -252,11 +256,11 @@ void setup() {
   if(!loaded) model.begin(now,analogRead(WIO_LIGHT)^micros(),deviceIdentity());
   // Restart only the current review interval; normal restarts keep elapsed age.
   if(QuickLifecycle && loaded) restartLifeStage(model,now,ReviewTimings);
-  model.advance(now,false,false,activeTimings());
+  if(loaded && gameClock.resumed) model.advance(now,false,false,activeTimings());
   accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
   if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
-  ui.boot(model); ui.dirty=!loadedReview || QuickLifecycle; idle.begin(millis()); saveAt=millis();
-  if(model.settings.configured) model.discoverEgg();
+  ui.boot(model,!loaded || !gameClock.resumed,now); ui.dirty=!loadedReview || QuickLifecycle; idle.begin(millis()); saveAt=millis();
+  if(model.settings.configured && !ui.clockRequired) model.discoverEgg();
   updateRoomMotion(millis());
   render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
 }
@@ -266,6 +270,10 @@ void loop() {
   audio.enabled=model.settings.sound; audio.update(ms);
   if(!audio.enabled) audio.stop();
   input(ms);
+  if(ui.clockApply) {
+    uint32_t target=ui.clock.timestamp(); model.setClock(target,activeTimings()); gameClock.set(target);
+    ui.clockApply=ui.clockRequired=false; ui.dirty=true; ui.sensors.motion.minute();
+  }
   if(elapsed(ms,sensorAt,40)) {
     sensorAt=ms;
     if(ui.sensorOk) {
@@ -278,14 +286,14 @@ void loop() {
     ambientAt=ms; ui.sensors.sampleAmbient(analogRead(WIO_LIGHT),unsigned(microphoneEnvelope()));
   }
   uint32_t now=gameClock.now();
-  bool moving=now/60!=model.now/60 ? ui.sensors.motion.minute() : false;
-  model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
+  bool moving=!ui.clockRequired && now/60!=model.now/60 ? ui.sensors.motion.minute() : false;
+  if(!ui.clockRequired) model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
   sdBackup.poll(ms,activity.round==Round::None); backupStatus(); ms=millis();
-  if((ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
+  if(!ui.clockRequired && (ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
   if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; updateRoomMotion(ms); if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
   diagnostics(); delay(2);
 }

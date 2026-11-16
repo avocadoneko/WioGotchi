@@ -61,9 +61,7 @@ template<class C> void controls(SceneCanvas<C>& scene,const char* left="もど�
     text(c,labels[i],x+(63-textWidth(labels[i]))/2,5,int(i)==selected ? White : Ink,x+62);
   }
 }
-template<class C> void picture(C& c,Illustration illustration,int x,int y,int size=32,bool filled=true) {
-  if(illustration==Illustration::Clean) { mopArt(c,x,y,size,filled); return; }
-  if(illustration==Illustration::Heal) { stethoscope(c,x,y,size,filled); return; }
+template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int size,bool filled) {
   const DotIcon& image=dotIcons[unsigned(illustration)];
   for(unsigned i=0;i<image.count;++i) {
     const uint16_t* run=image.runs+i*3;
@@ -74,9 +72,28 @@ template<class C> void picture(C& c,Illustration illustration,int x,int y,int si
     if(width && height) c.fillRect(x+left,y+top,width,height,filled ? color : rgb(205,202,187));
   }
 }
+template<class C> void picture(C& c,Illustration illustration,int x,int y,int size=32,bool filled=true) {
+  if(illustration==Illustration::Clean) { mopArt(c,x,y,size,filled); return; }
+  if(illustration==Illustration::Heal) { stethoscope(c,x,y,size,filled); return; }
+  dotPicture(c,illustration,x,y,size,filled);
+}
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
   if(kind==CreditsItem) { copyrightIcon(c,x,y,size,filled); return; }
   picture(c,Illustration(kind%MenuCount),x,y,size,filled);
+}
+template<class C> struct IconHalfCanvas {
+  C& canvas; int right;
+  IconHalfCanvas(C& target,int edge):canvas(target),right(edge) {}
+  void fillRect(int x,int y,int w,int h,uint16_t color) {
+    int end=x+w<right ? x+w : right;
+    if(end>x) canvas.fillRect(x,y,end-x,h,color);
+  }
+};
+template<class C> void statusIcon(C& c,Illustration item,int x,int y,unsigned fill) {
+  picture(c,item,x,y,22,fill==2);
+  if(fill==1) {
+    IconHalfCanvas<C> half(c,x+11); dotPicture(half,item,x,y,22,true);
+  }
 }
 template<class C> void room(C& c,unsigned hour) {
   bool night=hour<6 || hour>=19;
@@ -208,7 +225,11 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     FloorClip<C> clipped(c);
     mopArt(clipped,cleaningMopX(uint32_t(ms-activity.started)),162,48);
   }
-  if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,center-44+int(i)*36,clamp(pose.y-14+int(sinf(ui.frame*0.2f+i)*5),5,170),2);
+  FlySwarm flies; flies.seed=uint32_t(m.id)^m.pet.born^m.generation;
+  for(unsigned i=0;i<m.pet.bugs;++i) {
+    FlyPoint point=flies.position(i,ui.frame*80);
+    bug(c,int(point.x)-16,int(point.y)-16,2,ui.frame+i*3);
+  }
 }
 template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   c.fillRect(0,0,320,240,Paper);
@@ -257,6 +278,19 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50);
     }
     controls(c,"もどる",nullptr,"へや");
+  } else if(ui.page==Page::Activity && activity.debugging()) {
+    c.fillRect(0,0,320,212,Paper); title(c,"なおす");
+    c.fillCircle(160,100,44,White); c.fillCircle(160,100,42,Panel);
+    c.fillCircle(160,100,13,rgb(150,218,166));
+    float seconds=float(uint32_t(ms-activity.started))/1000;
+    for(unsigned i=0;i<m.pet.bugs;++i) {
+      FlyPoint point=activity.flies.position(i,ms);
+      bug(c,int(point.x)-16,int(point.y)-16,2,ui.frame+i*3);
+    }
+    if(activity.counting()) { snprintf(buf,sizeof(buf),"%d",clamp(3-int(seconds),1,3)); text(c,buf,152,85,Ink,320,2); }
+    else { snprintf(buf,sizeof(buf),"あと %d",clamp(10-int(seconds),0,10)); text(c,buf,240,6,White); }
+    text(c,"まるに はいったら ふっ",83,185);
+    controls(c,"やめる",nullptr,"へや");
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
@@ -274,16 +308,10 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;
-      if(activity.counting()) {
-        c.fillCircle(160,103,30,Paper); snprintf(buf,sizeof(buf),"%d",3-int(seconds)); text(c,buf,155,97);
-      } else if(activity.round==Round::Debug) {
-        float jump=debugAccuracy(seconds);
-        for(unsigned i=0;i<m.pet.bugs;++i) bug(c,75+int(i)*77,69-int(jump*40),2);
-        snprintf(buf,sizeof(buf),"%d",10-int(seconds)); text(c,buf,152,8);
-      } else if(activity.round==Round::Result) {
+      if(activity.round==Round::Result) {
         c.fillRoundRect(48,85,224,66,7,Paper);
-        snprintf(buf,sizeof(buf),"%u",activity.result);
-        text(c,buf,141,109);
+        snprintf(buf,sizeof(buf),"%uひき",activity.result);
+        text(c,buf,(320-textWidth(buf))/2,109);
       } else if(activity.round==Round::Evolution) {
         if(seconds<1.0f && (ms/160)%2==0) c.fillRect(72,38,180,177,Paper);
         else if(seconds>1.2f) { c.fillRoundRect(14,5,292,26,5,Paper); text(c,m.pet.stage==Stage::Baby ? "ベビゴーファー" : formName(m.pet.form),20,10); }
@@ -308,9 +336,8 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       int x=12+int(i%2)*160,y=3+int(i/2)*43;
       text(c,labels[i],x,y);
       for(unsigned j=0;j<4;++j) {
-        bool full=j<level(values[i]);
-        if(i==0) icon(c,0,x+int(j)*32,y+16,full,22);
-        else picture(c,i==1 ? Illustration::Status : i==2 ? Illustration::Heart : Illustration::Play,x+int(j)*32,y+16,22,full);
+        unsigned fill=unsigned(clamp(int(level(values[i]))-int(j)*2,0,2));
+        statusIcon(c,i==0 ? Illustration::Meal : i==1 ? Illustration::Status : i==2 ? Illustration::Heart : Illustration::Play,x+int(j)*32,y+16,fill);
       }
     }
     controls(c,"もどる",nullptr,nullptr);
@@ -330,18 +357,31 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     controls(c,"もどる","つぎへ","へや");
     snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c.canvas,buf,245,5);
+  } else if(ui.page==Page::Clock) {
+    title(c,"とけいあわせ"); text(c,"ひづけと じかんを あわせてね",14,36);
+    const int xs[]={16,136,224,68,180},ys[]={63,63,63,137,137},widths[]={104,72,72,72,72};
+    const char* labels[]={"ねん","つき","ひ","じ","ふん"};
+    const unsigned values[]={ui.clock.year,ui.clock.month,ui.clock.day,ui.clock.hour,ui.clock.minute};
+    for(unsigned i=0;i<5;++i) {
+      c.fillRoundRect(xs[i],ys[i],widths[i],35,4,ui.clock.field==i ? Selected : Panel);
+      snprintf(buf,sizeof(buf),i ? "%02u" : "%04u",values[i]);
+      text(c,buf,xs[i]+(widths[i]-textWidth(buf)*2)/2,ys[i]+3,Ink,320,2);
+      text(c,labels[i],xs[i]+(widths[i]-textWidth(labels[i]))/2,ys[i]+39);
+    }
+    controls(c,ui.clockRequired ? m.settings.configured ? nullptr : "もどる" : "やめる","きめる",ui.clockRequired ? nullptr : "へや");
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
     text(c,ui.sdBackupOk ? "SD OK" : ui.sdBackupError ? "SD !" : ui.sdAvailable ? "SD..." : "SD --",244,6,White);
-    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","センサー","すがたをみる"};
+    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","センサー","とけい","すがたをみる"};
     for(unsigned i=0;i<unsigned(SettingsCount);++i) {
-      int y=35+int(i)*(QuickLifecycle ? 22 : 24);
-      if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,23,3,Selected);
+      int spacing=QuickLifecycle ? 20 : 22,y=(QuickLifecycle ? 31 : 35)+int(i)*spacing;
+      if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,spacing-1,3,Selected);
       text(c,labels[i],18,y);
       if(i==0) text(c,m.settings.username,171,y,Ink,311);
       else if(i==1) { snprintf(buf,sizeof(buf),"%02u:%02u-%02u:%02u",m.settings.bed/60,m.settings.bed%60,m.settings.wake/60,m.settings.wake%60); text(c,buf,177,y); }
       else if(i==4) { snprintf(buf,sizeof(buf),"%u%%",m.settings.brightness); text(c,buf,240,y); }
       else if(i<6) text(c,(i==2 ? m.settings.sound : i==3 ? m.settings.autoOff : social.enabled) ? "ON" : "OFF",246,y);
+      else if(i==unsigned(ClockSetting)) { snprintf(buf,sizeof(buf),"%02u:%02u",unsigned(m.now/3600%24),unsigned(m.now/60%60)); text(c,buf,240,y); }
     }
     controls(c);
   } else if(ui.page==Page::Sensors) {

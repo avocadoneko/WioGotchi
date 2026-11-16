@@ -34,6 +34,76 @@ struct MemoryFlash {
 };
 int main() {
   {
+    assert(level(-1)==0 && level(0)==0 && level(1)==1 && level(1250)==1 && level(1251)==2);
+    assert(level(8750)==7 && level(8751)==8 && level(10000)==8 && level(20000)==8);
+    assert(FlySwarm::accuracyAt({160,100})==1 && FlySwarm::accuracyAt({225,100})==0);
+    assert(FlySwarm::accuracyAt({201,100})>=.35f && FlySwarm::accuracyAt({203,100})<.35f);
+    assert(FlySwarm::accuracyAt({160,112})>.8f && FlySwarm::accuracyAt({160,114})<.8f);
+    for(unsigned round=0;round<100;++round) {
+      FlySwarm flies; flies.begin(round*173+0xffffe000u);
+      FlyPoint initial[3]; bool moved[3]={},target[3]={};
+      for(unsigned fly=0;fly<3;++fly) initial[fly]=flies.position(fly,flies.started);
+      for(unsigned ms=0;ms<10000;ms+=20) {
+        float best=0;
+        for(unsigned fly=0;fly<3;++fly) {
+          FlyPoint point=flies.position(fly,flies.started+ms);
+          assert(point.x>=28 && point.x<=292 && point.y>=58 && point.y<=160);
+          moved[fly]|=fabsf(point.x-initial[fly].x)>20 && fabsf(point.y-initial[fly].y)>10;
+          target[fly]|=FlySwarm::accuracyAt(point)>=.35f;
+          if(ms) {
+            FlyPoint previous=flies.position(fly,flies.started+ms-20);
+            assert(fabsf(point.x-previous.x)<12 && fabsf(point.y-previous.y)<8);
+          }
+          best=fmaxf(best,FlySwarm::accuracyAt(point));
+        }
+        assert(fabsf(flies.accuracy(3,flies.started+ms)-best)<.0001f);
+      }
+      for(unsigned fly=0;fly<3;++fly) assert(moved[fly] && target[fly]);
+      assert(flies.accuracy(0,flies.started)==0);
+      FlySwarm other; other.begin(flies.started+1);
+      FlyPoint a=flies.position(0,flies.started),b=other.position(0,other.started);
+      assert(a.x!=b.x || a.y!=b.y);
+    }
+    for(unsigned year=2024;year<=2063;++year) for(unsigned month=1;month<=12;++month) {
+      ClockEditor editor; unsigned day=monthDays(year,month);
+      uint32_t stamp=clockTimestamp(year,month,day,23,59);
+      assert(validClock(stamp)); editor.begin(stamp);
+      assert(editor.year==year && editor.month==month && editor.day==day && editor.hour==23 && editor.minute==59 && editor.timestamp()==stamp);
+    }
+    ClockEditor editor; editor.begin(clockTimestamp(2024,2,29)); editor.adjust(1);
+    assert(editor.year==2025 && editor.day==28);
+    editor.begin(clockTimestamp(2026,1,31)); editor.move(1); editor.adjust(1);
+    assert(editor.month==2 && editor.day==28);
+    assert(!validClock(clockTimestamp(2023,12,31)) && !validClock(clockTimestamp(2064,1,1)));
+    Model unopened; unopened.begin(clockTimestamp(2026,11,16),1,1);
+    unopened.setClock(clockTimestamp(2063,12,31));
+    assert(unopened.pet.stage==Stage::Egg && !unopened.pet.eggFound && unopened.lastMinute==unopened.now/60);
+    Model m=baby(); m.pet.food=m.pet.joy=10000; uint32_t before=m.now;
+    m.setClock(m.now+Hour); assert(m.pet.food==10000-42*60 && m.age()==Hour);
+    m.pet.lastPlay=m.now-60; m.pet.lastCare[0]=m.now-30; m.pet.nextDebug=m.now+1800;
+    m.friendCount=1; m.friends[0].lastEvolutionDay=m.now/Day;
+    uint32_t age=m.age(),oldPlay=m.pet.lastPlay;
+    m.setClock(m.now-Hour); assert(m.now==before && m.age()==age && m.pet.lastPlay==oldPlay-Hour);
+    assert(m.pet.nextDebug==m.now+1800 && m.pet.lastCare[0]==m.now-30 && m.friends[0].lastEvolutionDay==m.now/Day);
+    m.setClock(m.now+10*Day); assert(m.pet.stage==Stage::Angel && m.now==before+10*Day);
+    Ui ui; Social social; Activity activity; m=baby();
+    ui.boot(m,true,m.now); assert(ui.page==Page::Clock && ui.clockRequired);
+    ui.key(Key::Back,m,social,activity,0); assert(ui.page==Page::Clock);
+    ui.key(Key::Right,m,social,activity,1); assert(ui.clock.field==1);
+    uint32_t entered=ui.clock.timestamp();
+    ui.key(Key::Confirm,m,social,activity,1);
+    assert(ui.page==Page::Clock && !ui.clockApply && ui.clock.timestamp()==entered && ui.clock.field==1);
+    ui.key(Key::Middle,m,social,activity,2); assert(ui.clockApply && ui.page==Page::Home);
+    ui=Ui(); ui.page=Page::Settings; ui.cursor=ClockSetting;
+    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock);
+    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && !ui.clockApply);
+    ui.key(Key::Back,m,social,activity,4); assert(ui.page==Page::Settings && !ui.clockApply);
+    m.settings.configured=0; ui.boot(m,true,m.now); ui.openName(m);
+    ui.key(Key::Menu,m,social,activity,5); assert(ui.page==Page::Clock);
+    ui.key(Key::Confirm,m,social,activity,5); assert(ui.page==Page::Clock && !ui.clockApply);
+    ui.key(Key::Middle,m,social,activity,6); assert(ui.page==Page::SleepPromise && ui.clockApply);
+  }
+  {
     Model m=baby(); m.pet.food=9000; m.pet.joy=1000;
     int bond=m.pet.bond;
     assert(m.played(19999)==Result::Ok && m.pet.joy==1000 && m.pet.bond==bond && !m.pet.lastPlay && !m.pet.traits.plays);
@@ -598,7 +668,6 @@ int main() {
     assert(!leaning.fallen);
     while(!leaning.done()) leaning.update(1,0.02f);
     assert(leaning.fallen && leaning.seconds<20);
-    assert(debugAccuracy(1)>0.99f && debugAccuracy(0)<0.01f);
   }
   {
     unsigned colors[6]={},forms[8]={}; Model m=baby();

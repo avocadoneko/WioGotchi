@@ -3,6 +3,7 @@
 #include <RTC_SAMD51.h>
 #include <sfud.h>
 #include "Journal.h"
+#include "ClockEditor.h"
 namespace gopher {
 class FlashBackend {
   const sfud_flash* device=nullptr;
@@ -47,10 +48,11 @@ public:
   uint32_t begin(uint32_t saved=0) {
     rtc.begin(); uint32_t current=rtc.now().unixtime();
     uint32_t compiled=DateTime(__DATE__,__TIME__).unixtime();
-    resumed=current>=compiled && current>=saved;
-    if(!resumed) { current=saved>compiled ? saved : compiled; rtc.adjust(DateTime(current)); }
-    return current;
+    resumed=validClock(current) && (!saved || current>=saved);
+    // Leave an invalid RTC invalid until the player confirms the time.
+    return resumed ? current : saved>compiled ? saved : compiled;
   }
+  void set(uint32_t stamp) { rtc.adjust(DateTime(stamp)); resumed=true; }
   uint32_t now() { return rtc.now().unixtime(); }
 };
 inline uint64_t deviceIdentity() {

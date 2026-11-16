@@ -1,6 +1,7 @@
 #pragma once
 #include "Model.h"
 #include "Sensors.h"
+#include "FlyMotion.h"
 #include <math.h>
 namespace gopher {
 struct Balance {
@@ -40,10 +41,6 @@ struct Breath {
     return elapsed(now,loudSince,120);
   }
 };
-inline float debugAccuracy(float seconds) {
-  float phase=fmodf(seconds,2.0f);
-  return fmaxf(0,1.0f-fabsf(phase-1.0f)*1.4f);
-}
 enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution };
 constexpr uint32_t CleanDuration=3200;
 constexpr uint32_t CleanHopDuration=480,CleanHopCount=3,CleanCheerDuration=CleanHopDuration*CleanHopCount+160;
@@ -54,13 +51,14 @@ struct Activity {
   uint32_t started=0, updated=0;
   Balance balance;
   Breath breath;
+  FlySwarm flies;
   float center=0;
   uint16_t samples=0;
   uint16_t cleanedPoop=0;
   uint32_t cleanedAfter=0;
   unsigned result=0;
   bool balanceResult=false,balanceCleared=false;
-  void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; }
+  void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; flies.begin(now); }
   uint32_t duration() const { return round==Round::Result && balanceCleared ? BalanceClearDuration : round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
   void finishBalance(Model& m,uint32_t now,bool eligible=true) {
     if(round!=Round::Balance) return;

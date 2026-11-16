@@ -52,7 +52,7 @@ inline bool validName(const char* name) {
   while(n<17 && name[n]) { if(name[n]<33 || name[n]>126) return false; ++n; }
   return n>0 && n<=16;
 }
-inline unsigned level(int value) { return unsigned(clamp((value+2499)/2500,0,4)); }
+inline unsigned level(int value) { return unsigned((clamp(value,0,10000)+1249)/1250); }
 struct Friend {
   uint64_t id=0;
   char name[17]={};
@@ -248,9 +248,28 @@ struct Model {
   void advance(uint32_t target,bool moving=false,bool visiting=false,const LifeTimings& timing=NormalTimings) {
     if(target<now) return;
     while(lastMinute<target/60) {
+      if(pet.stage==Stage::Angel || (pet.stage==Stage::Egg && !pet.eggFound)) { lastMinute=target/60; break; }
       now=++lastMinute*60; lifecycle(timing); minute(moving,visiting);
     }
     now=target; lifecycle(timing);
+  }
+  void setClock(uint32_t target,const LifeTimings& timing=NormalTimings) {
+    if(target>=now) { advance(target,false,false,timing); return; }
+    // A backwards clock correction keeps elapsed ages and care cooldowns.
+    int64_t delta=int64_t(target)-now;
+    auto shifted=[&](uint32_t stamp) -> uint32_t {
+      if(!stamp) return 0;
+      int64_t value=int64_t(stamp)+delta;
+      return value<1 ? 1u : value>0xffffffffLL ? 0xffffffffu : uint32_t(value);
+    };
+    pet.since=shifted(pet.since); pet.born=shifted(pet.born);
+    pet.nextDebug=shifted(pet.nextDebug); pet.lastPlay=shifted(pet.lastPlay);
+    for(uint32_t& stamp:pet.lastCare) stamp=shifted(stamp);
+    for(unsigned i=0;i<friendCount;++i) if(friends[i].lastEvolutionDay!=0xffffffffu) {
+      int64_t day=int64_t(friends[i].lastEvolutionDay)+int64_t(target/Day)-now/Day;
+      friends[i].lastEvolutionDay=day<0 ? 0 : uint32_t(day);
+    }
+    now=target; lastMinute=target/60;
   }
   void lifecycle(const LifeTimings& timing=NormalTimings) {
     // Keep the old stage value readable, but remove the delay from older saves.

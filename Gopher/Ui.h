@@ -5,14 +5,15 @@
 #include "Credits.h"
 #include "Development.h"
 #include "RoomMotion.h"
+#include "ClockEditor.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=13, CreditsItem=12, MenuColumns=3;
 constexpr unsigned PreviewForms=10;
-constexpr int SensorsSetting=6,SpritesSetting=7,SettingsCount=QuickLifecycle ? 8 : 7;
+constexpr int SensorsSetting=6,ClockSetting=7,SpritesSetting=8,SettingsCount=QuickLifecycle ? 9 : 8;
 inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
 inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
 inline const char* previewName(unsigned row) { return row==9 ? "てんし" : row ? formName(previewForm(row)) : "ベビゴーファー"; }
@@ -39,6 +40,9 @@ struct Ui {
   NameEditor name;
   RoomMotion roomMotion;
   Sensors sensors;
+  ClockEditor clock;
+  bool clockRequired=false,clockApply=false;
+  Page clockReturn=Page::Home;
   uint16_t bed=23*60, wake=7*60;
   bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
   bool sdAvailable=false, sdBackupOk=false, sdBackupError=false;
@@ -56,7 +60,16 @@ struct Ui {
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; }
   void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; }
-  void boot(const Model& m) { if(!m.settings.configured) { page=Page::Prologue; prologue=0; } }
+  void openClock(const Model& m,uint32_t candidate=0) {
+    clock.begin(candidate ? candidate : m.now);
+    clockReturn=!m.settings.configured ? Page::SleepPromise : clockRequired ? Page::Home : Page::Settings;
+    page=Page::Clock;
+  }
+  void boot(const Model& m,bool needsClock=false,uint32_t candidate=0) {
+    clockRequired=needsClock; clock.begin(candidate ? candidate : m.now);
+    if(!m.settings.configured) { page=Page::Prologue; prologue=0; }
+    else if(clockRequired) openClock(m,candidate);
+  }
   void result(Result r,uint32_t now) {
     if(r==Result::Sleeping) say("ねてるよ",now);
     else if(r==Result::Ill) say("バグがいるよ",now);
@@ -81,6 +94,8 @@ struct Ui {
       if(key==Key::Back) { openMenu(MenuTab::Care); return; }
       if(key==Key::Middle) { openMenu(MenuTab::Other); return; }
     }
+    // Clock edits are confirmed only with the labelled top button.
+    if(page==Page::Clock && key==Key::Confirm) return;
     if(key==Key::Middle) key=Key::Confirm;
     bool confirm=key==Key::Confirm;
     int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
@@ -110,10 +125,23 @@ struct Ui {
         if(!validName(name.value)) say("なまえを いれてね",ms);
         else {
           memcpy(m.settings.username,name.value,17); dirty=true;
-          if(!m.settings.configured) { openSleep(m); page=Page::SleepPromise; }
+          if(!m.settings.configured) {
+            openSleep(m); page=Page::SleepPromise;
+            if(clockRequired) openClock(m,clock.timestamp());
+          }
           else { page=Page::Settings; cursor=0; intent=Intent::Radio; }
         }
       }
+      return;
+    }
+    if(page==Page::Clock) {
+      if(key==Key::Left || key==Key::Right) clock.move(key==Key::Left ? -1 : 1);
+      if(key==Key::Up || key==Key::Down) clock.adjust(key==Key::Up ? 1 : -1);
+      if(confirm) { clockApply=true; page=clockReturn; if(page==Page::Settings) cursor=ClockSetting; }
+      else if(key==Key::Back && (!clockRequired || !m.settings.configured)) {
+        if(!m.settings.configured) openName(m);
+        else { page=Page::Settings; cursor=ClockSetting; }
+      } else if(key==Key::Menu && !clockRequired) home();
       return;
     }
     if(page==Page::Sleep) {
@@ -221,6 +249,7 @@ struct Ui {
       if(direction) cursor=(cursor+direction+SettingsCount)%SettingsCount;
       if(!confirm) return;
       if(cursor==SensorsSetting) { page=Page::Sensors; field=0; return; }
+      if(cursor==ClockSetting) { openClock(m); return; }
       if(cursor==SpritesSetting && QuickLifecycle) { page=Page::Sprites; cursor=field=0; return; }
       if(cursor==0) openName(m);
       if(cursor==1) say("つぎのせだいで",ms);

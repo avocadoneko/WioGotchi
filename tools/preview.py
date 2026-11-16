@@ -56,6 +56,11 @@ sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
       [(name,name) for name in ["credits-0","credits-1","credits-2"]],
       3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
+sheet([("status-eighths-"+str(i),str(i)+" / 8") for i in [1,3,5,7]],2,2,"docs/gopher-status-eighths.png")
+sheet([("clock-setting","せっていから とけいあわせ"),("clock-required","とけいが うしなわれた きどうじ")],2,2,"docs/gopher-clock.png")
+sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","まるのなかで ふっ")],3,2,"docs/gopher-fly.png")
+fly_frames=[screenshot("fly-game-"+str(i)).resize((960,720),Image.Resampling.NEAREST) for i in range(100)]
+fly_frames[0].save(ROOT/"docs/gopher-fly-game.gif",save_all=True,append_images=fly_frames[1:],duration=80,loop=0)
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")

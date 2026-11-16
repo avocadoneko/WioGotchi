@@ -52,6 +52,20 @@ int main(int argc,char** argv) {
   render(roomCanvas,m,roomUi,social,activity,1000);
   // Opening status must preserve every pixel below its upper-half overlay.
   for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==roomCanvas.pixels[y][x]);
+  {
+    const Illustration items[]={Illustration::Meal,Illustration::Status,Illustration::Heart,Illustration::Play};
+    for(Illustration item:items) {
+      Canvas empty,half,full;
+      statusIcon(empty,item,20,20,0); statusIcon(half,item,20,20,1); statusIcon(full,item,20,20,2);
+      for(int y=20;y<42;++y) for(int x=20;x<42;++x) assert(half.pixels[y][x]==(x<31 ? full.pixels[y][x] : empty.pixels[y][x]));
+    }
+    Model sample=m;
+    for(unsigned units=0;units<=8;++units) {
+      sample.pet.food=sample.pet.health=sample.pet.bond=sample.pet.joy=int(units)*1250;
+      render(canvas,sample,ui,social,activity,1000);
+      canvas.save((root+"-status-eighths-"+std::to_string(units)+".ppm").c_str());
+    }
+  }
   ui.openMenu(MenuTab::Care); ui.cursor=3;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu.ppm").c_str());
   ui.key(Key::Middle,m,social,activity,1000); ui.cursor=3;
@@ -69,6 +83,10 @@ int main(int argc,char** argv) {
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name-setup.ppm").c_str());
   m.settings.configured=1; ui.page=Page::Settings;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-settings.ppm").c_str());
+  ui.openClock(m,clockTimestamp(2026,11,16,14,30));
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clock-setting.ppm").c_str());
+  ui.clockRequired=true; render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clock-required.ppm").c_str());
+  ui.clockRequired=false;
   ui.page=Page::Sensors; ui.sensors.sampleMotion(0,0,1); ui.sensors.sampleMotion(.32f,0,1);
   ui.sensors.sampleAmbient(2375,246);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sensors.ppm").c_str());
@@ -96,6 +114,15 @@ int main(int argc,char** argv) {
   m.now=20000*Day+12*Hour; m.pet.bugs=3; ui.page=Page::Activity;
   activity.start(Round::Debug,0);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-debug.ppm").c_str());
+  for(unsigned frame=0;frame<100;++frame) {
+    Ui fly=ui; fly.frame=frame;
+    render(canvas,m,fly,social,activity,frame*80);
+    canvas.save((root+"-fly-game-"+std::to_string(frame)+".ppm").c_str());
+  }
+  for(unsigned pose=0;pose<2;++pose) {
+    canvas.fillRect(0,0,320,240,Paper); bug(canvas,80,40,10,pose*3);
+    canvas.save((root+"-fly-art-"+std::to_string(pose)+".ppm").c_str());
+  }
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
   for(unsigned row=0;row<9;++row) {

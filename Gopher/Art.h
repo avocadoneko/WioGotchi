@@ -86,10 +86,21 @@ template<class C> void heart(C& c,int x,int y,uint16_t color,int scale=1) {
   c.fillRect(x,y+scale,9*scale,2*scale,color); c.fillRect(x+scale,y+3*scale,7*scale,scale,color);
   c.fillRect(x+2*scale,y+4*scale,5*scale,scale,color); c.fillRect(x+3*scale,y+5*scale,3*scale,scale,color); c.fillRect(x+4*scale,y+6*scale,scale,scale,color);
 }
-template<class C> void bug(C& c,int x,int y,int scale=1) {
-  c.fillRect(x+3*scale,y,2*scale,scale,Ink); c.fillRect(x+2*scale,y+scale,4*scale,6*scale,Ink);
-  c.fillRect(x,y+2*scale,8*scale,scale,Ink); c.fillRect(x,y+5*scale,8*scale,scale,Ink);
-  c.fillRect(x+3*scale,y+2*scale,2*scale,3*scale,Pink);
+template<class C> void bug(C& c,int x,int y,int scale=1,uint32_t frame=0) {
+  auto rect=[&](int xx,int yy,int w,int h,uint16_t color) { c.fillRect(x+xx*scale,y+yy*scale,w*scale,h*scale,color); };
+  const uint16_t wing=rgb(153,204,238),body=rgb(91,109,133),eyes=rgb(241,127,159);
+  int flap=(frame/3)%2 ? 3 : 0;
+  rect(2,8,4,1,Ink); rect(10,8,4,1,Ink);
+  rect(1,11,5,1,Ink); rect(10,11,5,1,Ink);
+  rect(3,14,3,1,Ink); rect(10,14,3,1,Ink);
+  rect(2,1+flap,4,1,wing); rect(1,2+flap,6,3,wing); rect(2,5+flap,5,2,wing);
+  rect(10,1+flap,4,1,wing); rect(9,2+flap,6,3,wing); rect(9,5+flap,5,2,wing);
+  rect(2,2+flap,3,2,White); rect(10,2+flap,3,2,White);
+  rect(6,6,4,8,Ink); rect(7,8,2,5,body);
+  rect(6,9,4,1,body); rect(6,12,4,1,body);
+  rect(5,4,6,5,Ink); rect(5,5,2,3,eyes); rect(9,5,2,3,eyes);
+  rect(5,5,1,1,White); rect(9,5,1,1,White);
+  rect(6,2,1,2,Ink); rect(9,2,1,2,Ink);
 }
 template<class C> void poopArt(C& c,int x,int bottom) {
   const uint16_t edge=rgb(118,61,26), body=rgb(188,118,70), shadow=rgb(148,83,42), light=rgb(231,165,92);
