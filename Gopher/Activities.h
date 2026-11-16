@@ -1,18 +1,8 @@
 #pragma once
 #include "Model.h"
+#include "Sensors.h"
 #include <math.h>
 namespace gopher {
-struct Motion {
-  float x=0,y=0,z=0;
-  bool initialized=false;
-  uint16_t movingSamples=0;
-  void sample(float a,float b,float c) {
-    if(!isfinite(a)||!isfinite(b)||!isfinite(c)) return;
-    if(initialized && fabsf(a-x)+fabsf(b-y)+fabsf(c-z)>0.10f && movingSamples<65535) ++movingSamples;
-    x=a; y=b; z=c; initialized=true;
-  }
-  bool minute() { bool value=movingSamples>=25; movingSamples=0; return value; }
-};
 struct Balance {
   float angle=0, velocity=0, seconds=0, filteredTilt=0;
   bool fallen=false;

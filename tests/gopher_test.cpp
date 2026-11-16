@@ -34,6 +34,45 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Motion motion; motion.sample(0,0,1);
+    for(unsigned i=0;i<100;++i) motion.sample(0.01f*(i%2),0,1);
+    assert(!motion.minute() && !motion.lastMinuteMoving && !motion.lastMinuteSamples);
+    for(unsigned i=0;i<24;++i) motion.sample(i%2 ? 0 : 0.25f,0,1);
+    assert(motion.movingSamples==24 && !motion.minute() && motion.lastMinuteSamples==24);
+    for(unsigned i=0;i<25;++i) motion.sample(i%2 ? 0 : 0.25f,0,1);
+    assert(motion.minute() && motion.lastMinuteMoving && motion.lastMinuteSamples==25 && !motion.movingSamples);
+    motion.sample(NAN,0,1); assert(isfinite(motion.x) && isfinite(motion.delta));
+    for(unsigned i=0;i<100;++i) motion.sample(i%2 ? 0 : 0.5f,0,1,false);
+    assert(!motion.minute());
+    motion.sample(0,0,1); assert(!motion.movingSamples); // No jump after a game.
+    motion.movingSamples=65535; motion.sample(0.5f,0,1); assert(motion.movingSamples==65535);
+    Sensors sensors; sensors.sampleMotion(0,0,1); assert(!sensors.motionLevel);
+    sensors.sampleMotion(0.5f,0,1); assert(Sensors::percent(sensors.motionLevel)==100);
+    sensors.sampleAmbient(4095,4095); assert(sensors.lightLevel==100 && sensors.soundLevel==100);
+    for(unsigned i=0;i<40;++i) { sensors.sampleAmbient(0,0); sensors.sampleMotion(0.5f,0,1); }
+    assert(Sensors::percent(sensors.lightLevel)==0 && Sensors::percent(sensors.soundLevel)==0 && Sensors::percent(sensors.motionLevel)==0);
+    sensors.sampleAmbient(99999,99999); assert(sensors.lightRaw==4095 && sensors.soundRaw==4095);
+    Sensors quiet; quiet.sampleMotion(0,0,1);
+    for(unsigned i=0;i<100;++i) quiet.sampleMotion(i%2 ? .02f : 0,0,1);
+    assert(quiet.motionLevel==0 && !quiet.motion.minute());
+    quiet.sampleMotion(.25f,0,1); assert(quiet.motionLevel>=20 && quiet.motion.movingSamples==1);
+    Model m=baby(); m.pet.food=m.pet.joy=10000;
+    unsigned day=unsigned((m.now-m.pet.born)/Day);
+    m.advance(m.now+Minute,true); assert(m.pet.traits.movement[day]==1);
+    m.advance(m.now+Minute,false); assert(m.pet.traits.movement[day]==1);
+    m.advance(m.now+Minute,true,true); assert(m.pet.traits.movement[day]==1);
+    m.now=m.now/Day*Day+23*Hour; m.lastMinute=m.now/Minute;
+    m.advance(m.now+Minute,true); assert(m.pet.traits.movement[day]==1 && m.pet.sleepMoving==1);
+    Ui ui; Social social; Activity activity;
+    ui.page=Page::Settings; ui.cursor=SensorsSetting;
+    ui.key(Key::Confirm,m,social,activity,0); assert(ui.page==Page::Sensors && !ui.field && !ui.dirty);
+    ui.key(Key::Middle,m,social,activity,1); assert(ui.field==1 && !ui.dirty);
+    ui.key(Key::Left,m,social,activity,2); assert(!ui.field);
+    ui.key(Key::Back,m,social,activity,3); assert(ui.page==Page::Settings && ui.cursor==SensorsSetting);
+    ui.key(Key::Confirm,m,social,activity,4); ui.key(Key::Menu,m,social,activity,5);
+    assert(ui.page==Page::Home && activity.round==Round::None && !ui.dirty);
+  }
+  {
     Model m=baby(); m.pet.food=m.pet.joy=10000;
     uint32_t state=m.randomState; RoomMotion room;
     float leftmost=160,rightmost=160; bool moved=false,rested=false;
@@ -199,11 +238,11 @@ int main() {
     ui.key(Key::Confirm,m,s,a,11);
     assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound && m.generation==2);
     if(QuickLifecycle) {
-      ui.page=Page::Settings; ui.cursor=6; ui.key(Key::Confirm,m,s,a,10);
+      ui.page=Page::Settings; ui.cursor=SpritesSetting; ui.key(Key::Confirm,m,s,a,10);
       assert(ui.page==Page::Sprites && ui.cursor==0 && ui.field==0);
       ui.key(Key::Left,m,s,a,11); assert(ui.cursor==int(PreviewForms)-1);
       ui.key(Key::Confirm,m,s,a,12); assert(ui.field==1);
-      ui.key(Key::Back,m,s,a,13); assert(ui.page==Page::Settings && ui.cursor==6);
+      ui.key(Key::Back,m,s,a,13); assert(ui.page==Page::Settings && ui.cursor==SpritesSetting);
     }
   }
   {

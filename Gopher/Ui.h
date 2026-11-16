@@ -6,12 +6,13 @@
 #include "Development.h"
 #include "RoomMotion.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=13, CreditsItem=12, MenuColumns=3;
 constexpr unsigned PreviewForms=10;
+constexpr int SensorsSetting=6,SpritesSetting=7,SettingsCount=QuickLifecycle ? 8 : 7;
 inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
 inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
 inline const char* previewName(unsigned row) { return row==9 ? "てんし" : row ? formName(previewForm(row)) : "ベビゴーファー"; }
@@ -37,6 +38,7 @@ struct Ui {
   const char* toast=nullptr;
   NameEditor name;
   RoomMotion roomMotion;
+  Sensors sensors;
   uint16_t bed=23*60, wake=7*60;
   bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
   bool sdAvailable=false, sdBackupOk=false, sdBackupError=false;
@@ -157,10 +159,16 @@ struct Ui {
       return;
     }
     if(page==Page::Sprites) {
-      if(key==Key::Back) { page=Page::Settings; cursor=6; }
+      if(key==Key::Back) { page=Page::Settings; cursor=SpritesSetting; }
       else if(key==Key::Menu) home();
       else if(direction) cursor=(cursor+direction+int(PreviewForms))%int(PreviewForms);
       else if(confirm) field=(field+1)%5;
+      return;
+    }
+    if(page==Page::Sensors) {
+      if(key==Key::Back) { page=Page::Settings; cursor=SensorsSetting; }
+      else if(key==Key::Menu) home();
+      else if(direction || confirm) field=1-field;
       return;
     }
     if(key==Key::Back || key==Key::Menu) {
@@ -210,16 +218,16 @@ struct Ui {
       return;
     }
     if(page==Page::Settings) {
-      int count=QuickLifecycle ? 7 : 6;
-      if(direction) cursor=(cursor+direction+count)%count;
+      if(direction) cursor=(cursor+direction+SettingsCount)%SettingsCount;
       if(!confirm) return;
+      if(cursor==SensorsSetting) { page=Page::Sensors; field=0; return; }
+      if(cursor==SpritesSetting && QuickLifecycle) { page=Page::Sprites; cursor=field=0; return; }
       if(cursor==0) openName(m);
       if(cursor==1) say("つぎのせだいで",ms);
       if(cursor==2) m.settings.sound=!m.settings.sound;
       if(cursor==3) m.settings.autoOff=!m.settings.autoOff;
       if(cursor==4) { const uint8_t levels[]={100,60,30,10}; unsigned i=0; while(i<3 && levels[i]!=m.settings.brightness) ++i; m.settings.brightness=levels[(i+1)%4]; }
       if(cursor==5) { social.enabled=!social.enabled; intent=Intent::Radio; }
-      if(cursor==6 && QuickLifecycle) { page=Page::Sprites; cursor=field=0; return; }
       dirty=true; return;
     }
     if(page==Page::Memories) {

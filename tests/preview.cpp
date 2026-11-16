@@ -69,6 +69,14 @@ int main(int argc,char** argv) {
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name-setup.ppm").c_str());
   m.settings.configured=1; ui.page=Page::Settings;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-settings.ppm").c_str());
+  ui.page=Page::Sensors; ui.sensors.sampleMotion(0,0,1); ui.sensors.sampleMotion(.32f,0,1);
+  ui.sensors.sampleAmbient(2375,246);
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sensors.ppm").c_str());
+  Model activityRecord=m; activityRecord.pet.traits.movement[0]=18; activityRecord.pet.traits.movement[1]=42;
+  ui.field=1; render(canvas,activityRecord,ui,social,activity,1000); canvas.save((root+"-motion-record.ppm").c_str());
+  ui.field=0; ui.sensorOk=false;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sensors-unavailable.ppm").c_str());
+  ui.sensorOk=true;
   ui.page=Page::Prologue;
   for(unsigned i=0;i<3;++i) {
     ui.prologue=i; render(canvas,m,ui,social,activity,1000); canvas.save((root+"-prologue-"+std::to_string(i)+".ppm").c_str());

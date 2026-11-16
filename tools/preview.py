@@ -67,6 +67,9 @@ sheet([("poop-6","うんちのようす"),("poop-next","そうじのあとは �
        ("menu","モップのアイコン"),("clean","モップで おそうじ")],2,2,"docs/gopher-cleaning.png")
 sheet([("awake-baby","ベビー・おきているとき"),("sleeping-baby","ベビー・おやすみ"),
        ("awake-adult","おとな・おきているとき"),("sleeping-adult","おとな・おやすみ")],2,2,"docs/gopher-sleep-size.png")
+sheet([("settings","せっていから センサーへ"),("sensors","うごき・あかるさ・おと"),
+       ("motion-record","そだったあいだの うごき"),("sensors-unavailable","センサーが よめないとき")],2,2,"docs/gopher-sensors.png")
+screenshot("sensors").resize((960,720),Image.Resampling.NEAREST).save(ROOT/"docs/gopher-sensors-live.png")
 roaming=[]
 for index in range(120):
     frame=Image.new("RGB",(640,240))

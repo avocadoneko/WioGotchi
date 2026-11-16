@@ -307,9 +307,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
     text(c,ui.sdBackupOk ? "SD OK" : ui.sdBackupError ? "SD !" : ui.sdAvailable ? "SD..." : "SD --",244,6,White);
-    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","すがたをみる"};
-    for(unsigned i=0;i<(QuickLifecycle ? 7u : 6u);++i) {
-      int y=35+int(i)*(QuickLifecycle ? 24 : 28);
+    const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","センサー","すがたをみる"};
+    for(unsigned i=0;i<unsigned(SettingsCount);++i) {
+      int y=35+int(i)*(QuickLifecycle ? 22 : 24);
       if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,23,3,Selected);
       text(c,labels[i],18,y);
       if(i==0) text(c,m.settings.username,171,y,Ink,311);
@@ -318,6 +318,35 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       else if(i<6) text(c,(i==2 ? m.settings.sound : i==3 ? m.settings.autoOff : social.enabled) ? "ON" : "OFF",246,y);
     }
     controls(c);
+  } else if(ui.page==Page::Sensors) {
+    unsigned total=0; for(unsigned value:m.pet.traits.movement) total+=value;
+    if(!ui.field) {
+      title(c,"センサー"); text(c,"めやす 0-100",220,6,White);
+      const char* labels[]={"うごき","あかるさ","おと"};
+      const float values[]={ui.sensors.motionLevel,ui.sensors.lightLevel,ui.sensors.soundLevel};
+      for(unsigned i=0;i<3;++i) {
+        int y=38+int(i)*47;
+        bool available=i==0 ? ui.sensorOk && ui.sensors.motion.initialized : ui.sensors.ambientReady;
+        unsigned value=Sensors::percent(values[i]);
+        text(c,labels[i],14,y);
+        snprintf(buf,sizeof(buf),"%u",value); text(c,available ? buf : "--",278,y);
+        c.fillRoundRect(14,y+21,292,13,3,Panel);
+        if(available && value) c.fillRoundRect(15,y+22,6+int(value)*284/100,11,3,Blue);
+      }
+      text(c,ui.sensorOk ? ui.sensors.motionLevel>=20 ? "うごいてる" : "じっとしてる" : "センサーなし",130,38);
+      text(c,"うごき・ひかり・おとの めやす",14,184);
+    } else {
+      title(c,"うごきの きろく"); text(c,"ベビーの あいだ",14,36);
+      for(unsigned i=0;i<3;++i) {
+        int y=65+int(i)*32;
+        c.fillRoundRect(12,y-3,296,27,4,Panel);
+        snprintf(buf,sizeof(buf),"%uにちめ",i+1); text(c,buf,24,y);
+        snprintf(buf,sizeof(buf),"%uふん",m.pet.traits.movement[i]); text(c,buf,303-textWidth(buf),y);
+      }
+      c.fillRect(14,165,292,2,Blue); text(c,"ごうけい",24,179);
+      snprintf(buf,sizeof(buf),"%uふん",total); text(c,buf,303-textWidth(buf),179);
+    }
+    controls(c,"もどる",ui.field ? "いま" : "きろく","へや");
   } else if(ui.page==Page::Sprites) {
     static const char* poses[]={"じどう","ふだん","しぐさ","うれしい","おやすみ"};
     title(c,poses[ui.field%5]);

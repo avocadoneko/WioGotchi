@@ -14,7 +14,6 @@ Model model;
 Ui ui;
 Social social;
 Activity activity;
-Motion motion;
 Clock gameClock;
 FlashBackend primaryFlash;
 Journal<FlashBackend> journal(primaryFlash,QuickLifecycle ? ReviewSaveBase : NormalSaveBase);
@@ -27,7 +26,7 @@ DisplayIdle idle;
 Button keys[8];
 const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN,WIO_5S_PRESS,WIO_KEY_C,WIO_KEY_B,WIO_KEY_A};
 const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Middle,Key::Menu};
-uint32_t frameAt=0,sensorAt=0,saveAt=0,beatAt=0;
+uint32_t frameAt=0,sensorAt=0,ambientAt=0,saveAt=0,beatAt=0;
 uint32_t observedGeneration=0;
 Stage advertisedStage=Stage::Waiting;
 bool ready=false,storageReady=false,restoredFromSave=false;
@@ -181,6 +180,20 @@ void diagnostics() {
     Serial.print(",\"sdRevision\":"); Serial.print(sdBackup.revision());
     Serial.print(",\"sdDirectory\":\""); Serial.print(sdBackup.directory()); Serial.print('"');
     Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
+    Serial.print(",\"accelX\":"); Serial.print(ui.sensors.motion.x,4);
+    Serial.print(",\"accelY\":"); Serial.print(ui.sensors.motion.y,4);
+    Serial.print(",\"accelZ\":"); Serial.print(ui.sensors.motion.z,4);
+    Serial.print(",\"motionDelta\":"); Serial.print(ui.sensors.motion.delta,4);
+    Serial.print(",\"motionSamples\":"); Serial.print(ui.sensors.motion.movingSamples);
+    Serial.print(",\"lastMotionSamples\":"); Serial.print(ui.sensors.motion.lastMinuteSamples);
+    Serial.print(",\"lastMinuteMoving\":"); Serial.print(ui.sensors.motion.lastMinuteMoving ? "true" : "false");
+    Serial.print(",\"movementMinutes\":[");
+    for(unsigned i=0;i<4;++i) { if(i) Serial.print(','); Serial.print(model.pet.traits.movement[i]); }
+    Serial.print(']');
+    Serial.print(",\"lightRaw\":"); Serial.print(ui.sensors.lightRaw);
+    Serial.print(",\"soundRaw\":"); Serial.print(ui.sensors.soundRaw);
+    Serial.print(",\"lightLevel\":"); Serial.print(Sensors::percent(ui.sensors.lightLevel));
+    Serial.print(",\"soundLevel\":"); Serial.print(Sensors::percent(ui.sensors.soundLevel));
     Serial.print(",\"roomX\":"); Serial.print(ui.roomMotion.x);
     Serial.print(",\"roomY\":"); Serial.print(ui.roomMotion.feet);
     Serial.print(",\"roomMoving\":"); Serial.print(ui.roomMotion.walking ? "true" : "false");
@@ -220,7 +233,7 @@ void diagnostics() {
   }
 }
 void setup() {
-  Serial.begin(115200); analogReadResolution(12); pinMode(WIO_MIC,INPUT);
+  Serial.begin(115200); analogReadResolution(12); pinMode(WIO_MIC,INPUT); pinMode(WIO_LIGHT,INPUT);
   for(auto pin:pins) pinMode(pin,INPUT_PULLUP);
   lcd.begin(); lcd.setRotation(3); backlight.begin(); audio.begin();
   screen.setColorDepth(8); ready=screen.createSprite(320,240)!=nullptr;
@@ -257,13 +270,16 @@ void loop() {
   if(elapsed(ms,sensorAt,40)) {
     sensorAt=ms;
     if(ui.sensorOk) {
-      float x=accelerometer.getAccelerationX(),y=accelerometer.getAccelerationY(),z=accelerometer.getAccelerationZ();
-      if(isfinite(x)&&isfinite(y)&&isfinite(z)) { tiltX=x; if(!activity.game() && !activity.debugging()) motion.sample(x,y,z); }
+      float x,y,z; accelerometer.getAcceleration(&x,&y,&z);
+      if(isfinite(x)&&isfinite(y)&&isfinite(z)) { tiltX=x; ui.sensors.sampleMotion(x,y,z,!activity.game() && !activity.debugging()); }
       else ui.sensorOk=false;
     }
   }
+  if(elapsed(ms,ambientAt,200)) {
+    ambientAt=ms; ui.sensors.sampleAmbient(analogRead(WIO_LIGHT),unsigned(microphoneEnvelope()));
+  }
   uint32_t now=gameClock.now();
-  bool moving=now/60!=model.now/60 ? motion.minute() : false;
+  bool moving=now/60!=model.now/60 ? ui.sensors.motion.minute() : false;
   model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
