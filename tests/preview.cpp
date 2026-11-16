@@ -278,6 +278,14 @@ int main(int argc,char** argv) {
   social.phase=VisitPhase::Visiting; social.peer.id=2; strcpy(social.peer.name,"friend");
   social.peer.form=Form::Maru; social.peer.stage=Stage::Adult; social.peer.color=2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-visit.ppm").c_str());
+  {
+    Model guest=m,host=m; strcpy(guest.settings.username,"avocadoneko"); strcpy(host.settings.username,"friend");
+    guest.pet.stage=Stage::Baby; host.pet.stage=Stage::Adult; host.pet.form=Form::Osha; host.pet.color=2;
+    Social visit; visit.phase=VisitPhase::Visiting; visit.guest=true; visit.peer=Social::profile(host);
+    render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
+    visit.guest=false; visit.peer=Social::profile(guest);
+    render(canvas,host,ui,visit,activity,1000); canvas.save((root+"-visit-host.ppm").c_str());
+  }
   social.phase=VisitPhase::Idle; m.die(Cause::Age); ui.page=Page::Memories;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-memory.ppm").c_str());
   ui.home(); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-angel.ppm").c_str());

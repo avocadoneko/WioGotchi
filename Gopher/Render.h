@@ -218,13 +218,6 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     RoomPose pose=sleepingPose(stage);
     pose.y-=sleepBreath(ui.frame);
     gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
-    int quiltX=pose.x+34*pose.scale,quiltY=pose.y+30*pose.scale;
-    uint16_t quilt=(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(99,151,181) : rgb(153,213,240);
-    int right=RoomBedX+RoomBedWidth-6;
-    c.fillRoundRect(quiltX,quiltY,right-quiltX,196-quiltY,4,Ink);
-    c.fillRoundRect(quiltX+2,quiltY+2,right-quiltX-4,192-quiltY,3,quilt);
-    c.fillRect(quiltX+4,quiltY+5,4,186-quiltY,White);
-    for(int xx=quiltX+17;xx<right-8;xx+=14) c.fillRect(xx,quiltY+12,3,3,Panel);
     sleepingZs(c,pose.x+50*pose.scale-17,pose.y-4,ui.frame,skyPeriod((m.now/Hour)%24)==SkyPeriod::Night);
     return;
   }

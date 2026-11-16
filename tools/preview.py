@@ -56,6 +56,7 @@ sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
       [(name,name) for name in ["credits-0","credits-1","credits-2"]],
       3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
+sheet([("visit-guest","訪問する側の端末"),("visit-host","迎える側の端末")],2,2,"docs/gopher-visiting.png")
 sheet([("status-eighths-"+str(i),str(i)+" / 8") for i in [1,3,5,7]],2,2,"docs/gopher-status-eighths.png")
 sheet([("clock-setting","せっていから とけいあわせ"),("clock-required","とけいが うしなわれた きどうじ")],2,2,"docs/gopher-clock.png")
 sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","たいじ")],3,2,"docs/gopher-fly.png")
