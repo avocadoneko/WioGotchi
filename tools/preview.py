@@ -82,6 +82,13 @@ sheet([("poop-6","うんちのようす"),("poop-next","そうじのあとは �
        ("menu","モップのアイコン"),("clean","モップで おそうじ")],2,2,"docs/gopher-cleaning.png")
 sheet([("awake-baby","ベビー・おきているとき"),("sleeping-baby","ベビー・おやすみ"),
        ("awake-adult","おとな・おきているとき"),("sleeping-adult","おとな・おやすみ")],2,2,"docs/gopher-sleep-size.png")
+sleeping=[]
+for index in range(80):
+    frame=Image.new("RGB",(640,240))
+    for column,label in enumerate(["baby","adult"]):
+        frame.paste(screenshot("sleep-motion-"+label+"-"+str(index)),(column*320,0))
+    sleeping.append(frame.resize((1280,480),Image.Resampling.NEAREST))
+sleeping[0].save(ROOT/"docs/gopher-sleep-motion.gif",save_all=True,append_images=sleeping[1:],duration=80,loop=0)
 sheet([("settings","せっていから センサーへ"),("sensors","うごき・あかるさ・おと"),
        ("motion-record","そだったあいだの うごき"),("sensors-unavailable","センサーが よめないとき")],2,2,"docs/gopher-sensors.png")
 screenshot("sensors").resize((960,720),Image.Resampling.NEAREST).save(ROOT/"docs/gopher-sensors-live.png")

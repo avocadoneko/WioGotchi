@@ -93,6 +93,18 @@ template<class C> void bedArt(C& c,int x,int y,bool night,int width=106,int heig
   rect(99+extra,9,7,37,Ink); rect(101+extra,12,3,28,wood);
   rect(13,44,6,8,Ink); rect(91+extra,44,6,8,Ink);
 }
+template<class C> void sleepingZs(C& c,int x,int y,uint32_t frame,bool night) {
+  for(unsigned i=0;i<3;++i) {
+    unsigned age=(frame%60+60-i*20)%60;
+    if(age>=50) continue;
+    int scale=age<20 ? 1 : 2,xx=x+int(age)*2/5,yy=y-int(age)*3/5;
+    uint16_t color=age<20 ? (night ? White : Ink) : age<36 ? (night ? Paper : Blue) :
+      night ? rgb(145,183,221) : rgb(133,175,205);
+    c.fillRect(xx,yy,5*scale,scale,color);
+    for(int row=1;row<4;++row) c.fillRect(xx+(4-row)*scale,yy+row*scale,scale,scale,color);
+    c.fillRect(xx,yy+4*scale,5*scale,scale,color);
+  }
+}
 template<class C> void sicknessEffects(C& c,int center,int top,int scale,uint32_t frame) {
   const uint16_t faint=rgb(145,171,206),drop=rgb(100,162,216);
   for(int i=0;i<3;++i) {

@@ -6,6 +6,10 @@ inline int roomScale(Stage stage) { return stage==Stage::Baby ? 2 : 3; }
 struct RoomPose { int x,y,scale; bool walking,left; };
 constexpr int RoomBedX=8,RoomBedY=164,RoomBedWidth=140,RoomBedHeight=40;
 inline RoomPose sleepingPose(Stage stage) { return {6,198-50*roomScale(stage),roomScale(stage),false,false}; }
+inline int sleepBreath(uint32_t frame) {
+  unsigned phase=frame%48;
+  return int((phase<24 ? phase : 47-phase)/8);
+}
 inline RoomPose sickPose(Stage stage) { int scale=roomScale(stage); return {81-25*scale,186-47*scale,scale,false,false}; }
 // Visual motion has its own random state and never counts as physical activity.
 struct RoomMotion {

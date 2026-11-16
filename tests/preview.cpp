@@ -345,6 +345,10 @@ int main(int argc,char** argv) {
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-status-"+label+".ppm").c_str());
     walker.now=walker.now/Day*Day+23*Hour; moving.home();
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-sleeping-"+label+".ppm").c_str());
+    for(unsigned frame=0;frame<80;++frame) {
+      moving.frame=frame; render(canvas,walker,moving,social,activity,frame*80);
+      canvas.save((root+"-sleep-motion-"+label+"-"+std::to_string(frame)+".ppm").c_str());
+    }
     walker.now=walker.now/Day*Day+12*Hour;
     activity.start(Round::Feed,19200); moving.page=Page::Activity;
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-meal-"+label+".ppm").c_str());
@@ -356,5 +360,27 @@ int main(int argc,char** argv) {
     render(canvas,walker,moving,social,activity,20000+CleanDuration+CleanHopDuration/2);
     canvas.save((root+"-clean-cheer-jump-"+label+".ppm").c_str());
     activity=Activity();
+  }
+  {
+    for(unsigned row=0;row<9;++row) {
+      Model sleeper; sleeper.begin(20000*Day+23*Hour,1234,1); sleeper.settings.configured=1;
+      sleeper.pet.stage=previewStage(row); sleeper.pet.form=previewForm(row); sleeper.pet.born=sleeper.now;
+      uint32_t random=sleeper.randomState;
+      Ui resting; Activity none; Canvas first;
+      for(unsigned frame=0;frame<60;++frame) {
+        resting.frame=frame; render(canvas,sleeper,resting,social,none,frame*80);
+        if(!frame) first=canvas;
+        // Breathing and Zs stay beside the bed, leaving the rest of the room still.
+        for(int y=0;y<240;++y) for(int x=180;x<320;++x) assert(canvas.pixels[y][x]==first.pixels[y][x]);
+        RoomPose pose=sleepingPose(sleeper.pet.stage);
+        FloorCanvas target; SceneCanvas<FloorCanvas> scene(target);
+        sleepingZs(scene,pose.x+50*pose.scale-17,pose.y-sleepBreath(frame)-4,frame,true);
+        if(frame%12==0) canvas.save((root+"-sleep-pose-"+std::to_string(row)+"-"+std::to_string(frame)+".ppm").c_str());
+      }
+      assert(sleeper.randomState==random);
+      resting.page=Page::Status; render(canvas,sleeper,resting,social,none,59*80);
+      resting.home(); Canvas asleep; render(asleep,sleeper,resting,social,none,59*80);
+      for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==asleep.pixels[y][x]);
+    }
   }
 }
