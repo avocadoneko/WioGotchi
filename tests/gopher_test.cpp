@@ -34,6 +34,30 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m=baby(); Ui ui; Social s; Activity a;
+    const int up[]={0,1,2,0,1,2};
+    const int down[][6]={{3,4,5,3,4,5},{3,4,2,3,4,-1}};
+    for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
+      ui.openMenu(tab);
+      for(unsigned i=0;i<menuCount(m,tab);++i) {
+        ui.cursor=int(i); ui.key(Key::Up,m,s,a,0);
+        assert(ui.cursor==up[i]);
+        ui.cursor=int(i); ui.key(Key::Down,m,s,a,1);
+        assert(ui.cursor==down[unsigned(tab)][i]);
+        assert(ui.page==Page::Menu && a.round==Round::None && !ui.dirty);
+      }
+    }
+    ui.openMenu(MenuTab::Other); ui.cursor=2; ui.key(Key::Down,m,s,a,2);
+    assert(ui.cursor==2); // No item below friends in the five-item menu.
+    m.pet.stage=Stage::Angel; ui.cursor=2; ui.key(Key::Down,m,s,a,3);
+    assert(ui.cursor==5); // The sixth item is present during farewell.
+    ui.key(Key::Up,m,s,a,4); assert(ui.cursor==2);
+    m.pet.stage=Stage::Baby; ui.openMenu(MenuTab::Care);
+    ui.key(Key::Down,m,s,a,5); assert(ui.cursor==3);
+    ui.key(Key::Confirm,m,s,a,6);
+    assert(a.round==Round::Pet && ui.page==Page::Activity && m.pet.bond>0);
+  }
+  {
     Model m=baby(); assert(m.pet.food==4000 && m.pet.joy==4000);
     m.advance(m.now+9*Minute); assert(!m.pet.poop && m.pet.food==4000-9*42 && m.pet.joy==m.pet.food);
     m.advance(m.now+Minute); assert(m.pet.poop==1);

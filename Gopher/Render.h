@@ -250,7 +250,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   } else if(ui.page==Page::Menu) {
     unsigned count=menuCount(m,ui.menu);
     for(unsigned j=0;j<count;++j) {
-      unsigned item=menuItem(j,ui.menu,hasFarewell(m)); int x=8+int(j%3)*105,y=20+int(j/3)*91;
+      unsigned item=menuItem(j,ui.menu,hasFarewell(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
       bool selected=int(j)==ui.cursor;
       c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
       icon(c,item,x+32,y+10,true,32); text(c,menuName(item),x+(96-textWidth(menuName(item)))/2,y+55,Ink,x+95);

@@ -9,7 +9,7 @@ enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories,
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
-constexpr unsigned MenuCount=13, CreditsItem=12;
+constexpr unsigned MenuCount=13, CreditsItem=12, MenuColumns=3;
 constexpr unsigned PreviewForms=10;
 inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
 inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
@@ -172,7 +172,10 @@ struct Ui {
     }
     if(page==Page::Menu) {
       unsigned count=menuCount(m,menu);
-      if(direction) cursor=(cursor+direction+int(count))%count;
+      if(key==Key::Up || key==Key::Down) {
+        int next=cursor+(key==Key::Up ? -int(MenuColumns) : int(MenuColumns));
+        if(next>=0 && next<int(count)) cursor=next;
+      } else if(direction) cursor=(cursor+direction+int(count))%count;
       if(!confirm) return;
       unsigned item=menuItem(unsigned(cursor),menu,hasFarewell(m));
       if(item<4) {
