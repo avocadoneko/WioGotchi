@@ -70,7 +70,8 @@ template<class C> void picture(C& c,Illustration illustration,int x,int y,int si
     int px=run[0]&31,py=run[0]>>5;
     int left=px*size/32,top=py*size/32;
     int width=(px+run[1])*size/32-left,height=(py+1)*size/32-top;
-    if(width && height) c.fillRect(x+left,y+top,width,height,filled ? run[2] : rgb(205,202,187));
+    uint16_t color=illustration==Illustration::Cloud ? White : run[2];
+    if(width && height) c.fillRect(x+left,y+top,width,height,filled ? color : rgb(205,202,187));
   }
 }
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
@@ -237,9 +238,10 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     controls(c,"やめる",nullptr,"へや");
   } else if(ui.page==Page::Activity && activity.round==Round::Result && activity.balanceResult) {
     c.fillRect(0,0,320,212,rgb(186,218,230));
-    picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
     uint32_t passed=uint32_t(ms-activity.started);
     if(activity.balanceCleared) {
+      balanceRainbow(c,passed);
+      picture(c,Illustration::Cloud,8,97,80); picture(c,Illustration::Cloud,232,97,80);
       const uint16_t colors[]={Pink,Gold,Blue,White};
       for(unsigned i=0;i<18;++i) {
         int x=int((i*47+5)%308),y=8+int((passed/15+i*31)%190);
@@ -249,6 +251,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       const char* label=passed<400 ? "0" : "クリア!";
       text(c,label,(320-textWidth(label)*2)/2,10,Ink,320,2);
     } else {
+      picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
       balanceArt(c,m,0,ui.frame);
       text(c,"ざんねん",104,10,Ink,320,2);
       snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50);

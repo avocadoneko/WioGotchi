@@ -12,6 +12,25 @@ struct BalanceSurface {
     return {int(lroundf(160+x*cosine-y*sine)),int(lroundf(174+x*sine+y*cosine))};
   }
 };
+template<class C> void balanceRainbow(C& c,uint32_t passed) {
+  const uint16_t colors[]={rgb(255,151,183),rgb(255,185,136),rgb(255,220,110),
+    rgb(150,218,166),rgb(104,190,235),rgb(140,158,230),rgb(208,168,230)};
+  int limit=32+int((passed>800 ? 800 : passed)*256/800);
+  auto strip=[&](int x,int y,int width,uint16_t color) {
+    int right=x+width<limit ? x+width : limit;
+    if(right>x) c.fillRect(x,y,right-x,2,color);
+  };
+  // Adjacent filled bands share their ellipse edges, with no outline.
+  for(int y=52;y<146;y+=2) for(unsigned band=0;band<7;++band) {
+    float dy=float(145-y),rx=float(128-band*5),ry=float(94-band*5);
+    if(dy>=ry) continue;
+    int outer=int(rx*sqrtf(1-dy*dy/(ry*ry))/2)*2;
+    rx-=5; ry-=5;
+    int inner=dy<ry ? int(rx*sqrtf(1-dy*dy/(ry*ry))/2)*2 : 0;
+    strip(160-outer,y,outer-inner,colors[band]);
+    strip(160+inner,y,outer-inner,colors[band]);
+  }
+}
 // A small RGB332 tile lets nearest-neighbor rotation preserve the reviewed
 // pixels without adding a full-screen buffer. Zero is the transparent color.
 struct BalanceSprite {
