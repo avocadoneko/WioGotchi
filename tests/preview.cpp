@@ -88,6 +88,7 @@ int main(int argc,char** argv) {
   ui.clockRequired=true; render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clock-required.ppm").c_str());
   ui.clockRequired=false;
   ui.page=Page::Sensors; ui.sensors.sampleMotion(0,0,1); ui.sensors.sampleMotion(.32f,0,1);
+  ui.sensors.motion.activityMillis=32000;
   ui.sensors.sampleAmbient(2375,246);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sensors.ppm").c_str());
   Model activityRecord=m; activityRecord.pet.traits.movement[0]=18; activityRecord.pet.traits.movement[1]=42;

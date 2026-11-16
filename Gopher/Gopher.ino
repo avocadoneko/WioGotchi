@@ -190,6 +190,7 @@ void diagnostics() {
     Serial.print(",\"motionSamples\":"); Serial.print(ui.sensors.motion.movingSamples);
     Serial.print(",\"lastMotionSamples\":"); Serial.print(ui.sensors.motion.lastMinuteSamples);
     Serial.print(",\"lastMinuteMoving\":"); Serial.print(ui.sensors.motion.lastMinuteMoving ? "true" : "false");
+    Serial.print(",\"continuousMotionMillis\":"); Serial.print(ui.sensors.motion.activityMillis);
     Serial.print(",\"movementMinutes\":[");
     for(unsigned i=0;i<4;++i) { if(i) Serial.print(','); Serial.print(model.pet.traits.movement[i]); }
     Serial.print(']');
@@ -278,8 +279,12 @@ void loop() {
     sensorAt=ms;
     if(ui.sensorOk) {
       float x,y,z; accelerometer.getAcceleration(&x,&y,&z);
-      if(isfinite(x)&&isfinite(y)&&isfinite(z)) { tiltX=x; ui.sensors.sampleMotion(x,y,z,!activity.game() && !activity.debugging()); }
-      else ui.sensorOk=false;
+      if(isfinite(x)&&isfinite(y)&&isfinite(z)) {
+        tiltX=x;
+        bool measuring=!activity.game() && !activity.debugging();
+        bool growing=!ui.clockRequired && model.alive() && !model.sleeping() && social.phase!=VisitPhase::Visiting;
+        ui.sensors.sampleMotion(x,y,z,measuring,ms,growing);
+      } else { ui.sensorOk=false; ui.sensors.motion.resetActivity(); }
     }
   }
   if(elapsed(ms,ambientAt,200)) {
@@ -287,7 +292,11 @@ void loop() {
   }
   uint32_t now=gameClock.now();
   bool moving=!ui.clockRequired && now/60!=model.now/60 ? ui.sensors.motion.minute() : false;
-  if(!ui.clockRequired) model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
+  unsigned activeMinutes=ui.sensors.motion.takeActivityMinutes();
+  if(!ui.clockRequired) {
+    model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
+    model.recordActivity(activeMinutes,social.phase==VisitPhase::Visiting);
+  }
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;

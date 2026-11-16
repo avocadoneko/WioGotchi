@@ -129,6 +129,72 @@ int main() {
     assert(edge.remaining()==1); edge.update(1,.01f); assert(edge.cleared() && !edge.remaining());
   }
   {
+    auto walk=[](Motion& motion,uint32_t now,unsigned step,bool activityEligible=true) {
+      motion.sample((step/10)%2 ? 0 : .25f,0,1,true,now,activityEligible);
+    };
+    Motion continuous; continuous.sample(0,0,1);
+    for(unsigned step=0;step<1500;++step) walk(continuous,40+step*40,step);
+    assert(continuous.activityMillis==59960 && !continuous.takeActivityMinutes());
+    walk(continuous,60040,1500); assert(continuous.activityMillis==60000 && continuous.takeActivityMinutes()==1);
+    assert(!continuous.takeActivityMinutes());
+    for(unsigned step=1501;step<=3000;++step) walk(continuous,40+step*40,step);
+    assert(continuous.takeActivityMinutes()==1);
+    Motion gaps; gaps.sample(0,0,1); gaps.sample(.25f,0,1,true,100);
+    gaps.sample(.25f,0,1,true,1600); assert(gaps.trackingActivity && gaps.activityMillis==1500);
+    gaps.sample(.25f,0,1,true,1640); assert(!gaps.trackingActivity && !gaps.activityMillis);
+    gaps.sample(0,0,1,true,2000); assert(gaps.trackingActivity && !gaps.activityMillis);
+    Motion scattered; scattered.sample(0,0,1);
+    for(unsigned step=0;step<200;++step) scattered.sample(step%2 ? 0 : .25f,0,1,true,40+step*4000);
+    assert(scattered.minute() && !scattered.takeActivityMinutes() && !scattered.activityMillis);
+    Motion shortBouts; shortBouts.sample(0,0,1);
+    for(unsigned bout=0;bout<4;++bout) {
+      for(unsigned step=0;step<750;++step) walk(shortBouts,40+bout*34000+step*40,step);
+      shortBouts.sample(shortBouts.x,0,1,true,40+bout*34000+32000);
+    }
+    assert(!shortBouts.takeActivityMinutes());
+    for(bool rawEligible:{false,true}) {
+      Motion excluded; excluded.sample(0,0,1);
+      for(unsigned step=0;step<2000;++step) excluded.sample(step%2 ? 0 : .25f,0,1,rawEligible,40+step*40,false);
+      assert(!excluded.takeActivityMinutes() && !excluded.activityMillis);
+      assert(excluded.minute()==rawEligible); // Sleep still measures disturbance; games do not.
+    }
+    Motion interrupted; interrupted.sample(0,0,1);
+    for(unsigned step=0;step<750;++step) walk(interrupted,40+step*40,step);
+    interrupted.sample(.25f,0,1,false,30040); assert(!interrupted.activityMillis);
+    for(unsigned step=0;step<750;++step) walk(interrupted,31040+step*40,step);
+    assert(!interrupted.takeActivityMinutes());
+    Motion rollover; uint32_t start=0xffff8000u; rollover.sample(0,0,1,true,start);
+    for(unsigned step=0;step<=1500;++step) walk(rollover,start+40+step*40,step);
+    assert(rollover.activityMillis==60000 && rollover.takeActivityMinutes()==1);
+    Motion stalled; stalled.sample(0,0,1); stalled.sample(.25f,0,1,true,40);
+    stalled.sample(0,0,1,true,70000); assert(!stalled.activityMillis && !stalled.takeActivityMinutes());
+    Model m=baby(); m.recordActivity(2); assert(m.pet.traits.movement[0]==2);
+    m.now+=Day; m.recordActivity(1); assert(m.pet.traits.movement[1]==1);
+    m.recordActivity(0xffffffffu); assert(m.pet.traits.movement[1]==65535);
+    m.pet.stage=Stage::Adult; m.recordActivity(1); assert(m.pet.traits.movement[1]==65535);
+    unsigned eligibleDragons=0,unhealthyDragons=0,oneDayDragons=0;
+    for(unsigned seed=1;seed<=10000;++seed) {
+      m.randomState=seed*2654435761u; m.pet.traits.awake=1000; m.pet.traits.healthy=500;
+      m.pet.traits.movement[0]=m.pet.traits.movement[1]=1;
+      eligibleDragons+=m.evolve()==Form::Dragon;
+      m.randomState=seed*2654435761u; m.pet.traits.healthy=499;
+      unhealthyDragons+=m.evolve()==Form::Dragon;
+      m.randomState=seed*2654435761u; m.pet.traits.healthy=500; m.pet.traits.movement[1]=0;
+      oneDayDragons+=m.evolve()==Form::Dragon;
+    }
+    assert(eligibleDragons>1000 && eligibleDragons<1400);
+    assert(unhealthyDragons>200 && unhealthyDragons<400 && oneDayDragons==unhealthyDragons);
+    for(unsigned seed=1;seed<=300;++seed) {
+      Model single=baby(),spread=baby();
+      single.randomState=spread.randomState=seed*1234567;
+      single.pet.bond=spread.pet.bond=8000;
+      single.pet.traits.awake=spread.pet.traits.awake=1000;
+      single.pet.traits.movement[0]=30;
+      spread.pet.traits.movement[0]=spread.pet.traits.movement[1]=15;
+      assert(single.evolve()==spread.evolve()); // Yaruki rewards duration, without a daily 15-minute bonus.
+    }
+  }
+  {
     Motion motion; motion.sample(0,0,1);
     for(unsigned i=0;i<100;++i) motion.sample(0.01f*(i%2),0,1);
     assert(!motion.minute() && !motion.lastMinuteMoving && !motion.lastMinuteSamples);
@@ -153,11 +219,14 @@ int main() {
     quiet.sampleMotion(.25f,0,1); assert(quiet.motionLevel>=20 && quiet.motion.movingSamples==1);
     Model m=baby(); m.pet.food=m.pet.joy=10000;
     unsigned day=unsigned((m.now-m.pet.born)/Day);
-    m.advance(m.now+Minute,true); assert(m.pet.traits.movement[day]==1);
+    m.advance(m.now+Minute,true); assert(!m.pet.traits.movement[day]);
+    m.recordActivity(1); assert(m.pet.traits.movement[day]==1);
     m.advance(m.now+Minute,false); assert(m.pet.traits.movement[day]==1);
     m.advance(m.now+Minute,true,true); assert(m.pet.traits.movement[day]==1);
+    m.recordActivity(1,true); assert(m.pet.traits.movement[day]==1);
     m.now=m.now/Day*Day+23*Hour; m.lastMinute=m.now/Minute;
     m.advance(m.now+Minute,true); assert(m.pet.traits.movement[day]==1 && m.pet.sleepMoving==1);
+    m.recordActivity(1); assert(m.pet.traits.movement[day]==1);
     Ui ui; Social social; Activity activity;
     ui.page=Page::Settings; ui.cursor=SensorsSetting;
     ui.key(Key::Confirm,m,social,activity,0); assert(ui.page==Page::Sensors && !ui.field && !ui.dirty);

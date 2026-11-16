@@ -169,15 +169,23 @@ struct Model {
     pet.bugs-=count; if(!pet.bugs) pet.risk=0;
     return count;
   }
+  void recordActivity(unsigned minutes,bool visiting=false) {
+    if(pet.stage!=Stage::Baby || sleeping() || visiting || !minutes) return;
+    unsigned day=(now-pet.born)/Day;
+    if(day<4) {
+      unsigned previous=pet.traits.movement[day];
+      pet.traits.movement[day]=uint16_t(minutes>=65535-previous ? 65535 : previous+minutes);
+    }
+  }
   Form evolve() {
     const Tendencies& t=pet.traits;
     unsigned activeDays=0, movement=0, people=0;
-    for(unsigned i=0;i<4;++i) { movement+=t.movement[i]; activeDays+=t.movement[i]>=15; }
+    for(unsigned i=0;i<4;++i) { movement+=t.movement[i]; activeDays+=t.movement[i]>0; }
     for(unsigned i=0;i<friendCount;++i) people+=pet.visits[i]>0;
     // Rarity is a tuning target, not a deterministic ten-generation guarantee.
     unsigned dragonChance=(t.healthy*2>=t.awake && activeDays>=2) ? 12 : 3;
     if(random()%100<dragonChance) return Form::Dragon;
-    uint32_t weights[]={1u+t.excessSnacks*12u,1u+activeDays*24u+movement/5u,
+    uint32_t weights[]={1u+t.excessSnacks*12u,1u+movement*2u,
       1u+t.plays*5u+t.cheerful/120u,1u+unsigned(pet.bond)/200u+t.pets*3u,
       1u+people*12u+t.socialDays*5u+t.outings*2u,1u+t.rested/45u,1u+t.neglected/30u+t.buggy/60u};
     // Care narrows the candidates before luck chooses one. Equal tendencies
@@ -233,7 +241,6 @@ struct Model {
     if(pet.stage==Stage::Baby) {
       auto& t=pet.traits; ++t.awake; t.healthy+=pet.health>=7000; t.cheerful+=pet.joy>=7000;
       t.neglected+=bool(hungry || sad || dirty); t.buggy+=pet.bugs>0;
-      if(moving) { unsigned day=(now-pet.born)/Day; if(day<4 && t.movement[day]<65535) ++t.movement[day]; }
     }
     if(pet.health==0) die(pet.bugs ? Cause::Bugs : hungry ? Cause::Hunger : dirty ? Cause::Dirty : Cause::Lonely);
     uint8_t need=(pet.food<5000 ? 1 : 0)|(pet.joy<5000 ? 2 : 0)|(pet.poop ? 4 : 0)|(pet.bugs ? 8 : 0);
