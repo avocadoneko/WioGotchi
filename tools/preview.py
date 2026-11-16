@@ -91,6 +91,11 @@ sheet([("balance-remaining-20","のこり20びょう"),("balance-remaining-1","�
        ("balance-clear-9","20びょう クリア！"),("balance-failed","とちゅうで おちたとき")],2,2,"docs/gopher-balance-clear.png")
 celebration=[screenshot("balance-clear-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(51)]
 celebration[0].save(ROOT/"docs/gopher-balance-clear.gif",save_all=True,append_images=celebration[1:],duration=80,loop=0)
+sheet([("balance-sky-"+str(hour)+"-"+str(state),label+suffix)
+       for state,suffix in [(1,"・ゲーム中"),(2,"・クリア")]
+       for hour,label in [(12,"昼"),(18,"夕方"),(21,"夜")]],3,2,"docs/gopher-balance-sky.png")
+night_celebration=[screenshot("balance-night-clear-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(51)]
+night_celebration[0].save(ROOT/"docs/gopher-balance-night-clear.gif",save_all=True,append_images=night_celebration[1:],duration=80,loop=0)
 roaming=[]
 for index in range(120):
     frame=Image.new("RGB",(640,240))

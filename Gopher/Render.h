@@ -96,8 +96,8 @@ template<class C> void statusIcon(C& c,Illustration item,int x,int y,unsigned fi
   }
 }
 template<class C> void room(C& c,unsigned hour) {
-  bool night=hour<6 || hour>=19;
-  bool sunset=hour>=17 && hour<19;
+  SkyPeriod period=skyPeriod(hour);
+  bool night=period==SkyPeriod::Night,sunset=period==SkyPeriod::Sunset;
   uint16_t wall=night ? rgb(91,111,141) : sunset ? rgb(250,205,169) : hour<10 ? rgb(255,239,210) : Paper;
   uint16_t floor=night ? rgb(100,108,127) : sunset ? rgb(211,157,99) : rgb(220,184,148);
   uint16_t sky=night ? rgb(43,64,101) : hour<10 ? rgb(255,219,160) : rgb(174,220,226);
@@ -110,10 +110,8 @@ template<class C> void room(C& c,unsigned hour) {
     c.fillTriangle(111,178,228,178,295,212,sunFloor); c.fillTriangle(111,178,295,212,148,212,sunFloor);
   }
   c.fillRect(15,29,77,80,Ink); c.fillRect(19,33,69,72,sky);
-  if(sunset) {
-    const uint16_t colors[]={rgb(238,118,55),rgb(247,145,70),rgb(255,165,82),rgb(255,187,98),rgb(255,205,114),rgb(255,230,127)};
-    for(int row=0;row<6;++row) c.fillRect(19,33+row*12,69,12,colors[row]);
-  } else picture(c,night ? Illustration::Moon : Illustration::Sun,54,35,28);
+  if(sunset) sunsetSky(c,19,33,69,72);
+  else picture(c,night ? Illustration::Moon : Illustration::Sun,54,35,28);
   if(night) { c.fillRect(30,46,2,2,Paper); c.fillRect(40,78,2,2,Paper); }
   else if(!sunset) { picture(c,Illustration::Cloud,22,64,28); picture(c,Illustration::Cloud,55,54,28); }
   c.fillRect(51,32,4,73,Ink); c.fillRect(18,66,70,4,Ink);
@@ -121,6 +119,21 @@ template<class C> void room(C& c,unsigned hour) {
   picture(c,Illustration::Pc,242,75,62);
   bedArt(c,RoomBedX,RoomBedY,night,RoomBedWidth,RoomBedHeight);
   c.fillRoundRect(88,212,164,15,7,night ? rgb(94,145,141) : rgb(167,211,235));
+}
+template<class C> void balanceSky(C& c,SkyPeriod period,uint32_t frame,bool cleared=false,uint32_t passed=0) {
+  if(period==SkyPeriod::Night) {
+    balanceNightSky(c,frame,cleared,passed);
+    picture(c,Illustration::Moon,263,16,36);
+    return;
+  }
+  if(period==SkyPeriod::Sunset) sunsetSky(c,0,0,320,212);
+  else c.fillRect(0,0,320,212,rgb(186,218,230));
+  if(cleared) {
+    balanceRainbow(c,passed);
+    picture(c,Illustration::Cloud,8,97,80); picture(c,Illustration::Cloud,232,97,80);
+  } else {
+    picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
+  }
 }
 template<class C> void egg(C& c,int x,int y,uint32_t frame) {
   int wiggle=frame%38<4 ? 2 : 0;
@@ -266,32 +279,31 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     text(c,"げんきな まいにちに しよう",24,183);
     controls(c,"もどる","つぎへ",nullptr);
   } else if(ui.page==Page::Activity && activity.game()) {
-    c.fillRect(0,0,320,212,rgb(186,218,230));
-    picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
+    SkyPeriod period=skyPeriod((m.now/Hour)%24);
+    balanceSky(c,period,ui.frame);
     balanceArt(c,m,activity.round==Round::BalanceCountdown ? 0 : activity.balance.angle,ui.frame);
     if(activity.round==Round::BalanceCountdown) snprintf(buf,sizeof(buf),"%d",clamp(3-int(uint32_t(ms-activity.started)/1000),1,3));
     else snprintf(buf,sizeof(buf),"あと %u",activity.balance.remaining());
-    text(c,buf,(320-textWidth(buf)*2)/2,15,Ink,320,2);
+    text(c,buf,(320-textWidth(buf)*2)/2,15,period==SkyPeriod::Night ? White : Ink,320,2);
     controls(c,"やめる",nullptr,"へや");
   } else if(ui.page==Page::Activity && activity.round==Round::Result && activity.balanceResult) {
-    c.fillRect(0,0,320,212,rgb(186,218,230));
+    SkyPeriod period=skyPeriod((m.now/Hour)%24);
     uint32_t passed=uint32_t(ms-activity.started);
+    balanceSky(c,period,ui.frame,activity.balanceCleared,passed);
+    uint16_t labelColor=period==SkyPeriod::Night ? White : Ink;
     if(activity.balanceCleared) {
-      balanceRainbow(c,passed);
-      picture(c,Illustration::Cloud,8,97,80); picture(c,Illustration::Cloud,232,97,80);
       const uint16_t colors[]={Pink,Gold,Blue,White};
-      for(unsigned i=0;i<18;++i) {
+      for(unsigned i=0;period!=SkyPeriod::Night && i<18;++i) {
         int x=int((i*47+5)%308),y=8+int((passed/15+i*31)%190);
         c.fillRect(x,y,3+int(i%2)*2,3+int(i%3),colors[i%4]);
       }
       balanceArt(c,m,0,ui.frame,2,activity.balanceClearJump(ms));
       const char* label=passed<400 ? "0" : "クリア!";
-      text(c,label,(320-textWidth(label)*2)/2,10,Ink,320,2);
+      text(c,label,(320-textWidth(label)*2)/2,10,labelColor,320,2);
     } else {
-      picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
       balanceArt(c,m,0,ui.frame);
-      text(c,"ざんねん",104,10,Ink,320,2);
-      snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50);
+      text(c,"ざんねん",104,10,labelColor,320,2);
+      snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50,labelColor);
     }
     controls(c,"もどる",nullptr,"へや");
   } else if(ui.page==Page::Activity && activity.debugging()) {

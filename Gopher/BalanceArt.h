@@ -1,5 +1,6 @@
 #pragma once
 #include "Art.h"
+#include "Sky.h"
 namespace gopher {
 struct BalancePoint { int x,y; };
 struct BalanceSurface {
@@ -29,6 +30,20 @@ template<class C> void balanceRainbow(C& c,uint32_t passed) {
     int inner=dy<ry ? int(rx*sqrtf(1-dy*dy/(ry*ry))/2)*2 : 0;
     strip(160-outer,y,outer-inner,colors[band]);
     strip(160+inner,y,outer-inner,colors[band]);
+  }
+}
+template<class C> void balanceNightSky(C& c,uint32_t frame,bool cleared,uint32_t passed) {
+  c.fillRect(0,0,320,212,rgb(16,32,68));
+  unsigned extra=cleared ? (passed>800 ? 800 : passed)*32/800 : 0;
+  // Fixed positions keep stars still as they brighten, without using game RNG.
+  for(unsigned i=0;i<12+extra;++i) {
+    int x=12+int(i*73%296),y=48+int((i*47+i*i*13)%110);
+    unsigned phase=(frame+i*11)%40;
+    uint16_t color=phase<12 ? White : phase<26 ? rgb(255,224,155) : rgb(143,182,222);
+    if(cleared && i%5==0 && phase<26) {
+      c.fillRect(x,y-4,2,10,color); c.fillRect(x-4,y,10,2,color);
+      c.fillRect(x,y,2,2,White);
+    } else c.fillRect(x,y,2,2,color);
   }
 }
 // A small RGB332 tile lets nearest-neighbor rotation preserve the reviewed

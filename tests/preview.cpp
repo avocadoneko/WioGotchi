@@ -228,6 +228,52 @@ int main(int argc,char** argv) {
     round.finishBalance(player,9000); render(canvas,player,game,social,round,9100);
     canvas.save((root+"-balance-failed.ppm").c_str());
   }
+  {
+    const unsigned hours[]={0,5,6,12,16,17,18,19,21,23};
+    const SkyPeriod expected[]={SkyPeriod::Night,SkyPeriod::Night,SkyPeriod::Day,SkyPeriod::Day,SkyPeriod::Day,
+      SkyPeriod::Sunset,SkyPeriod::Sunset,SkyPeriod::Night,SkyPeriod::Night,SkyPeriod::Night};
+    for(unsigned index=0;index<10;++index) {
+      Model player=m; player.now=20000*Day+hours[index]*Hour; player.pet.stage=Stage::Baby; player.pet.bugs=0;
+      uint32_t random=player.randomState; Ui game; game.page=Page::Activity; game.frame=15;
+      assert(skyPeriod(hours[index])==expected[index]);
+      for(unsigned state=0;state<4;++state) {
+        Activity round; round.start(state==0 ? Round::BalanceCountdown : state==1 ? Round::Balance : Round::Result,20000);
+        round.balance.seconds=8; round.balance.angle=.2f;
+        round.balanceResult=state>=2; round.balanceCleared=state==2; round.result=12;
+        render(canvas,player,game,social,round,21200);
+        uint16_t top=Canvas::displayColor(expected[index]==SkyPeriod::Night ? rgb(16,32,68) :
+          expected[index]==SkyPeriod::Sunset ? rgb(238,118,55) : rgb(186,218,230));
+        // Countdown, play and both outcomes retain the correct time of day.
+        assert(canvas.pixels[30][0]==top);
+        canvas.save((root+"-balance-sky-"+std::to_string(hours[index])+"-"+std::to_string(state)+".ppm").c_str());
+      }
+      assert(player.randomState==random);
+    }
+    Canvas usual,celebrating; balanceSky(usual,SkyPeriod::Night,15);
+    balanceSky(celebrating,SkyPeriod::Night,15,true,1200);
+    unsigned normalStars=0,clearStars=0;
+    for(int y=48;y<160;++y) for(int x=0;x<250;++x) {
+      auto bright=[](uint16_t color) { return ((color>>11)&31)>15; };
+      normalStars+=bright(usual.pixels[y][x]); clearStars+=bright(celebrating.pixels[y][x]);
+      // No pink/red rainbow bands appear in the night celebration.
+      assert(celebrating.pixels[y][x]!=Canvas::displayColor(rgb(255,151,183)));
+      assert(celebrating.pixels[y][x]!=Canvas::displayColor(rgb(255,185,136)));
+    }
+    assert(clearStars>normalStars*3);
+    Model player=m; player.now=20000*Day+21*Hour; player.pet.stage=Stage::Baby; player.pet.bugs=0;
+    Ui game; game.page=Page::Activity; Activity round; round.start(Round::Result,20000);
+    round.balanceResult=round.balanceCleared=true;
+    Canvas previous; bool twinkles=false;
+    for(unsigned frame=0;frame<=50;++frame) {
+      FloorCanvas target; SceneCanvas<FloorCanvas> scene(target);
+      balanceSky(scene,SkyPeriod::Night,frame,true,frame*80);
+      if(frame>10) for(int y=76;y<188;++y) for(int x=0;x<90;++x) twinkles|=target.pixels[y][x]!=previous.pixels[y][x];
+      previous=target;
+      game.frame=frame; render(canvas,player,game,social,round,20000+frame*80);
+      canvas.save((root+"-balance-night-clear-"+std::to_string(frame)+".ppm").c_str());
+    }
+    assert(twinkles);
+  }
   activity=Activity(); m.pet.bugs=0; ui.page=Page::Visit;
   social.phase=VisitPhase::Visiting; social.peer.id=2; strcpy(social.peer.name,"friend");
   social.peer.form=Form::Maru; social.peer.stage=Stage::Adult; social.peer.color=2;
