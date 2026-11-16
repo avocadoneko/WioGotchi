@@ -59,7 +59,7 @@ sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status
 sheet([("status-eighths-"+str(i),str(i)+" / 8") for i in [1,3,5,7]],2,2,"docs/gopher-status-eighths.png")
 sheet([("clock-setting","せっていから とけいあわせ"),("clock-required","とけいが うしなわれた きどうじ")],2,2,"docs/gopher-clock.png")
 sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","たいじ")],3,2,"docs/gopher-fly.png")
-sheet([("fly-result-0","ミス！"),("fly-result-1","じかんぎれ"),("fly-result-2","1ひき"),("fly-result-3","2ひき")],2,2,"docs/gopher-fly-results.png")
+sheet([("fly-result-0","ミス"),("fly-result-1","じかんぎれ"),("fly-result-2","1ぴき たいじ！"),("fly-result-3","2ひき たいじ！")],2,2,"docs/gopher-fly-results.png")
 sheet([("sick-"+str(row),"ベビゴーファー" if row==0 else forms[row-1]) for row in range(9)],3,1,"docs/gopher-sick.png")
 sheet([("room-light-"+str(hour),str(hour)+":00") for hour in [16,17,18,19]],2,2,"docs/gopher-room-light.png")
 sick_frames=[]

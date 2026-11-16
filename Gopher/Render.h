@@ -310,22 +310,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     controls(c,"やめる",nullptr,"へや");
   } else if(ui.page==Page::Activity && activity.round==Round::Result && !activity.balanceResult) {
     title(c,"たいじ");
-    bool missed=activity.result==0;
-    c.fillRoundRect(24,40,272,136,8,missed ? rgb(255,218,226) : Panel);
-    if(missed) snprintf(buf,sizeof(buf),"%s",activity.debugTimedOut ? "じかんぎれ" : "ミス！");
-    else snprintf(buf,sizeof(buf),"%uひき",activity.result);
-    text(c,buf,(320-textWidth(buf)*2)/2,48,Ink,320,2);
-    if(missed) {
-      for(int step=0;step<9;++step) {
-        c.fillRect(139+step*4,88+step*4,6,6,rgb(223,102,128));
-        c.fillRect(171-step*4,88+step*4,6,6,rgb(223,102,128));
-      }
-      text(c,"0ひき",(320-textWidth("0ひき"))/2,148);
-    } else {
-      int drift=clamp(int(uint32_t(ms-activity.started)/45),0,42);
-      for(unsigned i=0;i<activity.result;++i) bug(c,128+int(i)*40+drift,118-drift,2,ui.frame+i*3);
-      for(int i=0;i<3;++i) c.fillRect(70+i*11,105+i*12,46,3,White);
-    }
+    if(!activity.result) snprintf(buf,sizeof(buf),"%s",activity.debugTimedOut ? "じかんぎれ" : "ミス");
+    else snprintf(buf,sizeof(buf),"%u%s たいじ！",activity.result,activity.result==1 ? "ぴき" : "ひき");
+    text(c,buf,(320-textWidth(buf)*2)/2,104,Ink,320,2);
     controls(c,"もどる",nullptr,"へや");
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
