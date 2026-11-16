@@ -3,7 +3,7 @@
 #include "Input.h"
 
 namespace gopher {
-enum class Sound { Feed, Pet, Sleep, Wake, Catch, Finish, Grow, Start, Click, Clear };
+enum class Sound { Feed, Pet, Sleep, Wake, Catch, Finish, Grow, Start, Click, Clear, Miss };
 struct Note { uint16_t hz, ms; };
 class Audio {
   const Note* notes=nullptr;
@@ -24,7 +24,7 @@ public:
       sleep[]={{659,80},{523,110}}, wake[]={{523,70},{784,90}},
       caught[]={{1047,45}}, finish[]={{784,70},{988,70},{1175,120}},
       grow[]={{523,90},{659,90},{784,90},{1047,170}}, start[]={{659,60},{880,80}}, click[]={{1568,18}},
-      clear[]={{784,70},{988,70},{1175,70},{1568,120},{2093,240}};
+      clear[]={{784,70},{988,70},{1175,70},{1568,120},{2093,240}}, miss[]={{392,90},{262,160}};
     switch(sound) {
       case Sound::Feed: notes=feed; count=2; break;
       case Sound::Pet: notes=pet; count=2; break;
@@ -36,6 +36,7 @@ public:
       case Sound::Start: notes=start; count=2; break;
       case Sound::Click: notes=click; count=1; break;
       case Sound::Clear: notes=clear; count=5; break;
+      case Sound::Miss: notes=miss; count=2; break;
     }
     index=0; at=now; initialized=true;
     tone(WIO_BUZZER,notes[0].hz,notes[0].ms);

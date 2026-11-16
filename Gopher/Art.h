@@ -17,7 +17,9 @@ inline unsigned gopherPose(unsigned row,uint32_t frame,bool sleeping,bool please
   unsigned phase=frame%periods[row%9];
   return phase>=periods[row%9]*3/4 ? 1 : 0;
 }
-template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1,bool mirrored=false) {
+inline unsigned gopherRow(Stage stage,Form form) { return stage==Stage::Angel ? 9 : stage==Stage::Baby ? 0 : 1+unsigned(form)%8; }
+inline unsigned sickSpritePose(unsigned row) { return row==2 || row==5 || row==6 ? 3 : 0; }
+template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1,bool mirrored=false,bool sick=false) {
   static const uint16_t bodies[]={rgb(100,180,211),rgb(251,214,108),rgb(239,157,183),rgb(238,165,108),rgb(152,194,146),rgb(185,165,213)};
   uint16_t body=bodies[color%6];
   auto shade=[](uint16_t value,int percent) {
@@ -27,16 +29,19 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     return rgb((int((value>>11)&31)*255/31+255)/2,(int((value>>5)&63)*255/63+255)/2,(int(value&31)*255/31+255)/2);
   };
   if(weak) body=shade(body,80);
+  if(sick) body=rgb((int((body>>11)&31)*255/31*2+154)/3,(int((body>>5)&63)*255/63*2+170)/3,(int(body&31)*255/31*2+186)/3);
   // RGB332 needs blue >= 64 to retain a blue channel; a darker navy becomes
   // green on the memory-saving 8-bit framebuffer.
   uint16_t palette[]={0,rgb(8,37,85),body,lighten(body),shade(body,76),White,
     rgb(224,205,190),rgb(155,169,176),rgb(241,127,159),rgb(244,216,99),rgb(244,67,66),
     rgb(242,157,57),rgb(157,111,57),rgb(81,60,44),rgb(23,62,101),rgb(222,235,240),White};
-  unsigned row=stage==Stage::Angel ? 9 : stage==Stage::Baby ? 0 : 1+unsigned(form)%8;
+  unsigned row=gopherRow(stage,form);
+  if(sick) { palette[5]=rgb(235,240,248); palette[8]=rgb(193,171,178); }
   if(row==9) { palette[2]=rgb(220,236,248); palette[3]=rgb(242,248,255); palette[4]=rgb(188,211,233); }
-  unsigned pose=poseOverride>=0 ? unsigned(poseOverride)%4 : row==9 ? (frame/14)%4 : gopherPose(row,frame,sleeping,happy,weak);
+  unsigned pose=sick ? sickSpritePose(row) : poseOverride>=0 ? unsigned(poseOverride)%4 : row==9 ? (frame/14)%4 : gopherPose(row,frame,sleeping,happy,weak);
   const GopherSprite& sprite=gopherSprites[row*4+pose];
   auto pixel=[&](int xx,int yy,uint16_t ink) {
+    if(sick && yy>=44) yy-=3; // Bend the feet forward, preserving the head and round eyes.
     if(lying) canvas.fillRect(x+yy*scale,y+(49-xx)*scale,scale,scale,ink);
     else canvas.fillRect(x+(mirrored ? 49-xx : xx)*scale,y+yy*scale,scale,scale,ink);
   };
@@ -44,13 +49,19 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     int at=sprite.runs[i*2],xx=at%50,yy=at/50;
     unsigned packed=sprite.runs[i*2+1],length=packed>>5;
     uint16_t ink=palette[packed&31];
-    if(lying) canvas.fillRect(x+yy*scale,y+(50-xx-int(length))*scale,scale,int(length)*scale,ink);
+    if(sick) {
+      for(unsigned step=0;step<length;++step) {
+        uint16_t shaded=ink;
+        for(const SpriteEye& eye:sprite.eyes) if(eye.w && xx+int(step)>=eye.x && xx+int(step)<eye.x+eye.w && yy>=eye.y && yy<eye.y+eye.h*3/5 && (packed&31)==5) shaded=palette[3];
+        pixel(xx+int(step),yy,shaded);
+      }
+    } else if(lying) canvas.fillRect(x+yy*scale,y+(50-xx-int(length))*scale,scale,int(length)*scale,ink);
     else canvas.fillRect(x+(mirrored ? 50-xx-int(length) : xx)*scale,y+yy*scale,int(length)*scale,scale,ink);
   }
   for(unsigned i=0;i<2;++i) {
     const SpriteEye& eye=sprite.eyes[i];
     if(!eye.w) continue;
-    int cx=eye.x+eye.w/2,cy=eye.y+eye.h*7/10;
+    int cx=eye.x+eye.w/2,cy=eye.y+eye.h*(sick ? 8 : 7)/10;
     if(pose==2 && row!=3) {
       // Short curved arches, with the outer corner slightly raised.
       int sign=i==0 ? 1 : -1;
@@ -59,7 +70,7 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
       pixel(cx+sign,cy+1,palette[1]);
     } else {
       // Each pupil stays centered in its own white, with a small outward bias.
-      int diameter=eye.w>=13 ? 4 : 3;
+      int diameter=eye.w>=13 && !sick ? 4 : 3;
       int left=cx-diameter/2+(i==0 ? 0 : 1);
       for(int yy=0;yy<diameter;++yy) for(int xx=0;xx<diameter;++xx) {
         int dx=xx*2-diameter+1,dy=yy*2-diameter+1;
@@ -68,18 +79,29 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     }
   }
 }
-template<class C> void bedArt(C& c,int x,int y,bool night,int width=106) {
+template<class C> void bedArt(C& c,int x,int y,bool night,int width=106,int height=52) {
   int extra=width-106;
   const uint16_t wood=night ? rgb(112,126,148) : rgb(192,151,119);
   const uint16_t quilt=night ? rgb(99,151,181) : rgb(153,213,240);
-  c.fillRect(x,y,8,46,Ink); c.fillRect(x+2,y+3,4,38,wood);
-  c.fillRect(x+8,y+14,96+extra,25,Ink); c.fillRect(x+10,y+16,90+extra,19,Paper);
-  c.fillRect(x+14,y+18,26,13,Ink); c.fillRect(x+16,y+19,22,10,White);
-  c.fillRect(x+47,y+17,53+extra,19,quilt); c.fillRect(x+47,y+17,4,19,White);
-  for(int px=x+59;px<x+96+extra;px+=15) c.fillRect(px,y+22,3,3,Panel);
-  c.fillRect(x+7,y+36,99+extra,8,Ink); c.fillRect(x+9,y+38,95+extra,3,wood);
-  c.fillRect(x+99+extra,y+9,7,37,Ink); c.fillRect(x+101+extra,y+12,3,28,wood);
-  c.fillRect(x+13,y+44,6,8,Ink); c.fillRect(x+91+extra,y+44,6,8,Ink);
+  auto rect=[&](int xx,int yy,int w,int h,uint16_t color) { c.fillRect(x+xx,y+yy*height/52,w,(yy+h)*height/52-yy*height/52,color); };
+  rect(0,0,8,46,Ink); rect(2,3,4,38,wood);
+  rect(8,14,96+extra,25,Ink); rect(10,16,90+extra,19,Paper);
+  rect(14,18,26,13,Ink); rect(16,19,22,10,White);
+  rect(47,17,53+extra,19,quilt); rect(47,17,4,19,White);
+  for(int px=59;px<96+extra;px+=15) rect(px,22,3,3,Panel);
+  rect(7,36,99+extra,8,Ink); rect(9,38,95+extra,3,wood);
+  rect(99+extra,9,7,37,Ink); rect(101+extra,12,3,28,wood);
+  rect(13,44,6,8,Ink); rect(91+extra,44,6,8,Ink);
+}
+template<class C> void sicknessEffects(C& c,int center,int top,int scale,uint32_t frame) {
+  const uint16_t faint=rgb(145,171,206),drop=rgb(100,162,216);
+  for(int i=0;i<3;++i) {
+    int y=top-16+int((frame+unsigned(i)*7)%36)/6;
+    c.fillRect(center-9+i*7,y,2,7,faint);
+  }
+  int x=center+17*scale,y=top+10+int(frame%32)/5;
+  c.fillRect(x+2,y,2,3,drop); c.fillRect(x,y+3,6,5,drop); c.fillRect(x+1,y+8,4,1,drop);
+  c.fillRect(x+1,y+4,1,3,White);
 }
 template<class C> void heart(C& c,int x,int y,uint16_t color,int scale=1) {
   c.fillRect(x+scale,y,3*scale,scale,color); c.fillRect(x+5*scale,y,3*scale,scale,color);
@@ -127,19 +149,16 @@ template<class C> void mopArt(C& c,int x,int y,int size=32,bool filled=true) {
   rect(5,27,22,2,filled ? White : Paper); rect(7,29,18,2,filled ? White : Paper);
   for(int strand=8;strand<26;strand+=4) rect(strand,27,1,4,filled ? rgb(153,213,240) : rgb(194,215,225));
 }
-template<class C> void stethoscope(C& c,int x,int y,int size=32,bool filled=true) {
-  const uint16_t tube=filled ? Ink : rgb(205,202,187);
+template<class C> void flySwatter(C& c,int x,int y,int size=32,bool filled=true) {
+  const uint16_t edge=filled ? Ink : rgb(205,202,187), mesh=filled ? Blue : rgb(205,202,187);
   auto rect=[&](int xx,int yy,int w,int h,uint16_t color) {
     c.fillRect(x+xx*size/32,y+yy*size/32,(xx+w)*size/32-xx*size/32,(yy+h)*size/32-yy*size/32,color);
   };
-  rect(4,2,5,3,tube); rect(15,2,5,3,tube);
-  rect(5,5,3,11,tube); rect(16,5,3,11,tube);
-  rect(7,15,3,3,tube); rect(14,15,3,3,tube); rect(9,17,6,3,tube);
-  rect(11,20,3,6,tube); rect(13,25,10,3,tube); rect(22,21,3,6,tube);
-  rect(5,6,1,8,filled ? Blue : Paper); rect(16,6,1,8,filled ? Blue : Paper);
-  c.fillCircle(x+24*size/32,y+17*size/32,5*size/32,tube);
-  c.fillCircle(x+24*size/32,y+17*size/32,3*size/32,filled ? Blue : Paper);
-  rect(23,15,2,2,White);
+  rect(6,1,23,18,edge); rect(8,3,19,14,filled ? White : Paper);
+  for(int xx=11;xx<27;xx+=5) rect(xx,3,1,14,mesh);
+  for(int yy=6;yy<17;yy+=5) rect(8,yy,19,1,mesh);
+  rect(15,19,5,3,edge); rect(14,22,7,10,edge);
+  rect(16,23,3,6,filled ? Pink : Paper); rect(17,30,1,1,filled ? White : Paper);
 }
 template<class C> void copyrightIcon(C& c,int x,int y,int size=32,bool filled=true) {
   uint16_t ink=filled ? Ink : rgb(205,202,187);

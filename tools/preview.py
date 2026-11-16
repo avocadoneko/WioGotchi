@@ -28,7 +28,7 @@ def sheet(items, columns, scale, path):
 forms = ["まるゴーファー", "やるきゴーファー", "ハッピーゴーファー", "でれゴーファー",
          "おしゃゴーファー", "うとゴーファー", "ぼさゴーファー", "ドラゴーファー"]
 sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ"), ("status", "じょうたい"),
-       ("balance", "バランス"), ("debug", "なおす"), ("visit", "こうりゅう")]]
+       ("balance", "バランス"), ("debug", "たいじ"), ("visit", "こうりゅう")]]
       if args.font else [(name, name) for name in ["room", "menu", "status", "balance", "debug", "visit"]],
       3, 2, "preview.png")
 sheet([("form-" + str(i), forms[i] if args.font else "Form " + str(i + 1)) for i in range(8)],
@@ -39,7 +39,7 @@ sheet([(name,label) for name,label in [("name-setup","なまえ"),("sleep-settin
       [(name,name) for name in ["name-setup","sleep-setting","menu","menu-more"]],
       2, 2, "docs/gopher-controls.png")
 sheet([(name,label) for name,label in [("room","へや"),("snack","おやつ"),
-       ("petting","なでる"),("debug","なおす")]] if args.font else
+       ("petting","なでる"),("debug","たいじ")]] if args.font else
       [(name,name) for name in ["room","snack","petting","debug"]],
       2, 2, "docs/gopher-play.png")
 sheet([(name,label) for name,label in [("prologue-0","ぷろろーぐ"),("prologue-1","たまご"),
@@ -58,7 +58,17 @@ sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
 sheet([("status-eighths-"+str(i),str(i)+" / 8") for i in [1,3,5,7]],2,2,"docs/gopher-status-eighths.png")
 sheet([("clock-setting","せっていから とけいあわせ"),("clock-required","とけいが うしなわれた きどうじ")],2,2,"docs/gopher-clock.png")
-sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","まるのなかで ふっ")],3,2,"docs/gopher-fly.png")
+sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","たいじ")],3,2,"docs/gopher-fly.png")
+sheet([("fly-result-0","ミス！"),("fly-result-1","じかんぎれ"),("fly-result-2","1ひき"),("fly-result-3","2ひき")],2,2,"docs/gopher-fly-results.png")
+sheet([("sick-"+str(row),"ベビゴーファー" if row==0 else forms[row-1]) for row in range(9)],3,1,"docs/gopher-sick.png")
+sheet([("room-light-"+str(hour),str(hour)+":00") for hour in [16,17,18,19]],2,2,"docs/gopher-room-light.png")
+sick_frames=[]
+for index in range(60):
+    frame=Image.new("RGB",(640,240))
+    for column in range(2): frame.paste(screenshot("sick-motion-"+str(column)+"-"+str(index)),(column*320,0))
+    sick_frames.append(frame.resize((1280,480),Image.Resampling.NEAREST))
+sick_frames[0].save(ROOT/"docs/gopher-sick-motion.gif",save_all=True,append_images=sick_frames[1:],duration=80,loop=0)
+sheet([("menu","たいじのアイコン"),("sick-0","バグがいるとき"),("room-light-17","夕方の部屋"),("fly-result-0","ミスしたとき")],2,2,"docs/gopher-latest.png")
 fly_frames=[screenshot("fly-game-"+str(i)).resize((960,720),Image.Resampling.NEAREST) for i in range(100)]
 fly_frames[0].save(ROOT/"docs/gopher-fly-game.gif",save_all=True,append_images=fly_frames[1:],duration=80,loop=0)
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")

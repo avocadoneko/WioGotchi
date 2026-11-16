@@ -57,9 +57,14 @@ struct Activity {
   uint16_t cleanedPoop=0;
   uint32_t cleanedAfter=0;
   unsigned result=0;
-  bool balanceResult=false,balanceCleared=false;
+  bool balanceResult=false,balanceCleared=false,debugTimedOut=false;
   void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; flies.begin(now); }
-  uint32_t duration() const { return round==Round::Result && balanceCleared ? BalanceClearDuration : round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
+  uint32_t duration() const { return round==Round::Result && balanceCleared ? BalanceClearDuration : round==Round::Result && !balanceResult ? 2800 : round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
+  void finishDebug(Model& m,float accuracy,uint32_t now,bool timedOut=false) {
+    if(round!=Round::Debug) return;
+    result=m.debugHit(m.sleeping() || !m.alive() || timedOut ? 0 : accuracy);
+    debugTimedOut=timedOut; balanceResult=false; round=Round::Result; started=updated=now;
+  }
   void finishBalance(Model& m,uint32_t now,bool eligible=true) {
     if(round!=Round::Balance) return;
     balanceCleared=eligible && m.canSocialize() && balance.cleared();

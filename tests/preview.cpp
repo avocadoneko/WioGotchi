@@ -123,6 +123,48 @@ int main(int argc,char** argv) {
     canvas.fillRect(0,0,320,240,Paper); bug(canvas,80,40,10,pose*3);
     canvas.save((root+"-fly-art-"+std::to_string(pose)+".ppm").c_str());
   }
+  for(unsigned outcome=0;outcome<4;++outcome) {
+    Model sample=m; sample.pet.bugs=3; sample.randomState=12345;
+    Activity result; result.start(Round::Debug,0);
+    result.finishDebug(sample,outcome==3 ? 1 : outcome==2 ? .6f : 0,1000,outcome==1);
+    render(canvas,sample,ui,social,result,1160);
+    canvas.save((root+"-fly-result-"+std::to_string(outcome)+".ppm").c_str());
+  }
+  for(unsigned row=0;row<9;++row) {
+    Model sample=m; sample.pet.stage=previewStage(row); sample.pet.form=previewForm(row);
+    sample.pet.bugs=3; sample.pet.health=sample.pet.joy=10000; sample.pet.poop=0;
+    Ui resting; resting.roomMotion.update(sample,0); resting.frame=18;
+    Activity none;
+    render(canvas,sample,resting,social,none,1440);
+    canvas.save((root+"-sick-"+std::to_string(row)+".ppm").c_str());
+    Canvas original=canvas; resting.page=Page::Status;
+    render(canvas,sample,resting,social,none,1440);
+    for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==original.pixels[y][x]);
+    if(row<2) {
+      resting.home();
+      for(unsigned frame=0;frame<60;++frame) {
+        resting.frame=frame; render(canvas,sample,resting,social,none,frame*80);
+        canvas.save((root+"-sick-motion-"+std::to_string(row)+"-"+std::to_string(frame)+".ppm").c_str());
+      }
+    }
+  }
+  for(unsigned hour:{16u,17u,18u,19u}) {
+    Model sample=m; sample.now=sample.now/Day*Day+hour*Hour;
+    sample.pet.bugs=0; sample.pet.poop=0; Ui roomUi; Activity none;
+    render(canvas,sample,roomUi,social,none,0);
+    canvas.save((root+"-room-light-"+std::to_string(hour)+".ppm").c_str());
+  }
+  {
+    Canvas day,evening,late,night;
+    room(day,16); room(evening,17); room(late,18); room(night,19);
+    assert(day.pixels[40][200]!=evening.pixels[40][200] && evening.pixels[40][200]!=night.pixels[40][200]);
+    assert(day.pixels[190][300]!=evening.pixels[190][300]);
+    assert(evening.pixels[40][30]!=evening.pixels[100][30]);
+    for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(evening.pixels[y][x]==late.pixels[y][x]);
+    Canvas bed; bedArt(bed,RoomBedX,RoomBedY,false,RoomBedWidth,RoomBedHeight);
+    for(int y=0;y<240;++y) for(int x=0;x<320;++x) if(bed.pixels[y][x])
+      assert(x>=RoomBedX && x<RoomBedX+RoomBedWidth && y>=RoomBedY && y<RoomBedY+RoomBedHeight);
+  }
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
   for(unsigned row=0;row<9;++row) {

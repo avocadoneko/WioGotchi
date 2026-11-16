@@ -13,7 +13,7 @@
 | そうじ・掃除の演出 | モップ（このプロジェクトの描画コード） |
 | なでる・手の演出 | [手（右手）](https://dot-illust.net/te_right/) |
 | あそぶ・ごきげん | [ビーチボール](https://dot-illust.net/beachball/) |
-| なおす | 聴診器（このプロジェクトの描画コード） |
+| たいじ | ハエ叩き（このプロジェクトの描画コード） |
 | おでかけ | [ビジネスバッグ【ブラウン】](https://dot-illust.net/businessbag_brown/) |
 | けんこう | [カプセル剤【レッド】](https://dot-illust.net/medicine_capsule_red/) |
 | おもいで | [本（開き）【ブラウン】](https://dot-illust.net/book_open_brown/) |
@@ -26,7 +26,7 @@
 | 窓・バランスゲーム | [曇り【ホワイト】](https://dot-illust.net/weather_cloudy_white/) |
 | なつきど・なでる・ぷろろーぐ | [ハートマーク【ピンク01】](https://dot-illust.net/mark_heart_pink_01/) |
 
-たまご・羽ばたくハエ・茶色のうんち・モップ・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器・クレジットのマークは、このプロジェクトの描画コード。モップと聴診器はサイト内に対応する素材が見つからなかったため自作した。
+たまご・羽ばたくハエ・茶色のうんち・モップ・横向きのベッド・部屋の基本構造・操作案内のボタン・ハエ叩き・クレジットのマークは、このプロジェクトの描画コード。モップとハエ叩きは、このプロジェクト用に自作した。
 
 Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材の表記はメニューの最後の「クレジット」からも確認できる。フォントは画面内に載せず、配布用の `FONT-LICENSE.txt` に記載する。
 

@@ -28,7 +28,7 @@ inline unsigned menuItem(unsigned position,MenuTab tab,bool farewell=false) {
   return items[position+(!farewell && position>=4 ? 1 : 0)];
 }
 inline const char* menuName(unsigned n) {
-  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","なおす","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
+  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
   return names[n%MenuCount];
 }
 struct Ui {

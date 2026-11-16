@@ -43,10 +43,9 @@ void saveGame() {
   if(!ui.saveError) ui.dirty=false;
   saveAt=millis();
 }
-void finishDebug(float accuracy,uint32_t ms) {
-  activity.result=model.debugHit(model.sleeping() || !model.alive() ? 0 : accuracy);
-  model.pet.nextDebug=model.now+1800;
-  activity.round=Round::Result; activity.started=ms; activity.balanceResult=false;
+void finishDebug(float accuracy,uint32_t ms,bool timedOut=false) {
+  activity.finishDebug(model,accuracy,ms,timedOut);
+  if(model.settings.sound) audio.play(activity.result ? Sound::Catch : Sound::Miss,ms);
   ui.dirty=true;
 }
 void finishBalance(uint32_t ms,bool eligible) {
@@ -73,7 +72,8 @@ void runActivity(uint32_t ms) {
     activity.balance.update((tiltX-activity.center)*1.8f,dt);
     if(activity.balance.done()) finishBalance(ms,true);
   } else if(activity.round==Round::Debug) {
-    if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }
+    bool timedOut=elapsed(ms,activity.started,10000);
+    if(!model.alive() || model.sleeping() || timedOut) { finishDebug(0,ms,timedOut); return; }
     if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(activity.flies.accuracy(model.pet.bugs,activity.breath.loudSince),ms);
   } else if(elapsed(ms,activity.started,activity.duration())) { activity=Activity(); ui.home(); }
 }

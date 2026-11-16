@@ -5,6 +5,7 @@
 #include <string.h>
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
+constexpr uint32_t DebugCooldown=10*Minute;
 struct LifeTimings { uint32_t egg,baby,adult; };
 constexpr LifeTimings NormalTimings={600,3*Day,3*Day};
 constexpr LifeTimings ReviewTimings={60,60,60};
@@ -85,7 +86,7 @@ struct Memory {
   uint16_t visits[FriendLimit]={};
 };
 struct Model {
-  uint32_t schema=3, now=0, generation=1, randomState=1, lastMinute=0;
+  uint32_t schema=4, now=0, generation=1, randomState=1, lastMinute=0;
   uint64_t id=0;
   Settings settings;
   Pet pet;
@@ -159,10 +160,10 @@ struct Model {
     if(!alive() || !pet.bugs) return Result::Unavailable;
     if(sleeping()) return Result::Sleeping;
     if(now<pet.nextDebug) return Result::Cooldown;
-    pet.nextDebug=now+1800; return Result::Ok;
+    pet.nextDebug=now+DebugCooldown; return Result::Ok;
   }
   unsigned debugHit(float accuracy) {
-    pet.nextDebug=now+1800;
+    pet.nextDebug=now+DebugCooldown;
     if(!pet.bugs || accuracy<0.35f) return 0;
     unsigned count=accuracy>0.8f && random()%100<35 ? 2 : 1;
     count=count>pet.bugs ? pet.bugs : count;
@@ -323,10 +324,15 @@ struct Model {
       if(oldPoop>3 || oldFound>1) return false;
       pet.poop=oldPoop; pet.eggFound=oldFound; schema=3;
     }
+    if(schema==3) {
+      // v3 reserved 30 minutes; keep the previous attempt's time when upgrading.
+      if(pet.nextDebug) pet.nextDebug=pet.nextDebug>20*Minute ? pet.nextDebug-20*Minute : 0;
+      schema=4;
+    }
     return valid();
   }
   bool valid() const {
-    if(!(schema==3 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+    if(!(schema==4 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
       && pet.bugs<=3 && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
       && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
       && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None

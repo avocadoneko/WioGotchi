@@ -4,7 +4,9 @@
 namespace gopher {
 inline int roomScale(Stage stage) { return stage==Stage::Baby ? 2 : 3; }
 struct RoomPose { int x,y,scale; bool walking,left; };
-inline RoomPose sleepingPose(Stage stage) { return {20,204-50*roomScale(stage),roomScale(stage),false,false}; }
+constexpr int RoomBedX=8,RoomBedY=164,RoomBedWidth=140,RoomBedHeight=40;
+inline RoomPose sleepingPose(Stage stage) { return {6,198-50*roomScale(stage),roomScale(stage),false,false}; }
+inline RoomPose sickPose(Stage stage) { int scale=roomScale(stage); return {81-25*scale,186-47*scale,scale,false,false}; }
 // Visual motion has its own random state and never counts as physical activity.
 struct RoomMotion {
   float x=160,feet=208,goalX=160,goalY=208;
@@ -26,7 +28,12 @@ struct RoomMotion {
     int half=25*roomScale(m.pet.stage), low=half+6, high=314-half;
     x=fmaxf(float(low),fminf(float(high),x)); goalX=fmaxf(float(low),fminf(float(high),goalX));
     if(m.alive() && m.sleeping()) {
-      x=goalX=20+half; feet=goalY=204; walking=false; resting=true; return;
+      RoomPose pose=sleepingPose(m.pet.stage);
+      x=goalX=pose.x+half; feet=goalY=pose.y+50*pose.scale; walking=false; resting=true; return;
+    }
+    if(m.alive() && m.pet.bugs) {
+      RoomPose pose=sickPose(m.pet.stage);
+      x=goalX=pose.x+half; feet=goalY=pose.y+50*pose.scale; walking=left=false; resting=true; return;
     }
     if(resting) { resting=false; restUntil=ms+900; }
     if(paused || !m.alive() || m.pet.health<2500) { walking=false; return; }
@@ -38,7 +45,6 @@ struct RoomMotion {
       dx=goalX-x; dy=goalY-feet; distance=sqrtf(dx*dx+dy*dy);
     }
     float speed=m.pet.stage==Stage::Baby ? 22 : m.pet.form==Form::Yaruki ? 25 : m.pet.form==Form::Uto ? 11 : m.pet.form==Form::Maru ? 14 : 18;
-    if(m.pet.bugs) speed*=0.6f;
     float step=fminf(distance,speed*dt);
     if(distance>0) { x+=dx/distance*step; feet+=dy/distance*step; }
     walking=step>0; if(fabsf(dx)>0.25f) left=dx<0;

@@ -237,6 +237,41 @@ int main() {
     assert(ui.page==Page::Home && activity.round==Round::None && !ui.dirty);
   }
   {
+    for(unsigned minutes:{0u,5u,10u,20u,29u}) {
+      Model saved=baby(); uint32_t attempted=saved.now;
+      saved.schema=3; saved.pet.nextDebug=attempted+30*Minute; saved.now+=minutes*Minute;
+      uint32_t born=saved.pet.born;
+      assert(saved.restoreSave() && saved.schema==4 && saved.pet.nextDebug==attempted+DebugCooldown);
+      assert(saved.pet.born==born && saved.generation==1 && saved.restoreSave() && saved.pet.nextDebug==attempted+DebugCooldown);
+      saved.pet.bugs=3;
+      assert(saved.startDebug()==(minutes<10 ? Result::Cooldown : Result::Ok));
+    }
+    Model m=baby(); m.pet.bugs=3; Activity round;
+    round.start(Round::Debug,1000); round.finishDebug(m,0,1500);
+    assert(round.round==Round::Result && !round.result && !round.debugTimedOut && round.duration()==2800);
+    assert(m.pet.bugs==3 && m.pet.nextDebug==m.now+DebugCooldown);
+    round.finishDebug(m,1,1501); assert(m.pet.bugs==3 && !round.result);
+    m.now+=DebugCooldown; assert(m.startDebug()==Result::Ok);
+    round.start(Round::Debug,2000); round.finishDebug(m,1,12000,true);
+    assert(round.debugTimedOut && !round.result && m.pet.bugs==3 && m.pet.nextDebug==m.now+DebugCooldown);
+    m.now+=DebugCooldown; round.start(Round::Debug,13000); round.finishDebug(m,.6f,14000);
+    assert(round.result==1 && !round.debugTimedOut && m.pet.bugs==2);
+    for(unsigned form=0;form<9;++form) {
+      Model ill=baby(); ill.pet.bugs=3;
+      if(form) { ill.pet.stage=Stage::Adult; ill.pet.form=Form(form-1); }
+      RoomMotion resting; resting.update(ill,0); uint32_t state=resting.randomState;
+      RoomPose expected=sickPose(ill.pet.stage);
+      for(uint32_t ms=80;ms<12000;ms+=80) {
+        resting.update(ill,ms); RoomPose actual=resting.pose(ill.pet.stage,ms/80,false);
+        assert(!actual.walking && actual.x==expected.x && actual.y==expected.y && actual.scale==expected.scale);
+        assert(state==resting.randomState);
+      }
+      ill.pet.bugs=0; bool walking=false;
+      for(uint32_t ms=12000;ms<18000;ms+=80) { resting.update(ill,ms); walking|=resting.walking; }
+      assert(walking);
+    }
+  }
+  {
     Model m=baby(); m.pet.food=m.pet.joy=10000;
     uint32_t state=m.randomState; RoomMotion room;
     float leftmost=160,rightmost=160; bool moved=false,rested=false;
@@ -508,7 +543,8 @@ int main() {
     m.advance(m.now+60); assert(m.pet.bugs==3);
     assert(m.startDebug()==Result::Ok); m.debugHit(0); assert(m.pet.bugs==3);
     assert(m.startDebug()==Result::Cooldown);
-    m.advance(m.now+1800); assert(m.startDebug()==Result::Ok); assert(m.debugHit(0.6f)==1 && m.pet.bugs==2);
+    m.advance(m.now+599); assert(m.startDebug()==Result::Cooldown);
+    m.advance(m.now+1); assert(m.startDebug()==Result::Ok); assert(m.debugHit(0.6f)==1 && m.pet.bugs==2);
     m.pet.joy=1000; int before=m.pet.bond; m.care(Care::Pet); int gain=m.pet.bond-before;
     before=m.pet.bond; m.care(Care::Pet); assert(m.pet.bond-before<gain);
     m.pet.bugs=1; m.debugHit(0.6f); m.pet.health=2000; m.pet.food=m.pet.joy=8000; m.pet.poop=0;
@@ -581,7 +617,7 @@ int main() {
       assert(flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
       auto previous=flash.bytes;
       Model restored; Journal<MemoryFlash> journal(flash,0);
-      assert(journal.load(restored) && restored.schema==3 && restored.pet.poop==3 && restored.pet.eggFound==found);
+      assert(journal.load(restored) && restored.schema==4 && restored.pet.poop==3 && restored.pet.eggFound==found);
       assert(restored.generation==14 && !strcmp(restored.settings.username,"saved-player"));
       assert(restored.pet.bond==4321 && restored.pet.food==6789 && restored.pet.joy==7654);
       assert(restored.friendCount==1 && restored.friends[0].total==1 && restored.pet.visits[0]==1);
@@ -693,7 +729,7 @@ int main() {
     ui.key(Key::Back,m,s,activity,2); assert(m.pet.nextDebug==0);
     activity.round=Round::Debug; ui.page=Page::Activity;
     ui.key(Key::Back,m,s,activity,3); // interrupted attempts consume the cooldown
-    assert(m.pet.nextDebug==m.now+1800);
+    assert(m.pet.nextDebug==m.now+DebugCooldown);
     m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=2;
     uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
     ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
