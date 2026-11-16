@@ -208,10 +208,6 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     mopArt(clipped,cleaningMopX(uint32_t(ms-activity.started)),162,48);
   }
   if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,center-44+int(i)*36,clamp(pose.y-14+int(sinf(ui.frame*0.2f+i)*5),5,170),2);
-  if(!m.pet.bugs && (m.pet.food<5000 || m.pet.joy<5000)) {
-    c.fillRoundRect(233,35,48,36,5,Paper); c.fillTriangle(239,67,244,78,251,67,Paper);
-    icon(c,m.pet.food<5000 ? 0 : 4,246,42);
-  }
 }
 template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   c.fillRect(0,0,320,240,Paper);
