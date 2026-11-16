@@ -98,6 +98,48 @@ int main(int argc,char** argv) {
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-debug.ppm").c_str());
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
+  for(unsigned row=0;row<9;++row) {
+    Model player=m; player.pet.stage=previewStage(row); player.pet.form=previewForm(row); player.pet.bugs=0;
+    unsigned bottom=gopherSprites[row*4].runs[(gopherSprites[row*4].count-1)*2]/50+1;
+    for(unsigned step=0;step<3;++step) {
+      float tilt=(int(step)-1)*.9f; FloorCanvas target; SceneCanvas<FloorCanvas> scene(target);
+      balanceArt(scene,player,tilt,0);
+      BalanceSurface surface(tilt);
+      const GopherSprite& sprite=gopherSprites[row*4];
+      for(unsigned i=0;i<sprite.count;++i) {
+        unsigned at=sprite.runs[i*2],length=sprite.runs[i*2+1]>>5;
+        if(at/50!=bottom-1) continue;
+        float x=surface.player-50+float(at%50)*2+length;
+        BalancePoint foot=surface.point(x,-1),board=surface.point(x,1);
+        uint16_t ink=target.pixels[foot.y+28][foot.x],support=target.pixels[board.y+28][board.x];
+        if(!ink || ink==Canvas::displayColor(Ink) || ink==Canvas::displayColor(Gold)) {
+          fprintf(stderr,"Foot row=%u step=%u source=%u len=%u point=(%d,%d) ink=%u support=%u\n",row,step,at,length,foot.x,foot.y,ink,support);
+          target.save((root+"-balance-contact-failure.ppm").c_str());
+        }
+        assert(ink && ink!=Canvas::displayColor(Ink) && ink!=Canvas::displayColor(Gold));
+        assert(support==Canvas::displayColor(Ink) || support==Canvas::displayColor(Gold));
+      }
+      if(step==1) {
+        Canvas upright; gopherArt(upright,110,174-int(bottom)*2+28,2,player.pet.stage,player.pet.form,0,0,false,false,false,false,0);
+        for(int y=28;y<174+28;++y) for(int x=0;x<320;++x) assert(upright.pixels[y][x]==target.pixels[y][x]);
+      }
+      Ui game; game.page=Page::Activity; Activity round; round.start(Round::Balance,3000); round.balance.angle=tilt;
+      render(canvas,player,game,social,round,4000);
+      canvas.save((root+"-balance-row-"+std::to_string(row)+"-"+std::to_string(step)+".ppm").c_str());
+    }
+    if(row<2) {
+      Ui game; game.page=Page::Activity; Activity round; round.start(Round::BalanceCountdown,0);
+      std::string label=row ? "adult" : "baby";
+      for(unsigned second=0;second<3;++second) {
+        render(canvas,player,game,social,round,second*1000+100);
+        canvas.save((root+"-balance-count-"+label+"-"+std::to_string(3-second)+".ppm").c_str());
+      }
+      Canvas countdown=canvas; round.start(Round::Balance,3000);
+      render(canvas,player,game,social,round,3000);
+      // Only the timer changes when countdown ends; the feet stay put.
+      for(int y=80;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==countdown.pixels[y][x]);
+    }
+  }
   activity=Activity(); m.pet.bugs=0; ui.page=Page::Visit;
   social.phase=VisitPhase::Visiting; social.peer.id=2; strcpy(social.peer.name,"friend");
   social.peer.form=Form::Maru; social.peer.stage=Stage::Adult; social.peer.color=2;

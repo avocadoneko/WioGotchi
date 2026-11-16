@@ -70,6 +70,8 @@ sheet([("awake-baby","ベビー・おきているとき"),("sleeping-baby","ベ�
 sheet([("settings","せっていから センサーへ"),("sensors","うごき・あかるさ・おと"),
        ("motion-record","そだったあいだの うごき"),("sensors-unavailable","センサーが よめないとき")],2,2,"docs/gopher-sensors.png")
 screenshot("sensors").resize((960,720),Image.Resampling.NEAREST).save(ROOT/"docs/gopher-sensors-live.png")
+sheet([("balance-count-baby-3","ベビー・ゲーム画面で 3・2・1"),("balance-count-adult-3","おとな・ゲーム画面で 3・2・1"),
+       ("balance-row-0-2","ベビー・かたむいても あしもとをそろえる"),("balance-row-1-0","おとな・かたむいても あしもとをそろえる")],2,2,"docs/gopher-balance.png")
 roaming=[]
 for index in range(120):
     frame=Image.new("RGB",(640,240))

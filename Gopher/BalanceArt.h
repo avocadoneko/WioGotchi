@@ -1,0 +1,62 @@
+#pragma once
+#include "Art.h"
+namespace gopher {
+struct BalancePoint { int x,y; };
+struct BalanceSurface {
+  float cosine,sine,player;
+  explicit BalanceSurface(float tilt) {
+    tilt=fmaxf(-1,fminf(1,tilt));
+    cosine=cosf(tilt*0.30f); sine=sinf(tilt*0.30f); player=tilt*50;
+  }
+  BalancePoint point(float x,float y) const {
+    return {int(lroundf(160+x*cosine-y*sine)),int(lroundf(174+x*sine+y*cosine))};
+  }
+};
+// A small RGB332 tile lets nearest-neighbor rotation preserve the reviewed
+// pixels without adding a full-screen buffer. Zero is the transparent color.
+struct BalanceSprite {
+  uint8_t pixels[50*50]={};
+  void fillRect(int x,int y,int w,int h,uint16_t color) {
+    uint8_t packed=((color&0xe000)>>8)|((color&0x0700)>>6)|((color&0x0018)>>3);
+    for(int yy=y<0 ? 0 : y;yy<y+h && yy<50;++yy)
+      for(int xx=x<0 ? 0 : x;xx<x+w && xx<50;++xx) pixels[yy*50+xx]=packed;
+  }
+  static uint16_t color(uint8_t packed) {
+    static const uint8_t blue[]={0,11,21,31};
+    return ((packed&0xe0)<<8)|((packed&0xc0)<<5)|((packed&0x1c)<<6)|((packed&0x1c)<<3)|blue[packed&3];
+  }
+};
+template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame) {
+  BalanceSurface surface(tilt);
+  auto triangle=[&](float left,float top,float right,float bottom,uint16_t color) {
+    BalancePoint a=surface.point(left,top),b=surface.point(right,top),tip=surface.point(0,bottom);
+    c.fillTriangle(a.x,a.y,b.x,b.y,tip.x,tip.y,color);
+  };
+  triangle(-110,0,110,26,Ink); triangle(-105,2,105,22,Gold);
+  BalanceSprite tile;
+  // Use the standing pose, whose actual last visible row defines the feet.
+  unsigned row=m.pet.stage==Stage::Baby ? 0 : 1+unsigned(m.pet.form)%8;
+  const GopherSprite& sprite=gopherSprites[row*4];
+  int bottom=int(sprite.runs[(sprite.count-1)*2]/50)+1;
+  gopherArt(tile,0,0,1,m.pet.stage,m.pet.form,m.pet.color,frame,false,false,false,false,0);
+  // Half a pixel of overlap closes rounding gaps along a tilted support edge.
+  float left=surface.player-50,top=float(-bottom*2)+0.5f;
+  BalancePoint corners[]={surface.point(left,top),surface.point(left+100,top),
+    surface.point(left,top+100),surface.point(left+100,top+100)};
+  int minX=319,minY=211,maxX=0,maxY=0;
+  for(const BalancePoint& point:corners) {
+    minX=point.x<minX ? point.x : minX; maxX=point.x>maxX ? point.x : maxX;
+    minY=point.y<minY ? point.y : minY; maxY=point.y>maxY ? point.y : maxY;
+  }
+  minX=minX<0 ? 0 : minX; minY=minY<0 ? 0 : minY;
+  maxX=maxX>319 ? 319 : maxX; maxY=maxY>211 ? 211 : maxY;
+  for(int y=minY;y<=maxY;++y) for(int x=minX;x<=maxX;++x) {
+    float dx=x+0.5f-160,dy=y+0.5f-174;
+    int sx=int(floorf((dx*surface.cosine+dy*surface.sine-left)/2));
+    int sy=int(floorf((-dx*surface.sine+dy*surface.cosine-top)/2));
+    if(sx<0 || sx>=50 || sy<0 || sy>=50) continue;
+    uint8_t pixel=tile.pixels[sy*50+sx];
+    if(pixel) c.drawPixel(x,y,BalanceSprite::color(pixel));
+  }
+}
+}

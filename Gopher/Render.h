@@ -1,6 +1,7 @@
 #pragma once
 #include "Ui.h"
 #include "Art.h"
+#include "BalanceArt.h"
 #include "Font.h"
 #include "DotIcons.generated.h"
 #include "CreatorIcon.generated.h"
@@ -230,6 +231,13 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     text(c,"いっしょに おきよう",24,158);
     text(c,"げんきな まいにちに しよう",24,183);
     controls(c,"もどる","つぎへ",nullptr);
+  } else if(ui.page==Page::Activity && activity.game()) {
+    c.fillRect(0,0,320,212,rgb(186,218,230));
+    picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
+    balanceArt(c,m,activity.round==Round::BalanceCountdown ? 0 : activity.balance.angle,ui.frame);
+    int remaining=activity.round==Round::BalanceCountdown ? clamp(3-int(uint32_t(ms-activity.started)/1000),1,3) : int(ceilf(20-activity.balance.seconds));
+    snprintf(buf,sizeof(buf),"%d",remaining); text(c,buf,(320-textWidth(buf)*2)/2,15,Ink,320,2);
+    controls(c,"やめる",nullptr,"へや");
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
@@ -249,14 +257,6 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       float seconds=float(ms-activity.started)/1000;
       if(activity.counting()) {
         c.fillCircle(160,103,30,Paper); snprintf(buf,sizeof(buf),"%d",3-int(seconds)); text(c,buf,155,97);
-      } else if(activity.round==Round::Balance) {
-        c.fillRect(0,0,320,240,rgb(186,218,230));
-        picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
-        int lift=int(activity.balance.angle*70);
-        c.fillTriangle(49,187-lift,270,187+lift,160,208,Ink);
-        c.fillTriangle(56,184-lift,263,184+lift,160,201,Gold);
-        gopherArt(c,110+int(activity.balance.angle*70),76,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame);
-        snprintf(buf,sizeof(buf),"%d",int(ceilf(20-activity.balance.seconds))); text(c,buf,150,19);
       } else if(activity.round==Round::Debug) {
         float jump=debugAccuracy(seconds);
         for(unsigned i=0;i<m.pet.bugs;++i) bug(c,75+int(i)*77,69-int(jump*40),2);
