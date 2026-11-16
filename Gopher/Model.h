@@ -147,10 +147,11 @@ struct Model {
   }
   Result played(uint32_t milliseconds) {
     if(!canSocialize()) return pet.bugs ? Result::Ill : Result::Unavailable;
-    unsigned power=potency(pet.lastPlay);
-    pet.joy=clamp(pet.joy+int((1000+milliseconds/5)*power/100),0,10000);
-    pet.bond=clamp(pet.bond+int(250*power/100),0,10000);
     pet.food=clamp(pet.food-300,0,10000);
+    if(milliseconds<20000) return Result::Ok;
+    unsigned power=potency(pet.lastPlay);
+    pet.joy=clamp(pet.joy+int(5000*power/100),0,10000);
+    pet.bond=clamp(pet.bond+int(250*power/100),0,10000);
     if(power>=50) ++pet.traits.plays;
     pet.lastPlay=now; return Result::Ok;
   }

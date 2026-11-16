@@ -49,10 +49,9 @@ void finishDebug(float accuracy,uint32_t ms) {
   activity.round=Round::Result; activity.started=ms; activity.balanceResult=false;
   ui.dirty=true;
 }
-void finishBalance(uint32_t ms) {
-  uint32_t score=uint32_t(activity.balance.seconds*1000);
-  model.played(score); activity.result=score/1000;
-  activity.round=Round::Result; activity.started=ms; activity.balanceResult=true;
+void finishBalance(uint32_t ms,bool eligible) {
+  activity.finishBalance(model,ms,eligible);
+  if(activity.balanceCleared && model.settings.sound) audio.play(Sound::Clear,ms);
   ui.dirty=true;
 }
 void runActivity(uint32_t ms) {
@@ -69,10 +68,10 @@ void runActivity(uint32_t ms) {
       activity.round=debugging ? Round::Debug : Round::Balance; activity.started=activity.updated=ms;
     }
   } else if(activity.round==Round::Balance) {
-    if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms); return; }
+    if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms,false); return; }
     float dt=float(uint32_t(ms-activity.updated))/1000; activity.updated=ms;
     activity.balance.update((tiltX-activity.center)*1.8f,dt);
-    if(activity.balance.done()) finishBalance(ms);
+    if(activity.balance.done()) finishBalance(ms,true);
   } else if(activity.round==Round::Debug) {
     if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }
     if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(debugAccuracy(float(ms-activity.started)/1000),ms);

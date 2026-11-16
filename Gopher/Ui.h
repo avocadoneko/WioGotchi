@@ -141,7 +141,7 @@ struct Ui {
     if(page==Page::Activity) {
       if(key==Key::Back || key==Key::Menu) {
         if(activity.round==Round::Debug) m.debugHit(0);
-        if(activity.round==Round::Balance) m.played(uint32_t(activity.balance.seconds*1000));
+        if(activity.round==Round::Balance) m.played(0);
         activity=Activity(); home(); dirty=true;
       }
       return;

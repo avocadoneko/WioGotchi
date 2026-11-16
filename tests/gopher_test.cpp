@@ -34,6 +34,31 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m=baby(); m.pet.food=9000; m.pet.joy=1000;
+    int bond=m.pet.bond;
+    assert(m.played(19999)==Result::Ok && m.pet.joy==1000 && m.pet.bond==bond && !m.pet.lastPlay && !m.pet.traits.plays);
+    m.played(20000); assert(m.pet.joy==6000 && m.pet.lastPlay==m.now && m.pet.traits.plays==1);
+    m.played(20000); assert(m.pet.joy==7000 && m.pet.traits.plays==1);
+    uint32_t lastClear=m.pet.lastPlay;
+    m.now+=60; m.played(1000); assert(m.pet.joy==7000 && m.pet.lastPlay==lastClear);
+    m.now=lastClear+1800; m.played(20000); assert(m.pet.joy==10000 && m.pet.traits.plays==2);
+    m=baby(); m.pet.joy=1000;
+    Activity a; a.start(Round::Balance,1000); a.balance.seconds=9.5f; a.balance.fallen=true;
+    a.finishBalance(m,11000); assert(!a.balanceCleared && a.result==11 && m.pet.joy==1000 && a.duration()==2200);
+    a.start(Round::Balance,12000); a.balance.seconds=20;
+    a.finishBalance(m,32000); assert(a.balanceCleared && a.balanceResult && !a.result && m.pet.joy==6000 && a.duration()==4000);
+    int food=m.pet.food; a.finishBalance(m,32001); assert(m.pet.joy==6000 && m.pet.food==food);
+    for(unsigned hop=0;hop<4;++hop) assert(a.balanceClearJump(32000+hop*480+240)==22);
+    assert(!a.balanceClearJump(32000+1920));
+    a.start(Round::Balance,33000); a.balance.seconds=20; a.finishBalance(m,53000,false);
+    assert(!a.balanceCleared && m.pet.joy==6000);
+    a.start(Round::BalanceCountdown,54000); assert(!a.balanceResult && !a.balanceCleared);
+    Ui ui; Social social; ui.page=Page::Activity; a.start(Round::Balance,55000); a.balance.seconds=19.9f;
+    ui.key(Key::Back,m,social,a,75000); assert(ui.page==Page::Home && m.pet.joy==6000);
+    Balance edge; assert(edge.remaining()==20); edge.seconds=19.99f; edge.angle=.999f; edge.velocity=1;
+    assert(edge.remaining()==1); edge.update(1,.01f); assert(edge.cleared() && !edge.remaining());
+  }
+  {
     Motion motion; motion.sample(0,0,1);
     for(unsigned i=0;i<100;++i) motion.sample(0.01f*(i%2),0,1);
     assert(!motion.minute() && !motion.lastMinuteMoving && !motion.lastMinuteSamples);

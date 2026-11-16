@@ -231,9 +231,29 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     c.fillRect(0,0,320,212,rgb(186,218,230));
     picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
     balanceArt(c,m,activity.round==Round::BalanceCountdown ? 0 : activity.balance.angle,ui.frame);
-    int remaining=activity.round==Round::BalanceCountdown ? clamp(3-int(uint32_t(ms-activity.started)/1000),1,3) : int(ceilf(20-activity.balance.seconds));
-    snprintf(buf,sizeof(buf),"%d",remaining); text(c,buf,(320-textWidth(buf)*2)/2,15,Ink,320,2);
+    if(activity.round==Round::BalanceCountdown) snprintf(buf,sizeof(buf),"%d",clamp(3-int(uint32_t(ms-activity.started)/1000),1,3));
+    else snprintf(buf,sizeof(buf),"あと %u",activity.balance.remaining());
+    text(c,buf,(320-textWidth(buf)*2)/2,15,Ink,320,2);
     controls(c,"やめる",nullptr,"へや");
+  } else if(ui.page==Page::Activity && activity.round==Round::Result && activity.balanceResult) {
+    c.fillRect(0,0,320,212,rgb(186,218,230));
+    picture(c,Illustration::Cloud,12,23,80); picture(c,Illustration::Cloud,217,41,90);
+    uint32_t passed=uint32_t(ms-activity.started);
+    if(activity.balanceCleared) {
+      const uint16_t colors[]={Pink,Gold,Blue,White};
+      for(unsigned i=0;i<18;++i) {
+        int x=int((i*47+5)%308),y=8+int((passed/15+i*31)%190);
+        c.fillRect(x,y,3+int(i%2)*2,3+int(i%3),colors[i%4]);
+      }
+      balanceArt(c,m,0,ui.frame,2,activity.balanceClearJump(ms));
+      const char* label=passed<400 ? "0" : "クリア!";
+      text(c,label,(320-textWidth(label)*2)/2,10,Ink,320,2);
+    } else {
+      balanceArt(c,m,0,ui.frame);
+      text(c,"ざんねん",104,10,Ink,320,2);
+      snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50);
+    }
+    controls(c,"もどる",nullptr,"へや");
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
@@ -259,8 +279,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
         snprintf(buf,sizeof(buf),"%d",10-int(seconds)); text(c,buf,152,8);
       } else if(activity.round==Round::Result) {
         c.fillRoundRect(48,85,224,66,7,Paper);
-        if(activity.balanceResult) snprintf(buf,sizeof(buf),"%uびょう",activity.result);
-        else snprintf(buf,sizeof(buf),"%u",activity.result);
+        snprintf(buf,sizeof(buf),"%u",activity.result);
         text(c,buf,141,109);
       } else if(activity.round==Round::Evolution) {
         if(seconds<1.0f && (ms/160)%2==0) c.fillRect(72,38,180,177,Paper);

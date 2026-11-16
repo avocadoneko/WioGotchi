@@ -19,10 +19,12 @@ struct Balance {
       velocity+=(angle*(0.25f+seconds*0.025f)+wind+filteredTilt*(0.3f+seconds*0.035f))*step;
       velocity*=expf(-1.8f*step);
       angle+=velocity*step;
-      fallen=fabsf(angle)>1.0f;
+      fallen=seconds<20 && fabsf(angle)>1.0f;
     }
   }
   bool done() const { return fallen || seconds>=20; }
+  bool cleared() const { return !fallen && seconds>=20; }
+  unsigned remaining() const { return unsigned(ceilf(fmaxf(0,20-seconds))); }
 };
 // A sustained envelope above the countdown's ambient floor is needed; a
 // single sharp spike is not a blow. Real microphone tuning is still required.
@@ -45,6 +47,7 @@ inline float debugAccuracy(float seconds) {
 enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution };
 constexpr uint32_t CleanDuration=3200;
 constexpr uint32_t CleanHopDuration=480,CleanHopCount=3,CleanCheerDuration=CleanHopDuration*CleanHopCount+160;
+constexpr uint32_t BalanceClearDuration=4000;
 inline int cleaningMopX(uint32_t elapsed) { return -48+int((elapsed>CleanDuration ? CleanDuration : elapsed)*400/CleanDuration); }
 struct Activity {
   Round round=Round::None;
@@ -56,9 +59,21 @@ struct Activity {
   uint16_t cleanedPoop=0;
   uint32_t cleanedAfter=0;
   unsigned result=0;
-  bool balanceResult=false;
+  bool balanceResult=false,balanceCleared=false;
   void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; }
-  uint32_t duration() const { return round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
+  uint32_t duration() const { return round==Round::Result && balanceCleared ? BalanceClearDuration : round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
+  void finishBalance(Model& m,uint32_t now,bool eligible=true) {
+    if(round!=Round::Balance) return;
+    balanceCleared=eligible && m.canSocialize() && balance.cleared();
+    m.played(balanceCleared ? 20000 : 0); result=balance.remaining();
+    balanceResult=true; round=Round::Result; started=updated=now;
+  }
+  int balanceClearJump(uint32_t now) const {
+    uint32_t passed=uint32_t(now-started);
+    if(!balanceCleared || round!=Round::Result || passed>=4*480) return 0;
+    unsigned phase=passed%480;
+    return int(4*phase*(480-phase)*22/(480*480));
+  }
   bool cleanCelebrating(uint32_t now) const {
     uint32_t passed=uint32_t(now-started);
     return round==Round::Clean && cleanedPoop && passed>=CleanDuration && passed<duration();

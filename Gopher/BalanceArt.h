@@ -26,7 +26,7 @@ struct BalanceSprite {
     return ((packed&0xe0)<<8)|((packed&0xc0)<<5)|((packed&0x1c)<<6)|((packed&0x1c)<<3)|blue[packed&3];
   }
 };
-template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame) {
+template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame,unsigned pose=0,int hop=0) {
   BalanceSurface surface(tilt);
   auto triangle=[&](float left,float top,float right,float bottom,uint16_t color) {
     BalancePoint a=surface.point(left,top),b=surface.point(right,top),tip=surface.point(0,bottom);
@@ -34,13 +34,13 @@ template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame)
   };
   triangle(-110,0,110,26,Ink); triangle(-105,2,105,22,Gold);
   BalanceSprite tile;
-  // Use the standing pose, whose actual last visible row defines the feet.
+  // The actual last visible row defines the feet, including the happy pose.
   unsigned row=m.pet.stage==Stage::Baby ? 0 : 1+unsigned(m.pet.form)%8;
-  const GopherSprite& sprite=gopherSprites[row*4];
+  const GopherSprite& sprite=gopherSprites[row*4+pose%4];
   int bottom=int(sprite.runs[(sprite.count-1)*2]/50)+1;
-  gopherArt(tile,0,0,1,m.pet.stage,m.pet.form,m.pet.color,frame,false,false,false,false,0);
+  gopherArt(tile,0,0,1,m.pet.stage,m.pet.form,m.pet.color,frame,false,false,false,false,int(pose%4));
   // Half a pixel of overlap closes rounding gaps along a tilted support edge.
-  float left=surface.player-50,top=float(-bottom*2)+0.5f;
+  float left=surface.player-50,top=float(-bottom*2-hop)+0.5f;
   BalancePoint corners[]={surface.point(left,top),surface.point(left+100,top),
     surface.point(left,top+100),surface.point(left+100,top+100)};
   int minX=319,minY=211,maxX=0,maxY=0;
