@@ -400,9 +400,6 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
         if(available && value) c.fillRoundRect(15,y+22,6+int(value)*284/100,11,3,Blue);
       }
       text(c,ui.sensorOk ? ui.sensors.motionLevel>=20 ? "うごいてる" : "じっとしてる" : "センサーなし",130,38);
-      snprintf(buf,sizeof(buf),"つづけて %luびょう",static_cast<unsigned long>(ui.sensors.motion.activityMillis/1000));
-      text(c,ui.sensorOk && ui.sensors.motion.initialized ? buf : "つづけて --びょう",14,184);
-      text(c,"1ぷんから",224,184);
     } else {
       title(c,"うごきの きろく"); text(c,"ベビーの あいだ",14,36);
       for(unsigned i=0;i<3;++i) {

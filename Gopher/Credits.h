@@ -3,7 +3,7 @@ namespace gopher {
 constexpr unsigned CreditsPages=3;
 constexpr const char* CreatorName="avocadoneko";
 inline const char* creditTitle(unsigned page) {
-  static const char* const titles[]={"せいさくしゃ","Go Gopher","Assets"};
+  static const char* const titles[]={"せいさくしゃ","げんさくしゃ","Assets"};
   return titles[page%CreditsPages];
 }
 // Source: https://go.dev/brand and https://go.dev/blog/gopher

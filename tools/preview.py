@@ -52,7 +52,7 @@ sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","お�
       [(name,name) for name in ["prologue-1","menu","snack","night"]],
       2, 2, "docs/gopher-updates.png")
 sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
-       ("credits-1","Go Gopher"),("credits-2","Assets")]] if args.font else
+       ("credits-1","げんさくしゃ"),("credits-2","Assets")]] if args.font else
       [(name,name) for name in ["credits-0","credits-1","credits-2"]],
       3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
