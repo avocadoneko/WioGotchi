@@ -168,7 +168,8 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     gopherArt(c,110,74,2,Stage::Angel,Form::Maru,0,ui.frame);
     return;
   }
-  bool asleep=m.sleeping(), happy=activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
+  bool celebrating=activity.cleanCelebrating(ms);
+  bool asleep=m.sleeping(), happy=celebrating || activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
   Stage stage=m.pet.stage;
   if(stage==Stage::Angel && m.memoryCount) stage=m.memories[m.memoryCount-1].stage;
   if(asleep) {
@@ -183,11 +184,18 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     text(c,"z",pose.x+50*pose.scale-17,pose.y-4,Paper); return;
   }
   RoomPose pose=ui.roomMotion.pose(stage,ui.frame,m.pet.health>2500,activity.round==Round::None);
+  if(celebrating) pose=ui.roomMotion.pose(stage,ui.frame,false,false);
   if(activity.round==Round::Refuse) pose.x+=ui.frame%8<4 ? -4 : 4;
-  int center=pose.x+25*pose.scale,feet=pose.y+50*pose.scale;
-  c.fillRoundRect(center-9*pose.scale,feet-2,18*pose.scale,4,2,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(72,87,104) : rgb(184,146,113));
+  int center=pose.x+25*pose.scale,ground=pose.y+50*pose.scale;
+  int jump=activity.cleanJump(ms,pose.scale); pose.y-=jump;
+  int feet=pose.y+50*pose.scale,shadow=9*pose.scale-jump/3;
+  c.fillRoundRect(center-shadow,ground-2,2*shadow,4,2,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(72,87,104) : rgb(184,146,113));
   int walkPose=pose.walking ? int((ui.frame/3)%2) : -1;
   gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,m.pet.health<2500,false,walkPose,pose.left);
+  if(celebrating) {
+    heart(c,clamp(center-17*pose.scale,0,311),pose.y-6,Pink);
+    heart(c,clamp(center+17*pose.scale-9,0,311),pose.y-12,Pink);
+  }
   if(activity.round==Round::Pet) {
     picture(c,Illustration::Pet,clamp(center-24+int(sinf(ui.frame*0.2f)*12),0,272),clamp(pose.y-24,3,160),48);
     picture(c,Illustration::Heart,clamp(pose.x+50*pose.scale-10,0,288),clamp(pose.y-12,4,170),32);

@@ -131,7 +131,7 @@ int main(int argc,char** argv) {
   Canvas beforeCleaning; floorPoop(beforeCleaning,m);
   ui.openMenu(MenuTab::Care); ui.cursor=2; ui.key(Key::Confirm,m,social,activity,0);
   assert(activity.round==Round::Clean && activity.cleanedPoop==6 && !m.pet.poop);
-  for(unsigned frame=0;frame<=40;++frame) {
+  for(unsigned frame=0;frame<=60;++frame) {
     unsigned ms=frame*80; FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor);
     int sweep=cleaningMopX(ms)+42;
     floorPoop(scene,m,activity.cleanedPoop,activity.cleanedAfter,sweep);
@@ -172,6 +172,13 @@ int main(int argc,char** argv) {
     walker.now=walker.now/Day*Day+12*Hour;
     activity.start(Round::Feed,19200); moving.page=Page::Activity;
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-meal-"+label+".ppm").c_str());
+    activity=Activity();
+    walker.pet.poop=1; moving.openMenu(MenuTab::Care); moving.cursor=2;
+    moving.key(Key::Confirm,walker,social,activity,20000);
+    render(canvas,walker,moving,social,activity,20000+CleanDuration);
+    canvas.save((root+"-clean-cheer-ground-"+label+".ppm").c_str());
+    render(canvas,walker,moving,social,activity,20000+CleanDuration+CleanHopDuration/2);
+    canvas.save((root+"-clean-cheer-jump-"+label+".ppm").c_str());
     activity=Activity();
   }
 }

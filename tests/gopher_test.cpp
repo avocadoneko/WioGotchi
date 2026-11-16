@@ -534,12 +534,21 @@ int main() {
     uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
     ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
     assert(activity.cleanedPoop==2 && activity.cleanedAfter==cleanedAfter && activity.started==4);
-    assert(activity.duration()==CleanDuration && cleaningMopX(0)+42<0 && cleaningMopX(CleanDuration)>320);
+    assert(activity.duration()==CleanDuration+CleanCheerDuration && cleaningMopX(0)+42<0 && cleaningMopX(CleanDuration)>320);
+    assert(!activity.cleanCelebrating(activity.started+CleanDuration-1));
+    assert(activity.cleanCelebrating(activity.started+CleanDuration));
+    for(unsigned hop=0;hop<3;++hop) {
+      uint32_t start=activity.started+CleanDuration+hop*CleanHopDuration;
+      assert(activity.cleanJump(start,3)==0 && activity.cleanJump(start+CleanHopDuration/2,3)==25);
+    }
+    assert(!activity.cleanCelebrating(activity.started+activity.duration()));
     int previous=cleaningMopX(0);
     for(uint32_t ms=80;ms<=CleanDuration;ms+=80) {
       int x=cleaningMopX(ms); assert(x>=previous && x-previous<=10); previous=x;
     }
     assert(cleaningMopX(CleanDuration+1000)==previous);
+    activity.cleanedPoop=0;
+    assert(activity.duration()==CleanDuration && !activity.cleanCelebrating(activity.started+CleanDuration));
   }
   {
     Breath breath; for(int i=0;i<50;++i) breath.calibrate(15);

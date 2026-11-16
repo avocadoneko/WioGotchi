@@ -77,8 +77,8 @@ for index in range(120):
         frame.paste(screenshot("wander-"+label+"-"+str(index)),(column*320,0))
     roaming.append(frame.resize((1280,480),Image.Resampling.NEAREST))
 roaming[0].save(ROOT/"docs/gopher-room-motion.gif",save_all=True,append_images=roaming[1:],duration=160,loop=0)
-sweeping=[screenshot("sweep-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(41)]
-sweeping[0].save(ROOT/"docs/gopher-cleaning-motion.gif",save_all=True,append_images=sweeping[1:],duration=[600]+[80]*39+[900],loop=0)
+sweeping=[screenshot("sweep-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(61)]
+sweeping[0].save(ROOT/"docs/gopher-cleaning-motion.gif",save_all=True,append_images=sweeping[1:],duration=[600]+[80]*59+[900],loop=0)
 frames=[]
 for pose in [0,1,0,2,0,3]:
     frame=Image.new("RGB",(960,720),"#f0faff")

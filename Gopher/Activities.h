@@ -44,6 +44,7 @@ inline float debugAccuracy(float seconds) {
 }
 enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution };
 constexpr uint32_t CleanDuration=3200;
+constexpr uint32_t CleanHopDuration=480,CleanHopCount=3,CleanCheerDuration=CleanHopDuration*CleanHopCount+160;
 inline int cleaningMopX(uint32_t elapsed) { return -48+int((elapsed>CleanDuration ? CleanDuration : elapsed)*400/CleanDuration); }
 struct Activity {
   Round round=Round::None;
@@ -57,7 +58,17 @@ struct Activity {
   unsigned result=0;
   bool balanceResult=false;
   void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; }
-  uint32_t duration() const { return round==Round::Clean ? CleanDuration : round==Round::Evolution ? 3500 : 2200; }
+  uint32_t duration() const { return round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
+  bool cleanCelebrating(uint32_t now) const {
+    uint32_t passed=uint32_t(now-started);
+    return round==Round::Clean && cleanedPoop && passed>=CleanDuration && passed<duration();
+  }
+  int cleanJump(uint32_t now,int scale) const {
+    uint32_t passed=uint32_t(now-started);
+    if(!cleanCelebrating(now) || passed>=CleanDuration+CleanHopDuration*CleanHopCount) return 0;
+    uint32_t phase=(passed-CleanDuration)%CleanHopDuration;
+    return int(4*phase*(CleanHopDuration-phase)*unsigned(10+5*scale)/(CleanHopDuration*CleanHopDuration));
+  }
   bool game() const { return round==Round::Balance || round==Round::BalanceCountdown; }
   bool debugging() const { return round==Round::Debug || round==Round::DebugCountdown; }
   bool counting() const { return round==Round::BalanceCountdown || round==Round::DebugCountdown; }
