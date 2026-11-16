@@ -63,6 +63,8 @@ sheet([("angel","みおくる"),("next-egg","すぐに つぎのたまご")],2,2
 sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
 sheet([("newborn","うまれたとき"),("poop-6","ベビー・6こ"),
        ("poop-adult","おとな・48こ"),("poop-432","432こ")],2,2,"docs/gopher-care-pace.png")
+sheet([("poop-6","うんちのようす"),("poop-next","そうじのあとは ちがうばしょ"),
+       ("menu","モップのアイコン"),("clean","モップで おそうじ")],2,2,"docs/gopher-cleaning.png")
 frames=[]
 for pose in [0,1,0,2,0,3]:
     frame=Image.new("RGB",(960,720),"#f0faff")

@@ -90,6 +90,31 @@ template<class C> void bug(C& c,int x,int y,int scale=1) {
   c.fillRect(x,y+2*scale,8*scale,scale,Ink); c.fillRect(x,y+5*scale,8*scale,scale,Ink);
   c.fillRect(x+3*scale,y+2*scale,2*scale,3*scale,Pink);
 }
+template<class C> void poopArt(C& c,int x,int bottom) {
+  const uint16_t edge=rgb(118,61,26), body=rgb(188,118,70), shadow=rgb(148,83,42), light=rgb(231,165,92);
+  c.fillRect(x+7,bottom-14,3,2,edge); c.fillRect(x+5,bottom-12,7,2,edge);
+  c.fillRect(x+3,bottom-10,11,3,edge); c.fillRect(x+1,bottom-7,15,2,edge);
+  c.fillRect(x,bottom-5,18,4,edge); c.fillRect(x+2,bottom-1,14,1,edge);
+  c.fillRect(x+7,bottom-13,2,1,light); c.fillRect(x+6,bottom-11,5,1,body);
+  c.fillRect(x+4,bottom-9,9,2,body); c.fillRect(x+2,bottom-6,13,1,body);
+  c.fillRect(x+1,bottom-4,16,2,body); c.fillRect(x+3,bottom-2,12,1,shadow);
+  c.fillRect(x+5,bottom-9,5,1,light); c.fillRect(x+2,bottom-4,3,1,light);
+}
+template<class C> void mopArt(C& c,int x,int y,int size=32,bool filled=true) {
+  const uint16_t edge=filled ? Ink : rgb(157,179,194);
+  auto rect=[&](int xx,int yy,int w,int h,uint16_t color) {
+    c.fillRect(x+xx*size/32,y+yy*size/32,(xx+w)*size/32-xx*size/32,(yy+h)*size/32-yy*size/32,color);
+  };
+  rect(21,2,5,4,edge); rect(19,6,5,4,edge); rect(17,10,5,4,edge);
+  rect(15,14,5,4,edge); rect(13,18,5,6,edge);
+  uint16_t handle=filled ? Blue : rgb(194,215,225);
+  rect(22,3,2,3,handle); rect(20,7,2,3,handle); rect(18,11,2,3,handle);
+  rect(16,15,2,3,handle); rect(14,19,2,5,handle);
+  rect(5,23,22,4,edge); rect(7,24,18,2,handle);
+  rect(4,27,24,3,edge); rect(6,30,20,2,edge);
+  rect(5,27,22,2,filled ? White : Paper); rect(7,29,18,2,filled ? White : Paper);
+  for(int strand=8;strand<26;strand+=4) rect(strand,27,1,4,filled ? rgb(153,213,240) : rgb(194,215,225));
+}
 template<class C> void stethoscope(C& c,int x,int y,int size=32,bool filled=true) {
   const uint16_t tube=filled ? Ink : rgb(205,202,187);
   auto rect=[&](int xx,int yy,int w,int h,uint16_t color) {

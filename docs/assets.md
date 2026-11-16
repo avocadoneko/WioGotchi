@@ -1,6 +1,6 @@
 # ドット絵素材
 
-メニュー・お世話の演出・部屋の小物などに [DOT ILLUST](https://dot-illust.net/) のnkoさんのドット絵16点を使用。出典・元ファイル名・SHA-256は [icons.json](../tools/icons.json) に記録している。配布ページと [利用規約](https://dot-illust.net/terms/) を確認した。
+メニュー・お世話の演出・部屋の小物などに [DOT ILLUST](https://dot-illust.net/) のnkoさんのドット絵15点を使用。出典・元ファイル名・SHA-256は [icons.json](../tools/icons.json) に記録している。配布ページと [利用規約](https://dot-illust.net/terms/) を確認した。
 
 規約ではゲームへの利用と加工が認められており、商用では1制作物30点まで。素材そのものや加工した素材の再配布は認められていない。このためPNG原本と、素材単体を取り出せる生成ヘッダーはGitに含めず、各自が配布元から取得する。ゲーム本体に組み込み、ゲーム画面として表示する。
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | ごはん・食べる演出 | [おにぎり（海苔）](https://dot-illust.net/onigiri_nori/) |
 | おやつ・食べる演出 | [ショートケーキ](https://dot-illust.net/cake_shortcake_cut/) |
-| そうじ・掃除の演出 | [バケツ（水あり）](https://dot-illust.net/baketsu_water/) |
+| そうじ・掃除の演出 | モップ（このプロジェクトの描画コード） |
 | なでる・手の演出 | [手（右手）](https://dot-illust.net/te_right/) |
 | あそぶ・ごきげん | [ビーチボール](https://dot-illust.net/beachball/) |
 | なおす | 聴診器（このプロジェクトの描画コード） |
@@ -26,7 +26,7 @@
 | 窓・バランスゲーム | [曇り【ホワイト】](https://dot-illust.net/weather_cloudy_white/) |
 | なつきど・なでる・ぷろろーぐ | [ハートマーク【ピンク01】](https://dot-illust.net/mark_heart_pink_01/) |
 
-たまご・虫・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器・クレジットのマークは、このプロジェクトの描画コード。聴診器はサイト内に対応する素材が見つからなかったため自作した。
+たまご・虫・茶色のうんち・モップ・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器・クレジットのマークは、このプロジェクトの描画コード。モップと聴診器はサイト内に対応する素材が見つからなかったため自作した。
 
 Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材の表記はメニューの最後の「クレジット」からも確認できる。フォントは画面内に載せず、配布用の `FONT-LICENSE.txt` に記載する。
 

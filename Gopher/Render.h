@@ -61,6 +61,7 @@ template<class C> void controls(SceneCanvas<C>& scene,const char* left="もど�
   }
 }
 template<class C> void picture(C& c,Illustration illustration,int x,int y,int size=32,bool filled=true) {
+  if(illustration==Illustration::Clean) { mopArt(c,x,y,size,filled); return; }
   if(illustration==Illustration::Heal) { stethoscope(c,x,y,size,filled); return; }
   const DotIcon& image=dotIcons[unsigned(illustration)];
   for(unsigned i=0;i<image.count;++i) {
@@ -103,13 +104,33 @@ template<class C> void egg(C& c,int x,int y,uint32_t frame) {
   c.fillRect(x+9,y-18,3,9,Gold); c.fillRect(x+6,y-15,9,3,Gold);
   c.fillRect(x-12,y+11,3,9,Gold); c.fillRect(x-15,y+14,9,3,Gold);
 }
-template<class C> void floorPoop(C& c,unsigned count) {
-  // Fill the floor in rows; keep rendering bounded even when the total is large.
+inline uint32_t placementHash(uint32_t value) {
+  value^=value>>16; value*=0x7feb352du; value^=value>>15; value*=0x846ca68bu;
+  return value^(value>>16);
+}
+template<class C> void floorPoop(C& c,const Model& m) {
+  // Stable per cleaning cycle: adding a pile does not move the existing ones.
+  // Use an independent hash so drawing never changes evolution's random state.
+  uint32_t seed=placementHash(uint32_t(m.id)^uint32_t(m.id>>32)^m.generation^m.pet.born^m.pet.lastCare[unsigned(Care::Clean)]);
+  uint32_t random=seed;
+  uint8_t slots[39],ordered[39];
+  for(unsigned i=0;i<39;++i) slots[i]=uint8_t(i);
+  for(unsigned i=38;i>0;--i) {
+    random=placementHash(random+0x9e3779b9u); unsigned at=random%(i+1);
+    uint8_t swap=slots[i]; slots[i]=slots[at]; slots[at]=swap;
+  }
+  unsigned used=0;
+  // First piles use the open floor beside Gopher and in front of the bed.
+  for(unsigned pass=0;pass<2;++pass) for(uint8_t slot:slots) {
+    bool open=slot%13>=10 || (slot/13==2 && slot%13<4);
+    if(open==(pass==0)) ordered[used++]=slot;
+  }
+  unsigned count=m.pet.poop;
   const unsigned visible=count<39 ? count : 39;
   for(unsigned i=0;i<visible;++i) {
-    int x=6+int(i%13)*24, bottom=211-int(i/13)*19;
-    c.fillRoundRect(x,bottom-9,19,9,3,Ink); c.fillRoundRect(x+3,bottom-15,13,8,3,Ink);
-    c.fillRect(x+6,bottom-19,6,5,Ink);
+    unsigned slot=ordered[i]; uint32_t jitter=placementHash(seed+slot*0x9e3779b9u);
+    int x=3+int(slot%13)*24+int(jitter%7), bottom=191+int(slot/13)*8+int((jitter>>8)%5);
+    poopArt(c,x,bottom);
   }
   if(count>39) {
     char total[16]; snprintf(total,sizeof(total),"x%u",count);
@@ -129,10 +150,10 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   }
   if(m.pet.stage==Stage::Waiting) return;
   if(m.pet.stage==Stage::Egg) { egg(c,161,169,ui.frame); return; }
+  floorPoop(c,m);
   if(m.pet.stage==Stage::Angel && !m.sleeping()) {
     c.fillRoundRect(98,32,207,29,4,Paper); text(c,"おわかれの じかん",108,38);
     gopherArt(c,110,74,2,Stage::Angel,Form::Maru,0,ui.frame);
-    floorPoop(c,m.pet.poop);
     return;
   }
   bool asleep=m.sleeping(), happy=activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
@@ -142,7 +163,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     gopherArt(c,24,137,1,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
     c.fillRect(57,175,51,13,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(99,151,181) : rgb(153,213,240));
     c.fillRect(57,175,4,13,White);
-    text(c,"z",87,136,Paper); floorPoop(c,m.pet.poop); return;
+    text(c,"z",87,136,Paper); return;
   }
   int bob=m.pet.health>2500 && ui.frame%24<12 ? -2 : 0;
   int x=85+(m.pet.form==Form::Dere && stage==Stage::Adult && ui.frame%100<40 ? 5 : 0);
@@ -155,11 +176,11 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   if(activity.round==Round::Feed) picture(c,Illustration::Meal,143,169,40);
   if(activity.round==Round::Snack) icon(c,1,149,174,true,32);
   if(activity.round==Round::Clean) {
-    int bucket=35+int(ui.frame%25)*7;
-    picture(c,Illustration::Clean,bucket,180,32);
-    c.fillRect(bucket-16,210,3,3,Paper); c.fillRect(bucket-25,205,3,3,Paper);
+    unsigned phase=ui.frame%56;
+    int mop=14+int(phase<=28 ? phase : 56-phase)*9;
+    picture(c,Illustration::Clean,mop,158,48);
+    c.fillRect(mop+17,203,7,1,White); c.fillRect(mop+20,200,1,7,White);
   }
-  floorPoop(c,m.pet.poop);
   if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,95+int(i)*58,45+int(sinf(ui.frame*0.2f+i)*5),2);
   if(!m.pet.bugs && (m.pet.food<5000 || m.pet.joy<5000)) {
     c.fillRoundRect(233,35,48,36,5,Paper); c.fillTriangle(239,67,244,78,251,67,Paper);

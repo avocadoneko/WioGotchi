@@ -98,10 +98,20 @@ int main(int argc,char** argv) {
   }
   m.pet.color=0;
   for(unsigned count:{1u,6u,26u,48u,432u,65535u}) {
-    FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor); floorPoop(scene,count);
-    m.pet.poop=uint16_t(count); render(canvas,m,ui,social,activity,1000);
+    m.pet.poop=uint16_t(count);
+    for(unsigned cycle=0;cycle<16;++cycle) {
+      Model sample=m; sample.pet.lastCare[unsigned(Care::Clean)]=cycle*Minute;
+      FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor); floorPoop(scene,sample);
+      assert(sample.randomState==m.randomState);
+    }
+    render(canvas,m,ui,social,activity,1000);
     canvas.save((root+"-poop-"+std::to_string(count)+".ppm").c_str());
   }
+  m.pet.poop=6; m.pet.lastCare[unsigned(Care::Clean)]=m.now;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-next.ppm").c_str());
+  m.pet.poop=0; ui.page=Page::Activity; activity.start(Round::Clean,0);
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clean.ppm").c_str());
+  activity=Activity(); ui.home();
   m.pet.stage=Stage::Adult; m.pet.form=Form::Osha; m.pet.poop=48;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-adult.ppm").c_str());
   m.now=m.now/Day*Day+23*Hour;

@@ -20,11 +20,8 @@
       "key": "Snack"
     },
     {
-      "file": "baketsu_water.png",
-      "title": "バケツ（水あり）",
-      "page": "https://dot-illust.net/baketsu_water/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/baketsu_water.png",
-      "sha256": "862fa8b54452e7d910d41766fc17fb6ea8b2a724142bdcc4bd75822f7d174932",
+      "source": "project",
+      "title": "モップ（ゲーム用の自作ドット絵）",
       "key": "Clean"
     },
     {
