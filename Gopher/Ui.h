@@ -4,6 +4,7 @@
 #include "NameEditor.h"
 #include "Credits.h"
 #include "Development.h"
+#include "RoomMotion.h"
 namespace gopher {
 enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
@@ -35,6 +36,7 @@ struct Ui {
   uint32_t frame=0, toastAt=0;
   const char* toast=nullptr;
   NameEditor name;
+  RoomMotion roomMotion;
   uint16_t bed=23*60, wake=7*60;
   bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
   bool sdAvailable=false, sdBackupOk=false, sdBackupError=false;
@@ -179,9 +181,11 @@ struct Ui {
       if(!confirm) return;
       unsigned item=menuItem(unsigned(cursor),menu,hasFarewell(m));
       if(item<4) {
+        uint16_t poop=m.pet.poop; uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
         Result r=m.care(Care(item)); result(r,ms);
         if(r==Result::Ok || r==Result::Full) {
           activity.start(r==Result::Full ? Round::Refuse : item==3 ? Round::Pet : item==2 ? Round::Clean : item==1 ? Round::Snack : Round::Feed,ms);
+          if(item==2) { activity.cleanedPoop=poop; activity.cleanedAfter=cleanedAfter; }
           page=Page::Activity; dirty=true;
         }
       } else if(item==4) {

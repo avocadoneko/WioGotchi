@@ -30,6 +30,17 @@ int main(int argc,char** argv) {
     unsigned at=sprite.runs[i*2],packed=sprite.runs[i*2+1];
     assert(at<2500 && (packed&31)<=16 && (packed>>5)>0 && at%50+(packed>>5)<=50);
   }
+  // Both sprite runs and code-drawn pupils must mirror/rotate together.
+  for(unsigned row=0;row<9;++row) for(unsigned pose=0;pose<4;++pose) {
+    Canvas normal,mirrored,lying;
+    gopherArt(normal,0,0,3,previewStage(row),previewForm(row),0,0,false,false,false,false,int(pose));
+    gopherArt(mirrored,0,0,3,previewStage(row),previewForm(row),0,0,false,false,false,false,int(pose),true);
+    gopherArt(lying,0,0,3,previewStage(row),previewForm(row),0,0,false,false,false,true,int(pose));
+    for(int y=0;y<150;++y) for(int x=0;x<150;++x) {
+      assert(normal.pixels[y][x]==mirrored.pixels[y][149-x]);
+      assert(normal.pixels[y][x]==lying.pixels[149-x][y]);
+    }
+  }
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-room.ppm").c_str());
   for(unsigned i=0;i<8;++i) {
     m.pet.stage=Stage::Adult; m.pet.form=Form(i);
@@ -109,7 +120,22 @@ int main(int argc,char** argv) {
   }
   m.pet.poop=6; m.pet.lastCare[unsigned(Care::Clean)]=m.now;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-next.ppm").c_str());
-  m.pet.poop=0; ui.page=Page::Activity; activity.start(Round::Clean,0);
+  Canvas beforeCleaning; floorPoop(beforeCleaning,m);
+  ui.openMenu(MenuTab::Care); ui.cursor=2; ui.key(Key::Confirm,m,social,activity,0);
+  assert(activity.round==Round::Clean && activity.cleanedPoop==6 && !m.pet.poop);
+  for(unsigned frame=0;frame<=40;++frame) {
+    unsigned ms=frame*80; FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor);
+    int sweep=cleaningMopX(ms)+42;
+    floorPoop(scene,m,activity.cleanedPoop,activity.cleanedAfter,sweep);
+    if(frame==0) {
+      Canvas initial; floorPoop(initial,m,activity.cleanedPoop,activity.cleanedAfter,sweep);
+      for(int y=0;y<212;++y) for(int x=0;x<320;++x) assert(initial.pixels[y][x]==beforeCleaning.pixels[y][x]);
+    }
+    // Piles stay ahead of the mop, including when it crosses the screen edge.
+    for(int y=28;y<240;++y) for(int x=0;x<320 && x<sweep;++x) assert(!floor.pixels[y][x]);
+    render(canvas,m,ui,social,activity,ms);
+    canvas.save((root+"-sweep-"+std::to_string(frame)+".ppm").c_str());
+  }
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clean.ppm").c_str());
   activity=Activity(); ui.home();
   m.pet.stage=Stage::Adult; m.pet.form=Form::Osha; m.pet.poop=48;
@@ -119,4 +145,25 @@ int main(int argc,char** argv) {
   m=Model(); m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
   m.pet.stage=Stage::Baby; m.pet.born=m.now; ui.page=Page::Status;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-newborn.ppm").c_str());
+  for(unsigned adult=0;adult<2;++adult) {
+    Model walker; walker.begin(20000*Day+12*Hour,1234,1); walker.settings.configured=1;
+    walker.pet.stage=adult ? Stage::Adult : Stage::Baby; walker.pet.form=Form::Osha;
+    walker.pet.born=walker.now-(adult ? 3*Day : 0); walker.pet.food=walker.pet.joy=8000;
+    Ui moving;
+    std::string label=adult ? "adult" : "baby";
+    for(unsigned frame=0;frame<240;++frame) {
+      moving.frame=frame; moving.roomMotion.update(walker,frame*80);
+      render(canvas,walker,moving,social,activity,frame*80);
+      if(frame%2==0) canvas.save((root+"-wander-"+label+"-"+std::to_string(frame/2)+".ppm").c_str());
+      if(frame==0) canvas.save((root+"-awake-"+label+".ppm").c_str());
+    }
+    moving.page=Page::Status; moving.frame=80;
+    render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-status-"+label+".ppm").c_str());
+    walker.now=walker.now/Day*Day+23*Hour; moving.home();
+    render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-sleeping-"+label+".ppm").c_str());
+    walker.now=walker.now/Day*Day+12*Hour;
+    activity.start(Round::Feed,19200); moving.page=Page::Activity;
+    render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-meal-"+label+".ppm").c_str());
+    activity=Activity();
+  }
 }

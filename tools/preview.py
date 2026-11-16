@@ -65,6 +65,17 @@ sheet([("newborn","うまれたとき"),("poop-6","ベビー・6こ"),
        ("poop-adult","おとな・48こ"),("poop-432","432こ")],2,2,"docs/gopher-care-pace.png")
 sheet([("poop-6","うんちのようす"),("poop-next","そうじのあとは ちがうばしょ"),
        ("menu","モップのアイコン"),("clean","モップで おそうじ")],2,2,"docs/gopher-cleaning.png")
+sheet([("awake-baby","ベビー・おきているとき"),("sleeping-baby","ベビー・おやすみ"),
+       ("awake-adult","おとな・おきているとき"),("sleeping-adult","おとな・おやすみ")],2,2,"docs/gopher-sleep-size.png")
+roaming=[]
+for index in range(120):
+    frame=Image.new("RGB",(640,240))
+    for column,label in enumerate(["baby","adult"]):
+        frame.paste(screenshot("wander-"+label+"-"+str(index)),(column*320,0))
+    roaming.append(frame.resize((1280,480),Image.Resampling.NEAREST))
+roaming[0].save(ROOT/"docs/gopher-room-motion.gif",save_all=True,append_images=roaming[1:],duration=160,loop=0)
+sweeping=[screenshot("sweep-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(41)]
+sweeping[0].save(ROOT/"docs/gopher-cleaning-motion.gif",save_all=True,append_images=sweeping[1:],duration=[600]+[80]*39+[900],loop=0)
 frames=[]
 for pose in [0,1,0,2,0,3]:
     frame=Image.new("RGB",(960,720),"#f0faff")

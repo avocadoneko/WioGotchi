@@ -91,7 +91,7 @@ template<class C> void room(C& c,unsigned hour) {
   c.fillRect(51,32,4,73,Ink); c.fillRect(18,66,70,4,Ink);
   c.fillRect(238,123,67,6,Ink); c.fillRect(244,129,5,45,Ink); c.fillRect(294,129,5,45,Ink);
   picture(c,Illustration::Pc,242,75,62);
-  bedArt(c,8,153,night);
+  bedArt(c,8,153,night,174);
   c.fillRoundRect(88,212,164,15,7,night ? rgb(94,145,141) : rgb(167,211,235));
 }
 template<class C> void egg(C& c,int x,int y,uint32_t frame) {
@@ -108,10 +108,19 @@ inline uint32_t placementHash(uint32_t value) {
   value^=value>>16; value*=0x7feb352du; value^=value>>15; value*=0x846ca68bu;
   return value^(value>>16);
 }
-template<class C> void floorPoop(C& c,const Model& m) {
+template<class C> struct FloorClip {
+  C& canvas;
+  explicit FloorClip(C& target):canvas(target) {}
+  void fillRect(int x,int y,int w,int h,uint16_t color) {
+    int left=x<0 ? 0 : x,top=y<0 ? 0 : y;
+    int right=x+w>320 ? 320 : x+w,bottom=y+h>212 ? 212 : y+h;
+    if(right>left && bottom>top) canvas.fillRect(left,top,right-left,bottom-top,color);
+  }
+};
+template<class C> void floorPoop(C& c,const Model& m,unsigned count,uint32_t cleanedAfter,int sweep=-20) {
   // Stable per cleaning cycle: adding a pile does not move the existing ones.
   // Use an independent hash so drawing never changes evolution's random state.
-  uint32_t seed=placementHash(uint32_t(m.id)^uint32_t(m.id>>32)^m.generation^m.pet.born^m.pet.lastCare[unsigned(Care::Clean)]);
+  uint32_t seed=placementHash(uint32_t(m.id)^uint32_t(m.id>>32)^m.generation^m.pet.born^cleanedAfter);
   uint32_t random=seed;
   uint8_t slots[39],ordered[39];
   for(unsigned i=0;i<39;++i) slots[i]=uint8_t(i);
@@ -125,20 +134,22 @@ template<class C> void floorPoop(C& c,const Model& m) {
     bool open=slot%13>=10 || (slot/13==2 && slot%13<4);
     if(open==(pass==0)) ordered[used++]=slot;
   }
-  unsigned count=m.pet.poop;
   const unsigned visible=count<39 ? count : 39;
+  FloorClip<C> clipped(c);
   for(unsigned i=0;i<visible;++i) {
     unsigned slot=ordered[i]; uint32_t jitter=placementHash(seed+slot*0x9e3779b9u);
     int x=3+int(slot%13)*24+int(jitter%7), bottom=191+int(slot/13)*8+int((jitter>>8)%5);
-    poopArt(c,x,bottom);
+    if(x<sweep) x=sweep;
+    if(x<320) poopArt(clipped,x,bottom);
   }
-  if(count>39) {
+  if(count>39 && sweep<0) {
     char total[16]; snprintf(total,sizeof(total),"x%u",count);
     int width=textWidth(total)+10;
     c.fillRoundRect(315-width,188,width,23,3,Paper); text(c,total,320-width,190);
   }
 }
-template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity) {
+template<class C> void floorPoop(C& c,const Model& m) { floorPoop(c,m,m.pet.poop,m.pet.lastCare[unsigned(Care::Clean)]); }
+template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   room(c,(m.now/Hour)%24);
   if(social.phase==VisitPhase::Visiting) {
     if(social.guest) { text(c,"るす",143,110); return; }
@@ -150,7 +161,8 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   }
   if(m.pet.stage==Stage::Waiting) return;
   if(m.pet.stage==Stage::Egg) { egg(c,161,169,ui.frame); return; }
-  floorPoop(c,m);
+  if(activity.round==Round::Clean) floorPoop(c,m,activity.cleanedPoop,activity.cleanedAfter,cleaningMopX(uint32_t(ms-activity.started))+42);
+  else floorPoop(c,m);
   if(m.pet.stage==Stage::Angel && !m.sleeping()) {
     c.fillRoundRect(98,32,207,29,4,Paper); text(c,"おわかれの じかん",108,38);
     gopherArt(c,110,74,2,Stage::Angel,Form::Maru,0,ui.frame);
@@ -160,28 +172,33 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   Stage stage=m.pet.stage;
   if(stage==Stage::Angel && m.memoryCount) stage=m.memories[m.memoryCount-1].stage;
   if(asleep) {
-    gopherArt(c,24,137,1,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
-    c.fillRect(57,175,51,13,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(99,151,181) : rgb(153,213,240));
-    c.fillRect(57,175,4,13,White);
-    text(c,"z",87,136,Paper); return;
+    RoomPose pose=sleepingPose(stage);
+    gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
+    int quiltX=pose.x+34*pose.scale,quiltY=pose.y+30*pose.scale;
+    uint16_t quilt=(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(99,151,181) : rgb(153,213,240);
+    c.fillRoundRect(quiltX,quiltY,178-quiltX,197-quiltY,4,Ink);
+    c.fillRoundRect(quiltX+2,quiltY+2,174-quiltX,193-quiltY,3,quilt);
+    c.fillRect(quiltX+4,quiltY+5,4,187-quiltY,White);
+    for(int xx=quiltX+17;xx<166;xx+=14) c.fillRect(xx,quiltY+12,3,3,Panel);
+    text(c,"z",pose.x+50*pose.scale-17,pose.y-4,Paper); return;
   }
-  int bob=m.pet.health>2500 && ui.frame%24<12 ? -2 : 0;
-  int x=85+(m.pet.form==Form::Dere && stage==Stage::Adult && ui.frame%100<40 ? 5 : 0);
-  if(activity.round==Round::Refuse) x+=ui.frame%8<4 ? -5 : 5;
-  gopherArt(c,stage==Stage::Baby ? x+25 : x,(stage==Stage::Baby ? 103 : 58)+bob,stage==Stage::Baby ? 2 : 3,stage,m.pet.form,m.pet.color,ui.frame,false,happy,m.pet.health<2500);
+  RoomPose pose=ui.roomMotion.pose(stage,ui.frame,m.pet.health>2500,activity.round==Round::None);
+  if(activity.round==Round::Refuse) pose.x+=ui.frame%8<4 ? -4 : 4;
+  int center=pose.x+25*pose.scale,feet=pose.y+50*pose.scale;
+  c.fillRoundRect(center-9*pose.scale,feet-2,18*pose.scale,4,2,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(72,87,104) : rgb(184,146,113));
+  int walkPose=pose.walking ? int((ui.frame/3)%2) : -1;
+  gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,m.pet.health<2500,false,walkPose,pose.left);
   if(activity.round==Round::Pet) {
-    picture(c,Illustration::Pet,137+int(sinf(ui.frame*0.2f)*12),stage==Stage::Baby ? 76 : 29,48);
-    picture(c,Illustration::Heart,217,43,32);
+    picture(c,Illustration::Pet,clamp(center-24+int(sinf(ui.frame*0.2f)*12),0,272),clamp(pose.y-24,3,160),48);
+    picture(c,Illustration::Heart,clamp(pose.x+50*pose.scale-10,0,288),clamp(pose.y-12,4,170),32);
   }
-  if(activity.round==Round::Feed) picture(c,Illustration::Meal,143,169,40);
-  if(activity.round==Round::Snack) icon(c,1,149,174,true,32);
+  if(activity.round==Round::Feed) picture(c,Illustration::Meal,center-20,feet-40,40);
+  if(activity.round==Round::Snack) icon(c,1,center-16,feet-34,true,32);
   if(activity.round==Round::Clean) {
-    unsigned phase=ui.frame%56;
-    int mop=14+int(phase<=28 ? phase : 56-phase)*9;
-    picture(c,Illustration::Clean,mop,158,48);
-    c.fillRect(mop+17,203,7,1,White); c.fillRect(mop+20,200,1,7,White);
+    FloorClip<C> clipped(c);
+    mopArt(clipped,cleaningMopX(uint32_t(ms-activity.started)),162,48);
   }
-  if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,95+int(i)*58,45+int(sinf(ui.frame*0.2f+i)*5),2);
+  if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,center-44+int(i)*36,clamp(pose.y-14+int(sinf(ui.frame*0.2f+i)*5),5,170),2);
   if(!m.pet.bugs && (m.pet.food<5000 || m.pet.joy<5000)) {
     c.fillRoundRect(233,35,48,36,5,Paper); c.fillTriangle(239,67,244,78,251,67,Paper);
     icon(c,m.pet.food<5000 ? 0 : 4,246,42);
@@ -206,7 +223,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     text(c,"げんきな まいにちに しよう",24,183);
     controls(c,"もどる","つぎへ",nullptr);
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
-    home(c,m,ui,social,activity);
+    home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
       c.fillRoundRect(22,84,276,60,7,Paper); text(c,"おへんじを まってるよ",38,105);
     }
@@ -257,7 +274,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
   } else if(ui.page==Page::Status) {
-    home(c,m,ui,social,activity);
+    home(c,m,ui,social,activity,ms);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);
     const char* labels[]={"おなか","けんこう","なつきど","ごきげん"};
     int values[]={m.pet.food,m.pet.health,m.pet.bond,m.pet.joy};

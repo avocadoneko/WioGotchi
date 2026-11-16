@@ -34,6 +34,49 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m=baby(); m.pet.food=m.pet.joy=10000;
+    uint32_t state=m.randomState; RoomMotion room;
+    float leftmost=160,rightmost=160; bool moved=false,rested=false;
+    for(uint32_t ms=0;ms<90000;ms+=80) {
+      float previous=room.x; room.update(m,ms);
+      RoomPose pose=room.pose(m.pet.stage,ms/80);
+      assert(pose.x>=0 && pose.x+50*pose.scale<=320 && pose.y>=0 && pose.y+50*pose.scale<=212);
+      assert(fabsf(room.x-previous)<4);
+      leftmost=fminf(leftmost,room.x); rightmost=fmaxf(rightmost,room.x);
+      moved|=room.walking; rested|=ms>2000 && !room.walking;
+    }
+    assert(moved && rested && rightmost-leftmost>100 && m.randomState==state && !m.pet.traits.movement[0]);
+    float x=room.x,y=room.feet;
+    room.update(m,100000,true); room.update(m,110000,true);
+    assert(room.x==x && room.feet==y && !room.walking);
+    m.pet.health=1000; room.update(m,110080); assert(room.x==x && !room.walking);
+    m.pet.health=10000; m.now=m.now/Day*Day+23*Hour; room.update(m,110160);
+    assert(!room.walking && room.pose(Stage::Baby,0).scale==sleepingPose(Stage::Baby).scale);
+    m.now+=8*Hour; x=room.x; room.update(m,110240); assert(room.x==x && !room.walking);
+    for(unsigned form=0;form<8;++form) {
+      Model adult=baby(); adult.pet.stage=Stage::Adult; adult.pet.form=Form(form); RoomMotion grown;
+      for(uint32_t ms=0;ms<30000;ms+=80) {
+        grown.update(adult,ms); RoomPose pose=grown.pose(Stage::Adult,ms/80);
+        assert(pose.scale==sleepingPose(Stage::Adult).scale && pose.x>=0 && pose.x+150<=320 && pose.y>=0 && pose.y+150<=212);
+      }
+    }
+    Ui ui; Social social; Activity activity; m.now=m.now/Day*Day+8*Hour;
+    ui.roomMotion=room; RoomPose before=ui.roomMotion.pose(Stage::Baby,0);
+    ui.key(Key::Menu,m,social,activity,120000); RoomPose after=ui.roomMotion.pose(Stage::Baby,0);
+    assert(ui.page==Page::Status && before.x==after.x && before.y==after.y && before.scale==after.scale);
+  }
+  {
+    Model m=baby(); m.pet.food=m.pet.joy=10000;
+    m.advance(m.now+10*Minute); uint8_t events=m.takeEvents();
+    assert((events&Pooped) && !(events&Need) && !audibleEvent(events));
+    DisplayIdle idle; idle.begin(0); idle.update(60000,false); assert(idle.asleep);
+    if(events) idle.notify(60001); assert(!idle.asleep);
+    m.care(Care::Clean); m.advance(m.now+Minute); m.takeEvents();
+    m.pet.food=4000; m.advance(m.now+Minute); events=m.takeEvents();
+    assert((events&Need) && audibleEvent(events));
+    assert(audibleEvent(Pooped|Danger) && audibleEvent(Evolved) && audibleEvent(Hatched) && audibleEvent(Died));
+  }
+  {
     Model m=baby(); Ui ui; Social s; Activity a;
     const int up[]={0,1,2,0,1,2};
     const int down[][6]={{3,4,5,3,4,5},{3,4,2,3,4,-1}};
@@ -449,7 +492,15 @@ int main() {
     ui.key(Key::Back,m,s,activity,3); // interrupted attempts consume the cooldown
     assert(m.pet.nextDebug==m.now+1800);
     m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=2;
+    uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
     ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
+    assert(activity.cleanedPoop==2 && activity.cleanedAfter==cleanedAfter && activity.started==4);
+    assert(activity.duration()==CleanDuration && cleaningMopX(0)+42<0 && cleaningMopX(CleanDuration)>320);
+    int previous=cleaningMopX(0);
+    for(uint32_t ms=80;ms<=CleanDuration;ms+=80) {
+      int x=cleaningMopX(ms); assert(x>=previous && x-previous<=10); previous=x;
+    }
+    assert(cleaningMopX(CleanDuration+1000)==previous);
   }
   {
     Breath breath; for(int i=0;i<50;++i) breath.calibrate(15);

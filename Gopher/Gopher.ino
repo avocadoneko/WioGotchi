@@ -77,7 +77,7 @@ void runActivity(uint32_t ms) {
   } else if(activity.round==Round::Debug) {
     if(!model.alive() || model.sleeping() || elapsed(ms,activity.started,10000)) { finishDebug(0,ms); return; }
     if(activity.breath.sample(microphoneEnvelope(),ms)) finishDebug(debugAccuracy(float(ms-activity.started)/1000),ms);
-  } else if(elapsed(ms,activity.started,activity.round==Round::Evolution ? 3500 : 2200)) { activity=Activity(); ui.home(); }
+  } else if(elapsed(ms,activity.started,activity.duration())) { activity=Activity(); ui.home(); }
 }
 void handleIntent(uint32_t ms) {
   Intent intent=ui.intent; ui.intent=Intent::None;
@@ -145,7 +145,11 @@ void notifications(uint32_t ms) {
   idle.notify(ms); ui.dirty=true;
   if(events&(Evolved|Hatched)) { activity.start(Round::Evolution,ms); ui.page=Page::Activity; }
   if(events&Died) { activity=Activity(); ui.home(); }
-  if(model.settings.sound) audio.play(events&(Evolved|Hatched) ? Sound::Grow : events&Died ? Sound::Sleep : Sound::Start,ms);
+  if(model.settings.sound && audibleEvent(events)) audio.play(events&(Evolved|Hatched) ? Sound::Grow : events&Died ? Sound::Sleep : Sound::Start,ms);
+}
+void updateRoomMotion(uint32_t ms) {
+  bool visible=ui.page==Page::Home || ui.page==Page::Status;
+  ui.roomMotion.update(model,ms,!visible || idle.asleep || activity.round!=Round::None || social.phase!=VisitPhase::Idle);
 }
 void diagnostics() {
   if(!Serial.available()) return;
@@ -177,6 +181,9 @@ void diagnostics() {
     Serial.print(",\"sdRevision\":"); Serial.print(sdBackup.revision());
     Serial.print(",\"sdDirectory\":\""); Serial.print(sdBackup.directory()); Serial.print('"');
     Serial.print(",\"sensorOk\":"); Serial.print(ui.sensorOk ? "true" : "false");
+    Serial.print(",\"roomX\":"); Serial.print(ui.roomMotion.x);
+    Serial.print(",\"roomY\":"); Serial.print(ui.roomMotion.feet);
+    Serial.print(",\"roomMoving\":"); Serial.print(ui.roomMotion.walking ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
   if(QuickLifecycle && command>='0' && command<='9') {
@@ -238,6 +245,7 @@ void setup() {
   if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
   ui.boot(model); ui.dirty=!loadedReview || QuickLifecycle; idle.begin(millis()); saveAt=millis();
   if(model.settings.configured) model.discoverEgg();
+  updateRoomMotion(millis());
   render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
 }
 void loop() {
@@ -263,6 +271,6 @@ void loop() {
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
   sdBackup.poll(ms,activity.round==Round::None); backupStatus(); ms=millis();
   if((ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
-  if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
+  if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; updateRoomMotion(ms); if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
   diagnostics(); delay(2);
 }

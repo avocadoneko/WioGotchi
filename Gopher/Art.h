@@ -17,7 +17,7 @@ inline unsigned gopherPose(unsigned row,uint32_t frame,bool sleeping,bool please
   unsigned phase=frame%periods[row%9];
   return phase>=periods[row%9]*3/4 ? 1 : 0;
 }
-template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1) {
+template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1,bool mirrored=false) {
   static const uint16_t bodies[]={rgb(100,180,211),rgb(251,214,108),rgb(239,157,183),rgb(238,165,108),rgb(152,194,146),rgb(185,165,213)};
   uint16_t body=bodies[color%6];
   auto shade=[](uint16_t value,int percent) {
@@ -38,14 +38,14 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
   const GopherSprite& sprite=gopherSprites[row*4+pose];
   auto pixel=[&](int xx,int yy,uint16_t ink) {
     if(lying) canvas.fillRect(x+yy*scale,y+(49-xx)*scale,scale,scale,ink);
-    else canvas.fillRect(x+xx*scale,y+yy*scale,scale,scale,ink);
+    else canvas.fillRect(x+(mirrored ? 49-xx : xx)*scale,y+yy*scale,scale,scale,ink);
   };
   for(unsigned i=0;i<sprite.count;++i) {
     int at=sprite.runs[i*2],xx=at%50,yy=at/50;
     unsigned packed=sprite.runs[i*2+1],length=packed>>5;
     uint16_t ink=palette[packed&31];
     if(lying) canvas.fillRect(x+yy*scale,y+(50-xx-int(length))*scale,scale,int(length)*scale,ink);
-    else canvas.fillRect(x+xx*scale,y+yy*scale,int(length)*scale,scale,ink);
+    else canvas.fillRect(x+(mirrored ? 50-xx-int(length) : xx)*scale,y+yy*scale,int(length)*scale,scale,ink);
   }
   for(unsigned i=0;i<2;++i) {
     const SpriteEye& eye=sprite.eyes[i];
@@ -68,17 +68,18 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     }
   }
 }
-template<class C> void bedArt(C& c,int x,int y,bool night) {
+template<class C> void bedArt(C& c,int x,int y,bool night,int width=106) {
+  int extra=width-106;
   const uint16_t wood=night ? rgb(112,126,148) : rgb(192,151,119);
   const uint16_t quilt=night ? rgb(99,151,181) : rgb(153,213,240);
   c.fillRect(x,y,8,46,Ink); c.fillRect(x+2,y+3,4,38,wood);
-  c.fillRect(x+8,y+14,96,25,Ink); c.fillRect(x+10,y+16,90,19,Paper);
+  c.fillRect(x+8,y+14,96+extra,25,Ink); c.fillRect(x+10,y+16,90+extra,19,Paper);
   c.fillRect(x+14,y+18,26,13,Ink); c.fillRect(x+16,y+19,22,10,White);
-  c.fillRect(x+47,y+17,53,19,quilt); c.fillRect(x+47,y+17,4,19,White);
-  for(int px=x+59;px<x+96;px+=15) c.fillRect(px,y+22,3,3,Panel);
-  c.fillRect(x+7,y+36,99,8,Ink); c.fillRect(x+9,y+38,95,3,wood);
-  c.fillRect(x+99,y+9,7,37,Ink); c.fillRect(x+101,y+12,3,28,wood);
-  c.fillRect(x+13,y+44,6,8,Ink); c.fillRect(x+91,y+44,6,8,Ink);
+  c.fillRect(x+47,y+17,53+extra,19,quilt); c.fillRect(x+47,y+17,4,19,White);
+  for(int px=x+59;px<x+96+extra;px+=15) c.fillRect(px,y+22,3,3,Panel);
+  c.fillRect(x+7,y+36,99+extra,8,Ink); c.fillRect(x+9,y+38,95+extra,3,wood);
+  c.fillRect(x+99+extra,y+9,7,37,Ink); c.fillRect(x+101+extra,y+12,3,28,wood);
+  c.fillRect(x+13,y+44,6,8,Ink); c.fillRect(x+91+extra,y+44,6,8,Ink);
 }
 template<class C> void heart(C& c,int x,int y,uint16_t color,int scale=1) {
   c.fillRect(x+scale,y,3*scale,scale,color); c.fillRect(x+5*scale,y,3*scale,scale,color);

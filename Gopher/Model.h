@@ -14,7 +14,8 @@ enum class Form : uint8_t { Maru, Yaruki, Happy, Dere, Osha, Uto, Bosa, Dragon }
 enum class Cause : uint8_t { None, Age, Hunger, Bugs, Dirty, Lonely, Snacks };
 enum class Care : uint8_t { Meal, Snack, Clean, Pet };
 enum class Result : uint8_t { Ok, Full, Sleeping, Ill, Unavailable, Cooldown, Capacity };
-enum Event : uint8_t { Need=1, Danger=2, Evolved=4, Died=8, Hatched=16 };
+enum Event : uint8_t { Need=1, Danger=2, Evolved=4, Died=8, Hatched=16, Pooped=32 };
+inline bool audibleEvent(uint8_t events) { return (events&(Need|Danger|Evolved|Died|Hatched))!=0; }
 inline const char* formName(Form form) {
   static const char* names[]={"まるゴーファー","やるきゴーファー","ハッピーゴーファー","でれゴーファー","おしゃゴーファー","うとゴーファー","ぼさゴーファー","ドラゴーファー"};
   return names[unsigned(form)<8 ? unsigned(form) : 0];
@@ -236,7 +237,9 @@ struct Model {
     if(pet.health==0) die(pet.bugs ? Cause::Bugs : hungry ? Cause::Hunger : dirty ? Cause::Dirty : Cause::Lonely);
     uint8_t need=(pet.food<5000 ? 1 : 0)|(pet.joy<5000 ? 2 : 0)|(pet.poop ? 4 : 0)|(pet.bugs ? 8 : 0);
     bool danger=pet.health<2500;
-    if(need & ~needNotified) pendingEvents|=Need;
+    uint8_t fresh=need & ~needNotified;
+    if(fresh & ~4u) pendingEvents|=Need;
+    if(fresh & 4u) pendingEvents|=Pooped;
     needNotified=need;
     if(danger && !dangerNotified) { pendingEvents|=Danger; dangerNotified=1; }
     if(!danger) dangerNotified=0;

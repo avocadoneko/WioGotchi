@@ -53,6 +53,8 @@ inline float debugAccuracy(float seconds) {
   return fmaxf(0,1.0f-fabsf(phase-1.0f)*1.4f);
 }
 enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution };
+constexpr uint32_t CleanDuration=3200;
+inline int cleaningMopX(uint32_t elapsed) { return -48+int((elapsed>CleanDuration ? CleanDuration : elapsed)*400/CleanDuration); }
 struct Activity {
   Round round=Round::None;
   uint32_t started=0, updated=0;
@@ -60,9 +62,12 @@ struct Activity {
   Breath breath;
   float center=0;
   uint16_t samples=0;
+  uint16_t cleanedPoop=0;
+  uint32_t cleanedAfter=0;
   unsigned result=0;
   bool balanceResult=false;
   void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; }
+  uint32_t duration() const { return round==Round::Clean ? CleanDuration : round==Round::Evolution ? 3500 : 2200; }
   bool game() const { return round==Round::Balance || round==Round::BalanceCountdown; }
   bool debugging() const { return round==Round::Debug || round==Round::DebugCountdown; }
   bool counting() const { return round==Round::BalanceCountdown || round==Round::DebugCountdown; }
