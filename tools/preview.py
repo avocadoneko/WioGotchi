@@ -52,7 +52,7 @@ sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","お�
       [(name,name) for name in ["prologue-1","menu","snack","night"]],
       2, 2, "docs/gopher-updates.png")
 sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
-       ("credits-1","Go Gopher"),("credits-2","Assets & Font")]] if args.font else
+       ("credits-1","Go Gopher"),("credits-2","Assets")]] if args.font else
       [(name,name) for name in ["credits-0","credits-1","credits-2"]],
       3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
@@ -61,6 +61,8 @@ sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
 sheet([("angel","みおくる"),("next-egg","すぐに つぎのたまご")],2,2,"docs/gopher-next-generation.png")
 sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
+sheet([("newborn","うまれたとき"),("poop-6","ベビー・6こ"),
+       ("poop-adult","おとな・48こ"),("poop-432","432こ")],2,2,"docs/gopher-care-pace.png")
 frames=[]
 for pose in [0,1,0,2,0,3]:
     frame=Image.new("RGB",(960,720),"#f0faff")

@@ -1,6 +1,7 @@
 #pragma once
 #include "Input.h"
 #include <new>
+#include <stddef.h>
 #include <string.h>
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
@@ -63,10 +64,12 @@ struct Tendencies {
 struct Pet {
   Stage stage=Stage::Egg;
   Form form=Form::Maru;
-  uint8_t color=0, bugs=0, poop=0, eggFound=0;
+  uint8_t color=0, bugs=0;
+  uint16_t poop=0;
+  uint8_t eggFound=0;
   uint32_t since=0, born=0, ageAtDeath=0, awake=0, poopSince=0, poopAt=0;
   uint32_t nextDebug=0, outings=0;
-  int32_t food=8000, health=10000, bond=0, joy=8000;
+  int32_t food=4000, health=10000, bond=0, joy=4000;
   uint16_t risk=0, sleepMinutes=0, sleepMoving=0;
   uint32_t lastCare[4]={}, lastPlay=0;
   Tendencies traits;
@@ -81,7 +84,7 @@ struct Memory {
   uint16_t visits[FriendLimit]={};
 };
 struct Model {
-  uint32_t schema=2, now=0, generation=1, randomState=1, lastMinute=0;
+  uint32_t schema=3, now=0, generation=1, randomState=1, lastMinute=0;
   uint64_t id=0;
   Settings settings;
   Pet pet;
@@ -209,11 +212,11 @@ struct Model {
     }
     if(visiting) return;
     ++pet.awake;
-    pet.food=clamp(pet.food-(pet.stage==Stage::Baby ? 21 : 14),0,10000);
-    pet.joy=clamp(pet.joy-(pet.stage==Stage::Baby ? 21 : 14),0,10000);
-    if(pet.awake-pet.poopAt>=(pet.stage==Stage::Baby ? 120u : 180u)) {
+    pet.food=clamp(pet.food-(pet.stage==Stage::Baby ? 42 : 28),0,10000);
+    pet.joy=clamp(pet.joy-(pet.stage==Stage::Baby ? 42 : 28),0,10000);
+    if(pet.awake-pet.poopAt>=(pet.stage==Stage::Baby ? 10u : 30u)) {
       if(!pet.poop) pet.poopSince=pet.awake;
-      if(pet.poop<3) ++pet.poop;
+      ++pet.poop;
       pet.poopAt=pet.awake;
     }
     bool hungry=pet.food<2500, sad=pet.joy<2500, dirty=pet.poop && pet.awake-pet.poopSince>=240;
@@ -281,9 +284,20 @@ struct Model {
     }
     return true;
   }
+  bool restoreSave() {
+    if(schema==2) {
+      // v2 stored one-byte poop/egg flags at offsets 4/5, with padding at 6/7.
+      // Reuse that padding for a wider count without moving the remaining save.
+      const uint8_t* flags=reinterpret_cast<const uint8_t*>(&pet);
+      uint8_t oldPoop=flags[4], oldFound=flags[5];
+      if(oldPoop>3 || oldFound>1) return false;
+      pet.poop=oldPoop; pet.eggFound=oldFound; schema=3;
+    }
+    return valid();
+  }
   bool valid() const {
-    if(!(schema==2 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
-      && pet.bugs<=3 && pet.poop<=3 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
+    if(!(schema==3 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+      && pet.bugs<=3 && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
       && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
       && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None
       && (settings.brightness==100 || settings.brightness==60 || settings.brightness==30 || settings.brightness==10)
@@ -297,4 +311,6 @@ struct Model {
     return true;
   }
 };
+static_assert(offsetof(Pet,poop)==4 && offsetof(Pet,eggFound)==6 && offsetof(Pet,since)==8
+  && sizeof(Pet)==256 && sizeof(Model)==20808,"Keep v2 save layout for migration");
 }

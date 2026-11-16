@@ -2,6 +2,14 @@
 #include "../Gopher/Render.h"
 #include <cassert>
 using namespace gopher;
+struct FloorCanvas:Canvas {
+  void bounds(int x,int y,int w,int h) { assert(x>=0 && y>=0 && x+w<=320 && y+h<=240); }
+  void drawPixel(int x,int y,uint16_t color) { bounds(x,y,1,1); Canvas::drawPixel(x,y,color); }
+  void fillRect(int x,int y,int w,int h,uint16_t color) { bounds(x,y,w,h); Canvas::fillRect(x,y,w,h,color); }
+  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) {
+    bounds(x,y,w,h); Canvas::fillRoundRect(x,y,w,h,r,color);
+  }
+};
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
   Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
@@ -9,6 +17,7 @@ int main(int argc,char** argv) {
   assert(Canvas::displayColor(Panel)!=Canvas::displayColor(Paper));
   assert(Canvas::displayColor(Selected)!=Canvas::displayColor(Panel));
   m.pet.stage=Stage::Baby; m.pet.born=m.now-2*Day;
+  m.pet.food=m.pet.joy=8000;
   Ui ui; ui.frame=50; Social social; Activity activity;
   for(unsigned row=0;row<PreviewForms;++row) for(unsigned pose=0;pose<4;++pose) {
     canvas.fillRect(0,0,320,240,Paper);
@@ -87,4 +96,17 @@ int main(int argc,char** argv) {
     m.pet.stage=Stage::Baby; m.pet.color=i; ui.home();
     render(canvas,m,ui,social,activity,1000); canvas.save((root+"-color-"+std::to_string(i)+".ppm").c_str());
   }
+  m.pet.color=0;
+  for(unsigned count:{1u,6u,26u,48u,432u,65535u}) {
+    FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor); floorPoop(scene,count);
+    m.pet.poop=uint16_t(count); render(canvas,m,ui,social,activity,1000);
+    canvas.save((root+"-poop-"+std::to_string(count)+".ppm").c_str());
+  }
+  m.pet.stage=Stage::Adult; m.pet.form=Form::Osha; m.pet.poop=48;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-adult.ppm").c_str());
+  m.now=m.now/Day*Day+23*Hour;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-night.ppm").c_str());
+  m=Model(); m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
+  m.pet.stage=Stage::Baby; m.pet.born=m.now; ui.page=Page::Status;
+  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-newborn.ppm").c_str());
 }

@@ -103,6 +103,20 @@ template<class C> void egg(C& c,int x,int y,uint32_t frame) {
   c.fillRect(x+9,y-18,3,9,Gold); c.fillRect(x+6,y-15,9,3,Gold);
   c.fillRect(x-12,y+11,3,9,Gold); c.fillRect(x-15,y+14,9,3,Gold);
 }
+template<class C> void floorPoop(C& c,unsigned count) {
+  // Fill the floor in rows; keep rendering bounded even when the total is large.
+  const unsigned visible=count<39 ? count : 39;
+  for(unsigned i=0;i<visible;++i) {
+    int x=6+int(i%13)*24, bottom=211-int(i/13)*19;
+    c.fillRoundRect(x,bottom-9,19,9,3,Ink); c.fillRoundRect(x+3,bottom-15,13,8,3,Ink);
+    c.fillRect(x+6,bottom-19,6,5,Ink);
+  }
+  if(count>39) {
+    char total[16]; snprintf(total,sizeof(total),"x%u",count);
+    int width=textWidth(total)+10;
+    c.fillRoundRect(315-width,188,width,23,3,Paper); text(c,total,320-width,190);
+  }
+}
 template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity) {
   room(c,(m.now/Hour)%24);
   if(social.phase==VisitPhase::Visiting) {
@@ -118,6 +132,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   if(m.pet.stage==Stage::Angel && !m.sleeping()) {
     c.fillRoundRect(98,32,207,29,4,Paper); text(c,"おわかれの じかん",108,38);
     gopherArt(c,110,74,2,Stage::Angel,Form::Maru,0,ui.frame);
+    floorPoop(c,m.pet.poop);
     return;
   }
   bool asleep=m.sleeping(), happy=activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
@@ -127,7 +142,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     gopherArt(c,24,137,1,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
     c.fillRect(57,175,51,13,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(99,151,181) : rgb(153,213,240));
     c.fillRect(57,175,4,13,White);
-    text(c,"z",87,136,Paper); return;
+    text(c,"z",87,136,Paper); floorPoop(c,m.pet.poop); return;
   }
   int bob=m.pet.health>2500 && ui.frame%24<12 ? -2 : 0;
   int x=85+(m.pet.form==Form::Dere && stage==Stage::Adult && ui.frame%100<40 ? 5 : 0);
@@ -144,9 +159,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     picture(c,Illustration::Clean,bucket,180,32);
     c.fillRect(bucket-16,210,3,3,Paper); c.fillRect(bucket-25,205,3,3,Paper);
   }
-  if(m.pet.poop) for(unsigned i=0;i<m.pet.poop;++i) {
-    int px=19+int(i)*23; c.fillRoundRect(px,207,19,9,3,Ink); c.fillRoundRect(px+3,201,13,8,3,Ink); c.fillRect(px+6,197,6,5,Ink);
-  }
+  floorPoop(c,m.pet.poop);
   if(activity.round!=Round::Debug) for(unsigned i=0;i<m.pet.bugs;++i) bug(c,95+int(i)*58,45+int(sinf(ui.frame*0.2f+i)*5),2);
   if(!m.pet.bugs && (m.pet.food<5000 || m.pet.joy<5000)) {
     c.fillRoundRect(233,35,48,36,5,Paper); c.fillTriangle(239,67,244,78,251,67,Paper);

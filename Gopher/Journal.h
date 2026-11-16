@@ -69,7 +69,7 @@ public:
         if(!rejected[slot] && committed(slot,h) && (best<0 || int32_t(h.sequence-bestHeader.sequence)>0)) { best=slot; bestHeader=h; }
       }
       if(best<0) return false;
-      if(read(base+best*SlotSize+sizeof(SaveHeader),&model,sizeof(model)) && model.valid()) {
+      if(read(base+best*SlotSize+sizeof(SaveHeader),&model,sizeof(model)) && model.restoreSave()) {
         current=best; sequence=bestHeader.sequence; failure=SaveFailure::None; return true;
       }
       rejected[best]=true;

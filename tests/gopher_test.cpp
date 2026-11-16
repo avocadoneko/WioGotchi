@@ -34,6 +34,27 @@ struct MemoryFlash {
 };
 int main() {
   {
+    Model m=baby(); assert(m.pet.food==4000 && m.pet.joy==4000);
+    m.advance(m.now+9*Minute); assert(!m.pet.poop && m.pet.food==4000-9*42 && m.pet.joy==m.pet.food);
+    m.advance(m.now+Minute); assert(m.pet.poop==1);
+    m.advance(m.now+30*Minute); assert(m.pet.poop==4 && m.pet.poopSince==10);
+    assert(m.care(Care::Clean)==Result::Ok && !m.pet.poop);
+    m.pet.poop=255; m.advance(m.now+10*Minute);
+    assert(m.pet.poop==256 && m.valid());
+    m.die(Cause::Age); m.nextGeneration();
+    assert(!m.pet.poop && m.pet.food==4000 && m.pet.joy==4000);
+    Model adult=baby(); adult.pet.stage=Stage::Adult; adult.pet.born-=3*Day;
+    adult.advance(adult.now+29*Minute); assert(!adult.pet.poop && adult.pet.food==4000-29*28);
+    adult.advance(adult.now+Minute); assert(adult.pet.poop==1 && adult.pet.joy==adult.pet.food);
+    Model asleep=baby(22); asleep.advance(asleep.now+5*Minute);
+    asleep.now=asleep.now/Day*Day+23*Hour; asleep.lastMinute=asleep.now/Minute;
+    asleep.advance(asleep.now+8*Hour-Minute); assert(!asleep.pet.poop && asleep.pet.awake==5);
+    asleep.advance(asleep.now+5*Minute); assert(asleep.pet.poop==1);
+    Model visiting=baby(); visiting.advance(visiting.now+9*Minute);
+    visiting.advance(visiting.now+30*Minute,false,true); assert(!visiting.pet.poop);
+    visiting.advance(visiting.now+Minute); assert(visiting.pet.poop==1);
+  }
+  {
     Model m=baby(); m.generation=14; m.pet.bond=1234;
     uint32_t start=m.now+120;
     restartLifeStage(m,start,NormalTimings);
@@ -182,11 +203,12 @@ int main() {
     m.advance(left+600); assert(m.pet.stage==Stage::Baby && m.generation==2);
   }
   {
-    Model m=baby(); uint32_t started=m.now;
+    Model m=baby(); m.pet.food=m.pet.joy=10000; uint32_t started=m.now;
     while(m.alive() && m.now-started<16*Hour) m.advance(m.now+60);
     assert(!m.alive()); uint32_t lived=m.now-started;
-    assert(lived>=10*Hour && lived<=14*Hour);
+    assert(lived>=9*Hour && lived<=14*Hour);
     Model adult=baby(); adult.pet.stage=Stage::Adult; adult.pet.born=adult.now-3*Day;
+    adult.pet.food=adult.pet.joy=10000;
     uint32_t a=adult.now;
     while(adult.alive() && adult.now-a<16*Hour) adult.advance(adult.now+60);
     assert(!adult.alive() && adult.now-a>=10*Hour);
@@ -269,6 +291,48 @@ int main() {
     night.pet.stage=Stage::Adult; night.pet.food=night.pet.joy=10000;
     night.advance(night.now+Hour); assert(night.pet.stage==Stage::Angel && night.takeEvents()==0);
     night.advance(night.now+8*Hour); assert(night.takeEvents()&Died);
+  }
+  {
+    // Raw v2 fixtures deliberately contain nonzero padding at the new flag position.
+    Model original=baby(); original.generation=14; strcpy(original.settings.username,"saved-player");
+    original.pet.bond=4321; original.pet.food=6789; original.pet.joy=7654;
+    original.recordVisit(2,"old-friend");
+    original.memoryCount=1; original.memories[0].generation=13; original.memories[0].lived=6*Day;
+    original.memories[0].stage=Stage::Adult; original.memories[0].form=Form::Happy; original.memories[0].cause=Cause::Age;
+    for(unsigned found=0;found<2;++found) {
+      MemoryFlash flash;
+      std::vector<uint8_t> payload(reinterpret_cast<const uint8_t*>(&original),reinterpret_cast<const uint8_t*>(&original)+sizeof(Model));
+      uint32_t schema=2; memcpy(payload.data(),&schema,sizeof(schema));
+      size_t flags=offsetof(Model,pet);
+      payload[flags+4]=3; payload[flags+5]=uint8_t(found); payload[flags+6]=0xa5; payload[flags+7]=0x5a;
+      SaveHeader header={JournalMagic,2,7,uint32_t(payload.size()),~crcUpdate(0xffffffff,payload.data(),payload.size())};
+      uint32_t commit=JournalCommit;
+      assert(flash.write(0,&header,sizeof(header)) && flash.write(sizeof(header),payload.data(),payload.size()));
+      assert(flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
+      auto previous=flash.bytes;
+      Model restored; Journal<MemoryFlash> journal(flash,0);
+      assert(journal.load(restored) && restored.schema==3 && restored.pet.poop==3 && restored.pet.eggFound==found);
+      assert(restored.generation==14 && !strcmp(restored.settings.username,"saved-player"));
+      assert(restored.pet.bond==4321 && restored.pet.food==6789 && restored.pet.joy==7654);
+      assert(restored.friendCount==1 && restored.friends[0].total==1 && restored.pet.visits[0]==1);
+      assert(restored.memoryCount==1 && restored.memories[0].generation==13 && restored.memories[0].lived==6*Day
+        && restored.memories[0].form==Form::Happy && restored.memories[0].cause==Cause::Age);
+      restored.pet.poop=432; flash.writesLeft=2;
+      assert(!journal.save(restored)); // An interrupted upgrade still leaves the v2 save readable.
+      Journal<MemoryFlash> interrupted(flash,0); Model recovered;
+      assert(interrupted.load(recovered) && recovered.pet.poop==3 && recovered.generation==14);
+      flash.writesLeft=-1; assert(interrupted.save(restored));
+      Journal<MemoryFlash> reboot(flash,0);
+      assert(reboot.load(recovered) && recovered.pet.poop==432 && recovered.valid());
+      assert(std::equal(previous.begin(),previous.begin()+32768,flash.bytes.begin()));
+      MemoryFiles card; FileSlots<MemoryFiles> slots(card); assert(slots.begin(original.id,false));
+      card.files[std::string(slots.directory())+"/N0.SAV"]=std::vector<uint8_t>(previous.begin(),previous.begin()+sizeof(header)+payload.size()+sizeof(commit));
+      Journal<FileSlots<MemoryFiles>> sd(slots,0);
+      assert(sd.load(recovered) && recovered.pet.poop==3 && recovered.pet.eggFound==found);
+      recovered.pet.poop=432; assert(sd.save(recovered));
+      Journal<FileSlots<MemoryFiles>> sdReboot(slots,0);
+      assert(sdReboot.load(recovered) && recovered.pet.poop==432 && recovered.generation==14);
+    }
   }
   {
     Model m=baby(); MemoryFlash flash; Journal<MemoryFlash> journal(flash,0);

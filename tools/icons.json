@@ -57,11 +57,11 @@
       "key": "Visit"
     },
     {
-      "file": "gauge_heart_max.png",
-      "title": "ゲージ（ハート/満タン）",
-      "page": "https://dot-illust.net/gauge_heart_max/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/gauge_heart_max.png",
-      "sha256": "6359f714957c617048d4e3903bd5bbfa5eb7ffb4b2acdd677d2b405ab412c620",
+      "file": "medicine_capsule_red.png",
+      "title": "カプセル剤【レッド】",
+      "page": "https://dot-illust.net/medicine_capsule_red/",
+      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/medicine_capsule_red.png",
+      "sha256": "631ff421cfa1e69a9741f6eddad7aa9666f4818d5d63590c1b4ec2918706ccd4",
       "key": "Status"
     },
     {

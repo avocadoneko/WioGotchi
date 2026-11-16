@@ -15,7 +15,7 @@
 | あそぶ・ごきげん | [ビーチボール](https://dot-illust.net/beachball/) |
 | なおす | 聴診器（このプロジェクトの描画コード） |
 | おでかけ | [ビジネスバッグ【ブラウン】](https://dot-illust.net/businessbag_brown/) |
-| けんこう | [ゲージ（ハート/満タン）](https://dot-illust.net/gauge_heart_max/) |
+| けんこう | [カプセル剤【レッド】](https://dot-illust.net/medicine_capsule_red/) |
 | おもいで | [本（開き）【ブラウン】](https://dot-illust.net/book_open_brown/) |
 | ともだち | [フキダシ（ハート/レッド）【ホワイト】](https://dot-illust.net/fukidashi_heart_red_white/) |
 | せってい | [フキダシ（…）【ホワイト】](https://dot-illust.net/fukidashi_mugon_white/) |
@@ -28,7 +28,7 @@
 
 たまご・虫・横向きのベッド・部屋の基本構造・操作案内のボタン・聴診器・クレジットのマークは、このプロジェクトの描画コード。聴診器はサイト内に対応する素材が見つからなかったため自作した。
 
-Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材・フォントの表記はメニューの最後の「クレジット」からも確認できる。
+Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材の表記はメニューの最後の「クレジット」からも確認できる。フォントは画面内に載せず、配布用の `FONT-LICENSE.txt` に記載する。
 
 ## 初回の準備
 

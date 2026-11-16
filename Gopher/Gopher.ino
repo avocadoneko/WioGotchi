@@ -157,6 +157,10 @@ void diagnostics() {
     Serial.print(",\"form\":"); Serial.print(unsigned(model.pet.form));
     Serial.print(",\"clock\":"); Serial.print(model.now);
     Serial.print(",\"health\":"); Serial.print(model.pet.health);
+    Serial.print(",\"food\":"); Serial.print(model.pet.food);
+    Serial.print(",\"joy\":"); Serial.print(model.pet.joy);
+    Serial.print(",\"poop\":"); Serial.print(model.pet.poop);
+    Serial.print(",\"schema\":"); Serial.print(model.schema);
     Serial.print(",\"bugs\":"); Serial.print(model.pet.bugs);
     Serial.print(",\"displayAsleep\":"); Serial.print(idle.asleep ? "true" : "false");
     Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
