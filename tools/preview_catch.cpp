@@ -99,10 +99,6 @@ struct Preview {
   }
 };
 
-template<class C> void sparkle(C& c,int x,int y,uint16_t color) {
-  c.fillRect(x-3,y,7,1,color); c.fillRect(x,y-3,1,7,color);
-  c.fillRect(x-1,y-1,3,3,color);
-}
 void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool counting,bool intro=false) {
   SceneCanvas<Canvas> c(canvas);
   uint32_t frame=index*1000/Fps/80;
@@ -111,6 +107,7 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
   c.fillRect(0,0,320,64,Paper);
   catch_concept::scoreHud(c,state.score,state.best,state.time-state.lastPoint,frame);
   bool completed=!state.over && state.time-state.completedAt<.65f;
+  if(!intro) catch_concept::keyboard(c,12,66,296,27,frame,counting || completed || state.over,state.time);
   for(unsigned i=0;i<6;++i) {
     int x=50+int(i)*38;
     bool filled=completed || (state.mask&(1u<<i));
@@ -135,18 +132,22 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
       c.fillRect(x,y,2,3,i%2 ? Pink : Gold);
     }
   }
-  if(!state.over) catch_concept::delivery(c,state.player,state.time-state.completedAt);
   if(counting) {
     char number[4]; snprintf(number,sizeof(number),"%u",3-(index-IntroFrames)/Fps);
     text(c,number,148,95,Ink,320,3);
   }
   if(intro) {
     c.fillRect(0,0,320,80,catch_concept::Mint);
-    text(c,"GOPHER POST",72,9,Ink,320,2);
-    text(c,"もじを あつめて",111,48,Ink);
-    text(c,"なかまへ とどけよう",97,69,Ink);
-    catch_concept::envelope(c,143,103,2);
-    sparkle(c,130,104,Gold); sparkle(c,184,121,White);
+    const char* title="GOPHERもじあつめ";
+    text(c,title,(320-textWidth(title)*2)/2,8,Ink,320,2);
+    float seconds=float(index)/Fps;
+    catch_concept::keyboard(c,30,65,260,46,frame,seconds<.65f,seconds);
+    for(unsigned i=0;i<4;++i) {
+      float age=seconds-.75f-float(i)*.32f;
+      if(age<0 || age>1.6f) continue;
+      int x=73+int(i)*51,y=int(90-27*sinf(fminf(age,1.1f)*2.85f)+20*age*age);
+      letter(c,Word[(i*3+1)%6],x,y,Ink);
+    }
   }
   if(state.over) {
     if(state.time-state.overAt<.18f) c.fillRect(0,64,320,3,Pink);

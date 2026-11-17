@@ -6,15 +6,6 @@ using namespace gopher;
 constexpr int HeadY=143,CounterY=202;
 constexpr uint16_t Mint=rgb(185,235,219),Trace=rgb(147,205,195);
 
-template<class C> void envelope(C& c,int x,int y,int scale=1) {
-  c.fillRect(x,y,17*scale,12*scale,Ink);
-  c.fillRect(x+scale,y+scale,15*scale,10*scale,White);
-  for(int i=0;i<7;++i) {
-    c.fillRect(x+(1+i)*scale,y+(2+i/2)*scale,scale,scale,Blue);
-    c.fillRect(x+(15-i)*scale,y+(2+i/2)*scale,scale,scale,Blue);
-  }
-  c.fillRect(x+12*scale,y+2*scale,3*scale,3*scale,Pink);
-}
 template<class C> void star(C& c,int x,int y,uint16_t color,int scale=1) {
   c.fillRect(x+2*scale,y,scale,5*scale,color);
   c.fillRect(x,y+2*scale,5*scale,scale,color);
@@ -22,7 +13,7 @@ template<class C> void star(C& c,int x,int y,uint16_t color,int scale=1) {
 }
 template<class C> void backdrop(C& c,uint32_t frame) {
   c.fillRect(0,0,320,212,Mint);
-  // Quiet circuit traces and a small delivery port inside the computer.
+  // Subtle traces frame the keyboard without using sky or clouds.
   for(int side=0;side<2;++side) {
     int x=side ? 302 : 17;
     c.fillRect(x,69,2,102,Trace);
@@ -34,14 +25,31 @@ template<class C> void backdrop(C& c,uint32_t frame) {
       c.fillCircle(side ? x-9 : x+11,y+13,1,Trace);
     }
   }
-  c.fillRoundRect(281,80,31,25,3,Ink);
-  c.fillRoundRect(283,82,27,21,2,rgb(101,167,179));
-  c.fillRect(286,91,21,4,Ink);
-  c.fillRect(287,85,3,2,frame%28<14 ? Gold : White);
+  if(frame%34<13) { c.fillRect(16,77,3,4,Gold); c.fillRect(301,145,3,4,White); }
   c.fillRect(0,CounterY,320,10,rgb(151,174,211));
   c.fillRect(0,CounterY,320,3,Gold);
   c.fillRect(0,CounterY+3,320,2,White);
   for(int x=8;x<320;x+=39) c.fillRect(x,CounterY+7,23,2,Paper);
+}
+template<class C> void keyboard(C& c,int x,int y,int width,int height,uint32_t frame,bool quiet,float seconds) {
+  int shake=quiet ? 0 : int((frame/2)%3)-1;
+  x+=shake;
+  c.fillRoundRect(x,y+2,width,height,3,Trace);
+  c.fillRoundRect(x,y,width,height-2,3,Ink);
+  c.fillRoundRect(x+1,y+1,width-2,height-4,2,Gold);
+  int keyWidth=(width-12)/20,keyHeight=(height-10)/3;
+  unsigned pace=2+unsigned(seconds/6),pressed=quiet ? 100 : frame*pace%60;
+  for(unsigned row=0;row<3;++row) for(unsigned column=0;column<20;++column) {
+    unsigned index=row*20+column;
+    int left=x+5+int(column)*keyWidth,top=y+3+int(row)*(keyHeight+1);
+    bool down=index==pressed || (!quiet && index==(pressed+23)%60);
+    if(row==2 && column>=7 && column<=12) {
+      if(column==7) c.fillRect(left,top,keyWidth*6-1,keyHeight,down ? Pink : White);
+      continue;
+    }
+    c.fillRect(left,top+(down ? 1 : 0),keyWidth-1,keyHeight,down ? Pink : White);
+    if(keyWidth>9 && keyHeight>5) c.fillRect(left+2,top+2,2,2,Blue);
+  }
 }
 template<class C> void character(C& c,float center,Stage stage,Form form,uint32_t frame,bool pleased,bool weak) {
   BalanceSprite tile;
@@ -113,16 +121,6 @@ template<class C> void buttons(SceneCanvas<C>& c,bool again) {
   NarrowLabel<C> label(raw,73); text(label,"もういちど",0,5,Ink);
 }
 
-template<class C> void delivery(C& c,float player,float age) {
-  if(age<0 || age>1.15f) return;
-  float t=fminf(1,age/.8f);
-  int x=int(player+(287-player)*t),y=int(120+(86-120)*t-34*sinf(t*3.14159f));
-  if(age<.8f) {
-    star(c,x-8,y+8,White); envelope(c,x,y);
-  } else {
-    star(c,295,89,Gold,2); star(c,279,78,Pink);
-  }
-}
 template<class C> void popper(C& c,int x,int y,bool right,float age) {
   auto px=[&](int value) { return x+(right ? -value : value); };
   c.fillTriangle(px(-13),y+26,px(-6),y,px(10),y+11,Ink);
