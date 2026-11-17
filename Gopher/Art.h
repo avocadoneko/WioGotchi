@@ -176,7 +176,7 @@ template<class C> void desktopPc(C& c,int x,int y,int size=32,bool filled=true) 
   auto rect=[&](int xx,int yy,int w,int h,uint16_t color) {
     c.fillRect(x+xx*size/32,y+yy*size/32,(xx+w)*size/32-xx*size/32,(yy+h)*size/32-yy*size/32,filled ? color : rgb(157,179,194));
   };
-  const uint16_t shell=rgb(209,222,231),shadow=rgb(112,143,170);
+  const uint16_t shell=rgb(255,221,120),shadow=rgb(215,172,77);
   rect(4,5,26,18,Ink); rect(3,3,26,19,Ink); rect(4,4,24,17,shell);
   rect(4,4,24,1,White); rect(28,5,1,16,shadow);
   rect(5,5,22,13,Ink); rect(6,6,20,11,rgb(24,58,91));

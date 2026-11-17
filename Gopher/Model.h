@@ -7,6 +7,8 @@ namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
 constexpr uint32_t DebugCooldown=10*Minute;
 constexpr unsigned IllnessRiskMinutes=240, BugGrowthMinutes=60;
+constexpr unsigned BalanceGoalSeconds=15;
+constexpr uint32_t BalanceGoalMillis=BalanceGoalSeconds*1000u;
 struct LifeTimings { uint32_t egg,baby,adult; };
 constexpr LifeTimings NormalTimings={600,3*Day,3*Day};
 constexpr LifeTimings ReviewTimings={60,60,60};
@@ -150,7 +152,7 @@ struct Model {
   Result played(uint32_t milliseconds) {
     if(!canSocialize()) return pet.bugs ? Result::Ill : Result::Unavailable;
     pet.food=clamp(pet.food-300,0,10000);
-    if(milliseconds<20000) return Result::Ok;
+    if(milliseconds<BalanceGoalMillis) return Result::Ok;
     unsigned power=potency(pet.lastPlay);
     pet.joy=clamp(pet.joy+int(5000*power/100),0,10000);
     pet.bond=clamp(pet.bond+int(250*power/100),0,10000);

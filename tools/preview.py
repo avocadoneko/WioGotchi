@@ -99,8 +99,8 @@ screenshot("sensors").resize((960,720),Image.Resampling.NEAREST).save(ROOT/"docs
 sheet([("balance-count-baby-3","ベビー・ゲーム画面で 3・2・1"),("balance-count-adult-3","おとな・ゲーム画面で 3・2・1"),
        ("balance-row-0-2","ベビー・かたむいても あしもとをそろえる"),("balance-row-1-0","おとな・かたむいても あしもとをそろえる")],2,2,"docs/gopher-balance.png")
 sheet([("balance-input-"+str(i),label) for i,label in enumerate(["左へかたむける","水平","右へかたむける"])],3,2,"docs/gopher-balance-input.png")
-sheet([("balance-remaining-20","のこり20びょう"),("balance-remaining-1","のこり1びょう"),
-       ("balance-clear-9","20びょう クリア！"),("balance-failed","とちゅうで おちたとき")],2,2,"docs/gopher-balance-clear.png")
+sheet([("balance-remaining-15","のこり15びょう"),("balance-remaining-1","のこり1びょう"),
+       ("balance-clear-9","15びょう クリア！"),("balance-failed","とちゅうで おちたとき")],2,2,"docs/gopher-balance-clear.png")
 celebration=[screenshot("balance-clear-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(51)]
 celebration[0].save(ROOT/"docs/gopher-balance-clear.gif",save_all=True,append_images=celebration[1:],duration=80,loop=0)
 falling=[screenshot("balance-fall-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(28)]

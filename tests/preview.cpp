@@ -235,18 +235,18 @@ int main(int argc,char** argv) {
   {
     Model player=m; player.pet.stage=Stage::Baby; player.pet.bugs=0;
     Ui game; game.page=Page::Activity; Activity round; round.start(Round::Balance,0);
-    for(unsigned seconds:{0u,10u,19u}) {
+    for(unsigned seconds:{0u,7u,14u}) {
       round.balance.seconds=float(seconds);
       render(canvas,player,game,social,round,seconds*1000);
-      canvas.save((root+"-balance-remaining-"+std::to_string(20-seconds)+".ppm").c_str());
+      canvas.save((root+"-balance-remaining-"+std::to_string(BalanceGoalSeconds-seconds)+".ppm").c_str());
     }
-    round.balance.seconds=20; round.finishBalance(player,20000);
+    round.balance.seconds=BalanceGoalSeconds; round.finishBalance(player,BalanceGoalMillis);
     for(unsigned frame=0;frame<=50;++frame) {
-      game.frame=frame; render(canvas,player,game,social,round,20000+frame*80);
+      game.frame=frame; render(canvas,player,game,social,round,BalanceGoalMillis+frame*80);
       canvas.save((root+"-balance-clear-"+std::to_string(frame)+".ppm").c_str());
     }
     player.pet.stage=Stage::Adult; player.pet.form=Form::Maru;
-    render(canvas,player,game,social,round,20720); canvas.save((root+"-balance-clear-adult.ppm").c_str());
+    render(canvas,player,game,social,round,BalanceGoalMillis+720); canvas.save((root+"-balance-clear-adult.ppm").c_str());
     round.start(Round::Balance,0); round.balance.seconds=8.5f; round.balance.fallen=true;
     round.balance.angle=1.01f; round.balance.filteredTilt=.8f;
     round.finishBalance(player,9000); render(canvas,player,game,social,round,9100);

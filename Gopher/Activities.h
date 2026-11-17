@@ -10,24 +10,25 @@ struct Balance {
   float angle=0, velocity=0, seconds=0, filteredTilt=0;
   bool fallen=false;
   void update(float tilt,float dt) {
-    if(fallen || seconds>=20) return;
+    if(fallen || seconds>=BalanceGoalSeconds) return;
     dt=fminf(fmaxf(dt,0),0.25f);
     tilt=fmaxf(-1,fminf(1,tilt));
     float target=fabsf(tilt)<=0.06f ? 0 : copysignf((fabsf(tilt)-0.06f)/0.94f,tilt);
     while(dt>0 && !done()) {
-      float step=fminf(fminf(dt,0.02f),20-seconds);
+      float step=fminf(fminf(dt,0.02f),BalanceGoalSeconds-seconds);
       seconds+=step; dt-=step;
       filteredTilt+=(target-filteredTilt)*(1-expf(-6*step));
-      float wind=(sinf(seconds*0.9f)+0.55f*sinf(seconds*1.8f))*(0.09f+seconds*0.035f);
-      velocity+=(angle*(0.25f+seconds*0.025f)+wind+filteredTilt*(0.3f+seconds*0.035f))*step;
+      float progress=seconds/BalanceGoalSeconds;
+      float wind=(sinf(seconds*0.9f)+0.55f*sinf(seconds*1.8f))*(0.09f+progress*0.7f)*1.15f;
+      velocity+=(angle*(0.25f+progress*0.5f)+wind+filteredTilt*(0.3f+progress*0.7f))*step;
       velocity*=expf(-1.8f*step);
       angle+=velocity*step;
-      fallen=seconds<20 && fabsf(angle)>1.0f;
+      fallen=seconds<BalanceGoalSeconds && fabsf(angle)>1.0f;
     }
   }
-  bool done() const { return fallen || seconds>=20; }
-  bool cleared() const { return !fallen && seconds>=20; }
-  unsigned remaining() const { return unsigned(ceilf(fmaxf(0,20-seconds))); }
+  bool done() const { return fallen || seconds>=BalanceGoalSeconds; }
+  bool cleared() const { return !fallen && seconds>=BalanceGoalSeconds; }
+  unsigned remaining() const { return unsigned(ceilf(fmaxf(0,BalanceGoalSeconds-seconds))); }
 };
 // A sustained envelope above the countdown's ambient floor is needed; a
 // single sharp spike is not a blow. Real microphone tuning is still required.
@@ -70,7 +71,7 @@ struct Activity {
   void finishBalance(Model& m,uint32_t now,bool eligible=true) {
     if(round!=Round::Balance) return;
     balanceCleared=eligible && m.canSocialize() && balance.cleared();
-    m.played(balanceCleared ? 20000 : 0); result=balance.remaining();
+    m.played(balanceCleared ? BalanceGoalMillis : 0); result=balance.remaining();
     balanceResult=true; round=Round::Result; started=updated=now;
   }
   int balanceClearJump(uint32_t now) const {

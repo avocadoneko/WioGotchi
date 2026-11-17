@@ -14,7 +14,7 @@ static void careDay(Model& m,unsigned days) {
   uint32_t end=m.now+days*Day;
   while(m.now<end && m.alive()) {
     if(!m.sleeping()) {
-      m.care(Care::Meal); m.care(Care::Clean); m.care(Care::Pet); m.played(20000);
+      m.care(Care::Meal); m.care(Care::Clean); m.care(Care::Pet); m.played(BalanceGoalMillis);
     }
     m.advance(m.now+Hour,true);
   }
@@ -106,26 +106,26 @@ int main() {
   {
     Model m=baby(); m.pet.food=9000; m.pet.joy=1000;
     int bond=m.pet.bond;
-    assert(m.played(19999)==Result::Ok && m.pet.joy==1000 && m.pet.bond==bond && !m.pet.lastPlay && !m.pet.traits.plays);
-    m.played(20000); assert(m.pet.joy==6000 && m.pet.lastPlay==m.now && m.pet.traits.plays==1);
-    m.played(20000); assert(m.pet.joy==7000 && m.pet.traits.plays==1);
+    assert(m.played(14999)==Result::Ok && m.pet.joy==1000 && m.pet.bond==bond && !m.pet.lastPlay && !m.pet.traits.plays);
+    m.played(BalanceGoalMillis); assert(m.pet.joy==6000 && m.pet.lastPlay==m.now && m.pet.traits.plays==1);
+    m.played(BalanceGoalMillis); assert(m.pet.joy==7000 && m.pet.traits.plays==1);
     uint32_t lastClear=m.pet.lastPlay;
     m.now+=60; m.played(1000); assert(m.pet.joy==7000 && m.pet.lastPlay==lastClear);
-    m.now=lastClear+1800; m.played(20000); assert(m.pet.joy==10000 && m.pet.traits.plays==2);
+    m.now=lastClear+1800; m.played(BalanceGoalMillis); assert(m.pet.joy==10000 && m.pet.traits.plays==2);
     m=baby(); m.pet.joy=1000;
     Activity a; a.start(Round::Balance,1000); a.balance.seconds=9.5f; a.balance.fallen=true;
-    a.finishBalance(m,11000); assert(!a.balanceCleared && a.result==11 && m.pet.joy==1000 && a.duration()==2200);
-    a.start(Round::Balance,12000); a.balance.seconds=20;
-    a.finishBalance(m,32000); assert(a.balanceCleared && a.balanceResult && !a.result && m.pet.joy==6000 && a.duration()==4000);
-    int food=m.pet.food; a.finishBalance(m,32001); assert(m.pet.joy==6000 && m.pet.food==food);
-    for(unsigned hop=0;hop<4;++hop) assert(a.balanceClearJump(32000+hop*480+240)==22);
-    assert(!a.balanceClearJump(32000+1920));
-    a.start(Round::Balance,33000); a.balance.seconds=20; a.finishBalance(m,53000,false);
+    a.finishBalance(m,11000); assert(!a.balanceCleared && a.result==6 && m.pet.joy==1000 && a.duration()==2200);
+    a.start(Round::Balance,12000); a.balance.seconds=15;
+    a.finishBalance(m,27000); assert(a.balanceCleared && a.balanceResult && !a.result && m.pet.joy==6000 && a.duration()==4000);
+    int food=m.pet.food; a.finishBalance(m,27001); assert(m.pet.joy==6000 && m.pet.food==food);
+    for(unsigned hop=0;hop<4;++hop) assert(a.balanceClearJump(27000+hop*480+240)==22);
+    assert(!a.balanceClearJump(27000+1920));
+    a.start(Round::Balance,28000); a.balance.seconds=15; a.finishBalance(m,43000,false);
     assert(!a.balanceCleared && m.pet.joy==6000);
-    a.start(Round::BalanceCountdown,54000); assert(!a.balanceResult && !a.balanceCleared);
-    Ui ui; Social social; ui.page=Page::Activity; a.start(Round::Balance,55000); a.balance.seconds=19.9f;
-    ui.key(Key::Back,m,social,a,75000); assert(ui.page==Page::Home && m.pet.joy==6000);
-    Balance edge; assert(edge.remaining()==20); edge.seconds=19.99f; edge.angle=.999f; edge.velocity=1;
+    a.start(Round::BalanceCountdown,44000); assert(!a.balanceResult && !a.balanceCleared);
+    Ui ui; Social social; ui.page=Page::Activity; a.start(Round::Balance,45000); a.balance.seconds=14.9f;
+    ui.key(Key::Back,m,social,a,60000); assert(ui.page==Page::Home && m.pet.joy==6000);
+    Balance edge; assert(edge.remaining()==15); edge.seconds=14.99f; edge.angle=.999f; edge.velocity=1;
     assert(edge.remaining()==1); edge.update(1,.01f); assert(edge.cleared() && !edge.remaining());
   }
   {
@@ -860,20 +860,20 @@ int main() {
       while(!balance.done() && balance.seconds<5) balance.update(0.035f*sinf(balance.seconds*30),dt);
       assert(!balance.fallen); // hand tremor must not end the opening seconds
       while(!balance.done()) balance.update(0,dt);
-      assert(balance.fallen && balance.seconds>10 && balance.seconds<20);
+      assert(balance.fallen && balance.seconds>5 && balance.seconds<15);
       Balance controlled; float input=0; unsigned tick=0;
       while(!controlled.done()) {
         // Give the player 200 ms between corrections rather than perfect reactions.
         if(tick++%unsigned(0.2f/dt)==0) input=-controlled.angle*1.8f-controlled.velocity*0.9f;
         controlled.update(input,dt);
       }
-      assert(!controlled.fallen && controlled.seconds==20);
+      assert(!controlled.fallen && controlled.seconds==15);
     }
     Balance leaning;
     while(!leaning.done() && leaning.seconds<3) leaning.update(1,0.02f);
     assert(!leaning.fallen);
     while(!leaning.done()) leaning.update(1,0.02f);
-    assert(leaning.fallen && leaning.seconds<20);
+    assert(leaning.fallen && leaning.seconds<15);
   }
   {
     unsigned colors[6]={},forms[8]={}; Model m=baby();
