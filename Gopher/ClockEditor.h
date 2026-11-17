@@ -17,13 +17,13 @@ inline bool validClock(uint32_t stamp) {
   return stamp>=clockTimestamp(ClockMinYear,1,1) && stamp<clockTimestamp(ClockMaxYear+1,1,1);
 }
 struct ClockEditor {
-  unsigned year=ClockMinYear,month=1,day=1,hour=0,minute=0,field=0;
+  unsigned year=ClockMinYear,month=1,day=1,hour=0,minute=0,field=3;
   void begin(uint32_t stamp) {
     if(!validClock(stamp)) stamp=clockTimestamp(ClockMinYear,1,1);
     unsigned days=(stamp-946684800u)/86400u;
     year=2000; while(days>=365+unsigned(leapYear(year))) { days-=365+unsigned(leapYear(year)); ++year; }
     month=1; while(days>=monthDays(year,month)) { days-=monthDays(year,month); ++month; }
-    day=days+1; hour=stamp/3600%24; minute=stamp/60%60; field=0;
+    day=days+1; hour=stamp/3600%24; minute=stamp/60%60; field=3;
   }
   void move(int direction) { field=unsigned((int(field)+direction+5)%5); }
   void adjust(int direction) {

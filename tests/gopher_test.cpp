@@ -96,9 +96,9 @@ int main() {
       assert(validClock(stamp)); editor.begin(stamp);
       assert(editor.year==year && editor.month==month && editor.day==day && editor.hour==23 && editor.minute==59 && editor.timestamp()==stamp);
     }
-    ClockEditor editor; editor.begin(clockTimestamp(2024,2,29)); editor.adjust(1);
+    ClockEditor editor; editor.begin(clockTimestamp(2024,2,29)); editor.field=0; editor.adjust(1);
     assert(editor.year==2025 && editor.day==28);
-    editor.begin(clockTimestamp(2026,1,31)); editor.move(1); editor.adjust(1);
+    editor.begin(clockTimestamp(2026,1,31)); editor.field=1; editor.adjust(1);
     assert(editor.month==2 && editor.day==28);
     assert(!validClock(clockTimestamp(2023,12,31)) && !validClock(clockTimestamp(2064,1,1)));
     Model unopened; unopened.begin(clockTimestamp(2026,11,16),1,1);
@@ -113,19 +113,22 @@ int main() {
     assert(m.pet.nextDebug==m.now+1800 && m.pet.lastCare[0]==m.now-30 && m.friends[0].lastEvolutionDay==m.now/Day);
     m.setClock(m.now+10*Day); assert(m.pet.stage==Stage::Angel && m.now==before+10*Day);
     Ui ui; Social social; Activity activity; m=baby();
-    ui.boot(m,true,m.now); assert(ui.page==Page::Clock && ui.clockRequired);
+    ui.boot(m,true,m.now); assert(ui.page==Page::Clock && ui.clockRequired && ui.clock.field==3);
+    unsigned year=ui.clock.year,month=ui.clock.month,day=ui.clock.day,hour=ui.clock.hour;
+    ui.key(Key::Up,m,social,activity,0);
+    assert(ui.clock.hour==(hour+1)%24 && ui.clock.year==year && ui.clock.month==month && ui.clock.day==day);
     ui.key(Key::Back,m,social,activity,0); assert(ui.page==Page::Clock);
-    ui.key(Key::Right,m,social,activity,1); assert(ui.clock.field==1);
+    ui.key(Key::Right,m,social,activity,1); assert(ui.clock.field==4);
     uint32_t entered=ui.clock.timestamp();
     ui.key(Key::Confirm,m,social,activity,1);
-    assert(ui.page==Page::Clock && !ui.clockApply && ui.clock.timestamp()==entered && ui.clock.field==1);
+    assert(ui.page==Page::Clock && !ui.clockApply && ui.clock.timestamp()==entered && ui.clock.field==4);
     ui.key(Key::Middle,m,social,activity,2); assert(ui.clockApply && ui.page==Page::Home);
     ui=Ui(); ui.page=Page::Settings; ui.cursor=ClockSetting;
-    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock);
+    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && ui.clock.field==3);
     ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && !ui.clockApply);
     ui.key(Key::Back,m,social,activity,4); assert(ui.page==Page::Settings && !ui.clockApply);
     m.settings.configured=0; ui.boot(m,true,m.now); ui.openName(m);
-    ui.key(Key::Menu,m,social,activity,5); assert(ui.page==Page::Clock);
+    ui.key(Key::Menu,m,social,activity,5); assert(ui.page==Page::Clock && ui.clock.field==3);
     ui.key(Key::Confirm,m,social,activity,5); assert(ui.page==Page::Clock && !ui.clockApply);
     ui.key(Key::Middle,m,social,activity,6); assert(ui.page==Page::SleepPromise && ui.clockApply);
   }
