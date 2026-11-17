@@ -1,6 +1,5 @@
 #include "../tests/canvas.h"
 #include "room_concept.h"
-#include <cassert>
 using namespace gopher;
 int main() {
   const unsigned hours[]={12,18,23};
@@ -18,4 +17,7 @@ int main() {
   Canvas adult; SceneCanvas<Canvas> grown(adult);
   room_concept::room(grown,12,30); room_concept::character(grown,12,true);
   controls(grown,"おせわ","そのた","ようす"); adult.save("build/room-concept-adult.ppm");
+  Canvas sleeping; SceneCanvas<Canvas> night(sleeping);
+  room_concept::room(night,23,15); room_concept::character(night,23,true);
+  controls(night,"おせわ","そのた","ようす"); sleeping.save("build/room-concept-adult-sleep.ppm");
 }

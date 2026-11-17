@@ -5,10 +5,9 @@
 namespace gopher { namespace room_concept {
 struct Palette {
   bool night,sunset;
-  uint16_t wall,panel,floor,seam,ink,blue,light,cream,rose,mint,wood,glow;
+  uint16_t wall,floor,seam,ink,blue,light,cream,rose,mint,wood,glow;
   explicit Palette(unsigned hour):night(skyPeriod(hour)==SkyPeriod::Night),sunset(skyPeriod(hour)==SkyPeriod::Sunset) {
     wall=night ? rgb(69,96,151) : sunset ? rgb(250,205,169) : Paper;
-    panel=night ? rgb(63,88,132) : rgb(184,216,255);
     floor=night ? rgb(104,121,151) : sunset ? rgb(235,193,140) : rgb(246,221,177);
     seam=night ? rgb(88,105,140) : rgb(215,188,153);
     ink=night ? rgb(36,69,111) : rgb(63,105,148);
@@ -66,10 +65,6 @@ template<class C> void window(C& c,const Palette& p) {
   }
   glass.fillRect(53,32,3,74,White); glass.fillRect(23,77,62,3,White);
   c.fillRect(14,111,80,5,p.ink); c.fillRect(16,111,76,3,p.wood);
-  c.fillRect(14,62,8,43,p.light); c.fillRect(89,62,8,43,p.light);
-  c.fillRect(16,64,2,37,White); c.fillRect(91,64,2,37,White);
-  c.fillRect(14,85,8,3,p.rose); c.fillRect(89,85,8,3,p.rose);
-  c.fillTriangle(14,104,22,100,22,109,p.light); c.fillTriangle(89,100,97,104,89,109,p.light);
 }
 template<class C> void clock(C& c,const Palette& p,unsigned hour,unsigned minute) {
   constexpr int x=152,y=25;
@@ -101,57 +96,77 @@ template<class C> void shelf(C& c,const Palette& p) {
   c.fillRect(183,58,8,5,p.mint); c.fillRect(179,56,2,3,White);
 }
 template<class C> void lamps(C& c,const Palette& p) {
-  if(p.night) { c.fillCircle(269,29,20,p.glow); c.fillCircle(220,110,19,p.glow); }
+  if(p.night) { c.fillCircle(269,29,20,p.glow); c.fillCircle(137,110,19,p.glow); }
   c.fillRect(268,0,2,20,p.ink); c.fillRect(264,17,10,3,p.ink);
   c.fillTriangle(269,19,256,34,282,34,p.ink);
   c.fillTriangle(269,21,259,32,279,32,p.cream);
   c.fillRect(256,34,27,3,p.ink); c.fillRect(258,34,23,2,p.cream);
   c.fillRect(267,37,4,2,Gold);
-  c.fillRect(219,117,3,57,p.ink); c.fillRect(220,119,1,53,p.wood);
-  c.fillRect(210,173,21,4,p.ink); c.fillRect(212,173,17,2,p.wood);
-  c.fillTriangle(215,99,208,117,233,117,p.ink);
-  c.fillTriangle(225,99,208,117,233,117,p.ink);
-  c.fillRect(215,99,11,3,p.ink); c.fillRect(216,101,9,3,p.cream);
-  c.fillTriangle(217,102,211,115,230,115,p.cream);
-  c.fillTriangle(224,102,211,115,230,115,p.cream);
-  c.fillRect(209,116,23,3,p.ink); c.fillRect(211,116,19,2,p.cream);
+  c.fillRect(136,117,3,57,p.ink); c.fillRect(137,119,1,53,p.wood);
+  c.fillRect(127,173,21,4,p.ink); c.fillRect(129,173,17,2,p.wood);
+  c.fillTriangle(132,99,125,117,150,117,p.ink);
+  c.fillTriangle(142,99,125,117,150,117,p.ink);
+  c.fillRect(132,99,11,3,p.ink); c.fillRect(133,101,9,3,p.cream);
+  c.fillTriangle(134,102,128,115,147,115,p.cream);
+  c.fillTriangle(141,102,128,115,147,115,p.cream);
+  c.fillRect(126,116,23,3,p.ink); c.fillRect(128,116,19,2,p.cream);
 }
 template<class C> void sofa(C& c,const Palette& p) {
-  c.fillRoundRect(151,132,74,38,7,p.ink); c.fillRoundRect(153,134,70,32,5,p.blue);
-  c.fillRect(158,137,60,2,p.light);
-  c.fillRoundRect(158,145,28,19,4,p.ink); c.fillRoundRect(160,146,25,15,3,p.light);
-  c.fillRoundRect(188,145,28,19,4,p.ink); c.fillRoundRect(190,146,24,15,3,p.light);
-  c.fillRoundRect(161,140,14,15,3,p.rose); c.fillRect(163,142,2,8,White);
-  c.fillRoundRect(201,140,14,15,3,p.mint); c.fillRect(203,142,2,8,White);
-  c.fillRect(157,163,61,10,p.ink); c.fillRect(159,164,57,6,p.blue);
-  c.fillRoundRect(149,145,10,27,4,p.ink); c.fillRoundRect(151,147,6,21,2,p.light);
-  c.fillRoundRect(217,145,10,27,4,p.ink); c.fillRoundRect(219,147,6,21,2,p.light);
-  c.fillRect(157,173,4,5,p.ink); c.fillRect(215,173,4,5,p.ink);
+  // A single upholstered silhouette, with low arms and a continuous seat.
+  static const int inset[]={8,5,4,3,3,3,3,3,3,3,3,1,0,0,0,0,0,0,0,0,1,2,3};
+  constexpr int x=147,y=126,rows=sizeof(inset)/sizeof(inset[0]);
+  auto inside=[&](int xx,int yy) { return yy>=0 && yy<rows && xx>=inset[yy] && xx<40-inset[yy]; };
+  auto pixel=[&](int xx,int yy,uint16_t color) { c.fillRect(x+xx*2,y+yy*2,2,2,color); };
+  for(int row=0;row<rows;++row) for(int col=inset[row];col<40-inset[row];++col) {
+    bool edge=!inside(col-1,row) || !inside(col+1,row) || !inside(col,row-1) || !inside(col,row+1);
+    bool arm=row>=12 && row<=19 && (col<=5 || col>=34);
+    uint16_t color=row<=2 || arm || (row>=17 && row<=19) ? p.light : p.blue;
+    pixel(col,row,edge ? p.ink : color);
+  }
+  for(int row=4;row<16;++row) pixel(20,row,p.light);
+  for(int col=7;col<33;++col) pixel(col,17,p.cream);
+  for(int row=14;row<=18;++row) { pixel(6,row,p.blue); pixel(33,row,p.blue); }
+  for(int col=7;col<33;++col) pixel(col,20,p.blue);
+  // A small tilted cushion, without a separate dark frame.
+  static const int pillowLeft[]={2,1,0,0,1,1,2};
+  static const int pillowRight[]={5,7,7,8,8,7,5};
+  for(int row=0;row<7;++row) for(int col=pillowLeft[row];col<=pillowRight[row];++col)
+    pixel(8+col,10+row,p.rose);
+  pixel(10,12,White); pixel(10,13,White); pixel(11,14,White);
+  c.fillRect(158,172,4,5,p.ink); c.fillRect(212,172,4,5,p.ink);
+  c.fillRect(159,172,2,3,p.wood); c.fillRect(213,172,2,3,p.wood);
 }
 template<class C> void bed(C& c,const Palette& p) {
   c.fillRect(8,164,8,36,p.ink); c.fillRect(10,166,4,30,p.wood);
-  c.fillRect(16,174,124,21,p.ink); c.fillRect(18,176,120,16,p.light);
-  c.fillRoundRect(24,178,29,11,3,White); c.fillRect(27,180,22,1,Paper);
-  for(int x=65;x<131;x+=16) c.fillRect(x,181,3,3,White);
-  c.fillRect(16,194,124,7,p.ink); c.fillRect(18,195,120,3,p.wood);
-  c.fillRect(140,170,8,31,p.ink); c.fillRect(142,173,4,25,p.wood);
-  c.fillRect(22,201,6,3,p.ink); c.fillRect(132,201,6,3,p.ink);
+  c.fillRect(16,174,88,21,p.ink); c.fillRect(18,176,84,16,p.light);
+  c.fillRoundRect(23,178,26,11,3,White); c.fillRect(26,180,20,1,Paper);
+  for(int x=62;x<95;x+=16) c.fillRect(x,181,3,3,White);
+  c.fillRect(16,194,88,7,p.ink); c.fillRect(18,195,84,3,p.wood);
+  c.fillRect(104,170,8,31,p.ink); c.fillRect(106,173,4,25,p.wood);
+  c.fillRect(22,201,6,3,p.ink); c.fillRect(96,201,6,3,p.ink);
+}
+template<class C> void rug(C& c,const Palette& p) {
+  // A woven rectangular rug in floor perspective, with a soft blue hem.
+  const uint16_t fabric=p.night ? rgb(185,190,180) : White;
+  for(int row=0;row<27;++row) {
+    int inset=5-row/6;
+    c.fillRect(125+inset,180+row,136-inset*2,1,p.light);
+    if(row>=2 && row<25) c.fillRect(128+inset,180+row,130-inset*2,1,fabric);
+    if(row==5 || row==21) c.fillRect(132+inset,180+row,122-inset*2,1,p.blue);
+  }
+  for(int x=131;x<258;x+=7) c.fillRect(x,207,2,2,fabric);
 }
 template<class C> void room(C& c,unsigned hour,unsigned minute=0) {
   Palette p(hour);
-  c.fillRect(0,0,320,212,p.wall); c.fillRect(0,128,320,47,p.panel);
-  c.fillRect(0,128,320,2,p.light);
-  for(int x=8;x<320;x+=32) c.fillRect(x,132,1,41,p.blue);
-  c.fillRect(0,175,320,37,p.floor); c.fillRect(0,173,320,4,p.ink);
+  c.fillRect(0,0,320,212,p.wall);
+  c.fillRect(0,175,320,37,p.floor); c.fillRect(0,172,320,3,p.light);
   for(int y=190;y<212;y+=14) c.fillRect(0,y,320,1,p.seam);
   for(int x=35;x<320;x+=62) c.fillRect(x,177,1,13,p.seam);
   if(p.sunset) {
     c.fillTriangle(23,106,85,106,219,173,p.cream); c.fillTriangle(23,106,219,173,110,173,p.cream);
     c.fillTriangle(110,177,219,177,295,211,rgb(255,205,114));
   }
-  c.fillRoundRect(105,184,185,25,11,p.ink); c.fillRoundRect(107,186,181,21,10,p.light);
-  c.fillRoundRect(111,188,173,17,8,p.blue);
-  for(int x=126;x<278;x+=24) c.fillRect(x,191,3,2,White);
+  rug(c,p);
   window(c,p); clock(c,p,hour,minute); shelf(c,p); lamps(c,p); sofa(c,p);
   c.fillRect(238,123,67,5,p.ink); c.fillRect(240,123,63,2,p.wood);
   c.fillRect(244,128,4,46,p.ink); c.fillRect(294,128,4,46,p.ink);

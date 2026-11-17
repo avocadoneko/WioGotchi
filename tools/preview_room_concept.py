@@ -16,7 +16,7 @@ subprocess.run([os.environ.get("CXX", "clang++"), "-std=c++11", "-Wall", "-Wextr
                 "-fsanitize=address,undefined", "tools/preview_room_concept.cpp", "-o", str(binary)], cwd=ROOT, check=True)
 subprocess.run([str(binary)], cwd=ROOT, check=True)
 font = ImageFont.truetype(args.font, 22) if args.font else ImageFont.load_default()
-for key, name in [("12", "day"), ("18", "sunset"), ("23", "night"), ("empty", "empty"), ("adult", "adult")]:
+for key, name in [("12", "day"), ("18", "sunset"), ("23", "night"), ("empty", "empty"), ("adult", "adult"), ("adult-sleep", "adult-sleep")]:
     Image.open(build / f"room-concept-{key}.ppm").resize((960, 720), Image.Resampling.NEAREST).save(ROOT / f"docs/room-concept-{name}.png")
 sheet = Image.new("RGB", (1956, 522), "#f4faff")
 draw = ImageDraw.Draw(sheet)
