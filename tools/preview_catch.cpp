@@ -1,6 +1,6 @@
 // Review-only prototype. This file is not included in the Wio firmware.
 #include "../tests/canvas.h"
-#include "../Gopher/Render.h"
+#include "catch_concept_art.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -8,7 +8,8 @@ using namespace gopher;
 
 namespace {
 constexpr unsigned Fps=20;
-constexpr float Step=1.0f/Fps, CatchY=143;
+constexpr float Step=1.0f/Fps, CatchY=catch_concept::HeadY;
+constexpr unsigned IntroFrames=3*Fps,CountdownFrames=3*Fps;
 const char Word[]="GOPHER";
 // Deliberately unordered; repeats, avoided decoys and a final mistake are shown.
 struct Cue { char letter; int x; };
@@ -52,11 +53,13 @@ struct Drop {
 struct Preview {
   std::vector<Drop> drops;
   float time=0,player=160,tilt=0,nextDrop=.25f;
-  float overAt=-1,lastCatch=-10,completedAt=-10;
+  float overAt=-1,lastCatch=-10,lastPoint=-10,completedAt=-10;
   unsigned mask=0,score=0,sets=0,cue=0,duplicates=0,avoided=0;
   unsigned best=9;
   char caught=0;
   bool over=false;
+  Stage stage=Stage::Adult;
+  Form form=Form::Happy;
 
   float speed() const { return 43+time*3.3f; }
   void update() {
@@ -77,7 +80,7 @@ struct Preview {
       fabsf(drop.x-player)<40) target=drop.x<160 ? drop.x+65 : drop.x-65;
     float aim=fmaxf(-.65f,fminf(.65f,(target-player)/35));
     tilt+=(aim-tilt)*.65f;
-    player=fmaxf(34,fminf(286,player+tilt*300*Step));
+    player=fmaxf(50,fminf(270,player+tilt*300*Step));
     for(Drop& drop:drops) if(drop.active) {
       float previous=drop.y;
       drop.y+=speed()*Step;
@@ -86,7 +89,7 @@ struct Preview {
         unsigned flag=bit(drop.letter);
         if(!flag) { over=true; overAt=time; best=std::max(best,score); break; }
         if(mask&flag) ++duplicates;
-        else { mask|=flag; ++score; }
+        else { mask|=flag; ++score; lastPoint=time; }
         if(mask==63) { ++sets; mask=0; completedAt=time; }
       } else if(drop.y>218) {
         drop.active=false;
@@ -100,46 +103,29 @@ template<class C> void sparkle(C& c,int x,int y,uint16_t color) {
   c.fillRect(x-3,y,7,1,color); c.fillRect(x,y-3,1,7,color);
   c.fillRect(x-1,y-1,3,3,color);
 }
-template<class C> void character(C& c,const Preview& state,uint32_t frame) {
-  bool pleased=!state.over && state.time-state.lastCatch<.28f;
-  // The baby artwork starts at row 22. Align its visible head, not its cell,
-  // with the collision height, and keep the original integer pixel scale.
-  int x=int(lroundf(state.player))-50,y=int(CatchY)-22*2;
-  c.fillRoundRect(int(state.player)-21,199,42,4,2,rgb(133,183,204));
-  gopherArt(c,x,y,2,Stage::Baby,Form::Maru,0,frame,false,pleased,state.over,false,pleased ? 2 : 0);
-  if(pleased) {
-    sparkle(c,int(state.player)-31,144,Gold); sparkle(c,int(state.player)+31,152,White);
-  }
-}
-void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool counting) {
+void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool counting,bool intro=false) {
   SceneCanvas<Canvas> c(canvas);
   uint32_t frame=index*1000/Fps/80;
   canvas.fillRect(0,0,320,240,Paper);
-  c.fillRect(0,0,320,212,rgb(184,216,255));
-  picture(c,Illustration::Cloud,8+int(frame/5%20),78,58);
-  picture(c,Illustration::Cloud,237-int(frame/7%17),96,65);
-  c.fillRect(0,196,320,16,rgb(153,213,221));
-  c.fillRect(0,196,320,2,rgb(115,183,204));
-  for(int x=13;x<320;x+=39) c.fillRect(x,205+(x%3),5,2,rgb(222,240,240));
+  catch_concept::backdrop(c,frame);
   c.fillRect(0,0,320,64,Paper);
-  char score[24];
-  snprintf(score,sizeof(score),"SCORE %u",state.score); text(c,score,15,5);
-  snprintf(score,sizeof(score),"BEST %u",state.best); text(c,score,241,5);
+  catch_concept::scoreHud(c,state.score,state.best,state.time-state.lastPoint,frame);
   bool completed=!state.over && state.time-state.completedAt<.65f;
   for(unsigned i=0;i<6;++i) {
     int x=50+int(i)*38;
     bool filled=completed || (state.mask&(1u<<i));
-    c.fillRoundRect(x,30,30,25,3,filled ? Blue : Panel);
-    letter(c,Word[i],x+10,35,filled ? White : rgb(115,155,188));
-    if(filled) c.fillRect(x+7,58,16,2,Blue);
+    int hop=state.caught==Word[i] && state.time-state.lastPoint<.3f ? 2 : 0;
+    c.fillRoundRect(x,34-hop,30,25,3,filled ? Blue : Panel);
+    letter(c,Word[i],x+10,39-hop,filled ? White : rgb(115,155,188));
   }
-  if(!counting) for(const Drop& drop:state.drops) if(drop.active) {
+  if(!counting && !intro) for(const Drop& drop:state.drops) if(drop.active) {
     int x=int(lroundf(drop.x))-5,y=int(lroundf(drop.y))-14;
     if(y<65) continue;
     letter(c,drop.letter,x+1,y+1,White);
     letter(c,drop.letter,x,y,rgb(39,102,153));
   }
-  character(c,state,frame);
+  catch_concept::character(c,state.player,state.stage,state.form,frame,
+    (!state.over && state.time-state.lastCatch<.28f) || (state.over && state.score>9),state.over && state.score<=9);
   if(completed) {
     for(int dy=-1;dy<=1;++dy) for(int dx=-1;dx<=1;++dx)
       if(dx || dy) text(c,"GOPHER!",104+dx,106+dy,Ink,320,2);
@@ -149,22 +135,24 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
       c.fillRect(x,y,2,3,i%2 ? Pink : Gold);
     }
   }
+  if(!state.over) catch_concept::delivery(c,state.player,state.time-state.completedAt);
   if(counting) {
-    char number[4]; snprintf(number,sizeof(number),"%u",3-index/Fps);
+    char number[4]; snprintf(number,sizeof(number),"%u",3-(index-IntroFrames)/Fps);
     text(c,number,148,95,Ink,320,3);
+  }
+  if(intro) {
+    c.fillRect(0,0,320,80,catch_concept::Mint);
+    text(c,"GOPHER POST",72,9,Ink,320,2);
+    text(c,"もじを あつめて",111,48,Ink);
+    text(c,"なかまへ とどけよう",97,69,Ink);
+    catch_concept::envelope(c,143,103,2);
+    sparkle(c,130,104,Gold); sparkle(c,184,121,White);
   }
   if(state.over) {
     if(state.time-state.overAt<.18f) c.fillRect(0,64,320,3,Pink);
-    c.fillRoundRect(70,75,180,65,5,Ink);
-    c.fillRoundRect(72,77,176,61,4,Paper);
-    const char* label="おしまい";
-    text(c,label,(320-textWidth(label))/2,81);
-    snprintf(score,sizeof(score),"%u",state.score);
-    text(c,score,89,102,Ink,320,2);
-    const char* record=state.score>9 ? "しんきろく！" : "BEST";
-    text(c,record,136,113,Blue);
+    catch_concept::result(c,state.score,state.time-state.overAt);
   }
-  controls(c,"もどる",state.over ? "あそぶ" : nullptr,nullptr);
+  catch_concept::buttons(c,state.over);
 }
 }
 
@@ -174,18 +162,25 @@ int main(int argc,char** argv) {
   timeline<<"frame,time,tilt,score,sets,mask,over,duplicates,avoided\n";
   Preview state;
   unsigned index=0;
-  for(;index<40*Fps;++index) {
-    bool counting=index<3*Fps;
-    if(!counting) state.update();
-    Canvas canvas; renderPreview(canvas,state,index,counting);
+  for(;index<45*Fps;++index) {
+    bool intro=index<IntroFrames,counting=!intro && index<IntroFrames+CountdownFrames;
+    if(!intro && !counting) state.update();
+    Canvas canvas; renderPreview(canvas,state,index,counting,intro);
     char suffix[32]; snprintf(suffix,sizeof(suffix),"/%03u.ppm",index);
     canvas.save((folder+suffix).c_str());
     timeline<<index<<','<<state.time<<','<<state.tilt<<','<<state.score<<','<<state.sets<<','
       <<state.mask<<','<<state.over<<','<<state.duplicates<<','<<state.avoided<<'\n';
-    if(state.over && state.time-state.overAt>3.2f) { ++index; break; }
+    if(state.over && state.time-state.overAt>5.2f) { ++index; break; }
   }
   assert(state.over && state.caught=='X' && state.sets>=2 && state.duplicates>0 && state.avoided>=2);
   assert(state.score>12 && state.best==state.score);
   printf("Rendered %u frames at %u fps: score=%u, completed=%u, duplicates=%u, avoided=%u\n",
     index,Fps,state.score,state.sets,state.duplicates,state.avoided);
+  for(unsigned row=0;row<9;++row) {
+    Preview head; head.stage=row ? Stage::Adult : Stage::Baby;
+    head.form=row ? Form(row-1) : Form::Maru;
+    head.time=2; head.lastCatch=-10; head.lastPoint=-10; head.mask=5; head.score=2;
+    Canvas canvas; renderPreview(canvas,head,160,false);
+    canvas.save((folder+"/head-"+std::to_string(row)+".ppm").c_str());
+  }
 }

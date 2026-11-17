@@ -21,17 +21,20 @@ duplicate_at = next(int(row["frame"]) for row in rows if int(row["duplicates"]) 
 first_set = next(int(row["frame"]) for row in rows if int(row["sets"]) == 1)
 second_set = next(int(row["frame"]) for row in rows if int(row["sets"]) == 2)
 ended_at = next(int(row["frame"]) for row in rows if row["over"] == "1")
+game_at = next(int(row["frame"]) for row in rows if float(row["time"]) > 0)
 for row in rows:
     index = int(row["frame"])
     with Image.open(BUILD / f"{index:03}.ppm") as source:
         screen = source.resize((960, 720), Image.Resampling.NEAREST)
     image = Image.new("RGB", (960, 816), "#eefaff")
     draw = ImageDraw.Draw(image)
-    draw.text((18, 4), "GOPHER キャッチ", fill="#274254", font=title_font)
-    if row["over"] == "1":
-        caption = "GOPHER いがいを ひろうと おしまい"
+    draw.text((18, 4), "GOPHER POST", fill="#274254", font=title_font)
+    if index < 60:
+        caption = "PCのなかで なかまへ てがみを とどけよう"
+    elif row["over"] == "1":
+        caption = "しんきろく！ おめでとう！"
     elif second_set <= index < second_set + 20 or first_set <= index < first_set + 20:
-        caption = "6しゅるいで つぎの GOPHER"
+        caption = "GOPHERが そろったら おてがみを おとどけ"
     elif duplicate_at <= index < duplicate_at + 24:
         caption = "おなじ もじは セーフ"
     elif float(row["time"]) > 10:
@@ -54,20 +57,29 @@ for row in rows:
     image.paste(rotated, (425, 770), rotated)
     draw.ellipse((488+tilt*100, 806, 496+tilt*100, 814), fill="#39799c")
     image.save(FRAMES / f"{index:03}.png")
-    if index == first_set + 5:
+    if index == ended_at + 20:
         image.save(OUTPUT / "poster.png")
 
 overview = Image.new("RGB", (1280, 1572), "#eefaff")
 draw = ImageDraw.Draw(overview)
-panels = [(85, "じゅんばんは じゆう"), (duplicate_at+5, "おなじ もじは セーフ"),
-          (first_set+5, "GOPHER が そろった"), (first_set+35, "つぎの 6もじへ"),
-          (second_set+22, "スピードアップ"), (ended_at+12, "まちがえたら おしまい")]
+panels = [(20, "PCのなかの ゆうびんやさん"), (game_at+24, "おとなも カウンターから ひょっこり"),
+          (duplicate_at+5, "おなじ もじは セーフ"), (first_set+13, "なかまに おてがみが とどいた"),
+          (ended_at+5, "クラッカーが パン！"), (ended_at+28, "しんきろくを おいわい")]
 for position, (index, label) in enumerate(panels):
     x, y = (position % 2)*640, (position // 2)*524
     with Image.open(BUILD / f"{index:03}.ppm") as screen:
         overview.paste(screen.resize((640, 480), Image.Resampling.NEAREST), (x, y+36))
     draw.text((x+14, y+3), label, fill="#274254", font=caption_font)
 overview.save(OUTPUT / "overview.png")
+
+forms = Image.new("RGB", (960, 792), "#eefaff")
+names = ["ベビー", "まる", "やるき", "ハッピー", "でれ", "おしゃ", "うと", "ぼさ", "ドラゴーファー"]
+for index, name in enumerate(names):
+    x, y = (index % 3)*320, (index // 3)*264
+    ImageDraw.Draw(forms).text((x+10, y), name, fill="#274254", font=caption_font)
+    with Image.open(BUILD / f"head-{index}.ppm") as screen:
+        forms.paste(screen, (x, y+24))
+forms.save(OUTPUT / "forms.png")
 
 encoder = ROOT / "build/encode-preview"
 encoder_source = ROOT / "tools/encode_preview.swift"
