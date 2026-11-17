@@ -20,6 +20,53 @@ struct Palette {
     glow=rgb(112,139,167);
   }
 };
+enum class PcMode { Coding,Sleeping,Away };
+template<class C> struct PcCaseCanvas {
+  C& canvas; uint16_t outline;
+  PcCaseCanvas(C& target,uint16_t color):canvas(target),outline(color) {}
+  void fillRect(int x,int y,int width,int height,uint16_t color) {
+    canvas.fillRect(x,y,width,height,color==Ink ? outline : color);
+  }
+};
+template<class C> struct PcScreenCanvas {
+  C& canvas;
+  explicit PcScreenCanvas(C& target):canvas(target) {}
+  void fillRect(int x,int y,int width,int height,uint16_t color) {
+    int left=x<0 ? 0 : x,top=y<0 ? 0 : y;
+    int right=x+width>20 ? 20 : x+width,bottom=y+height>11 ? 11 : y+height;
+    if(right>left && bottom>top)
+      canvas.fillRect(238+(6+left)*68/32,64+(6+top)*68/32,
+        (6+right)*68/32-(6+left)*68/32,(6+bottom)*68/32-(6+top)*68/32,color);
+  }
+};
+template<class C> void desktop(C& c,const Palette& p,PcMode mode,uint32_t frame) {
+  PcCaseCanvas<C> shell(c,p.ink);
+  picture(shell,Illustration::Pc,238,64,68);
+  PcScreenCanvas<C> screen(c);
+  if(mode==PcMode::Sleeping) {
+    screen.fillRect(0,0,20,11,rgb(8,16,32));
+    c.fillRect(238+25*68/32,64+19*68/32,26*68/32-25*68/32,20*68/32-19*68/32,rgb(72,110,100));
+  } else if(mode==PcMode::Away) {
+    screen.fillRect(0,0,20,11,rgb(92,153,211));
+    auto cloud=[&](int x,int y) {
+      screen.fillRect(x+2,y,3,1,White); screen.fillRect(x+1,y+1,5,1,White);
+      screen.fillRect(x,y+2,8,1,White); screen.fillRect(x+1,y+3,6,1,Paper);
+    };
+    cloud(20-int((frame%144)*32/144),1);
+    cloud(20-int(((frame+72)%144)*32/144),6);
+  } else {
+    screen.fillRect(0,0,20,11,rgb(24,58,91));
+    unsigned step=(frame/4)%36,row=step/12;
+    const uint16_t colors[]={rgb(153,218,187),Paper,Gold};
+    for(unsigned line=0;line<=row;++line) {
+      unsigned visible=line<row ? 12 : step%12;
+      int indent=line==1 ? 3 : 1;
+      for(unsigned col=0;col<visible;++col)
+        if(col!=3 && col!=8) screen.fillRect(indent+int(col),1+int(line)*3,1,1,colors[line]);
+    }
+    if((frame/6)%2==0) screen.fillRect((row==1 ? 3 : 1)+int(step%12),2+int(row)*3,2,1,White);
+  }
+}
 template<class C> void line(C& c,int x,int y,int endX,int endY,uint16_t color,int size=1) {
   int dx=abs(endX-x),dy=-abs(endY-y),sx=x<endX ? 1 : -1,sy=y<endY ? 1 : -1,error=dx+dy;
   for(;;) {
@@ -164,7 +211,7 @@ template<class C> void rug(C& c,const Palette& p) {
   }
   for(int x=131;x<258;x+=7) c.fillRect(x,207,2,2,fabric);
 }
-template<class C> void room(C& c,unsigned hour,unsigned minute=0) {
+template<class C> void room(C& c,unsigned hour,unsigned minute=0,PcMode mode=PcMode::Coding,uint32_t frame=60) {
   Palette p(hour);
   c.fillRect(0,0,320,212,p.wall);
   c.fillRect(0,175,320,37,p.floor); c.fillRect(0,172,320,3,p.light);
@@ -178,7 +225,12 @@ template<class C> void room(C& c,unsigned hour,unsigned minute=0) {
   window(c,p); clock(c,p,hour,minute); shelf(c,p); lamps(c,p); sofa(c,p);
   c.fillRect(238,123,67,5,p.ink); c.fillRect(240,123,63,2,p.wood);
   c.fillRect(244,128,4,46,p.ink); c.fillRect(294,128,4,46,p.ink);
-  picture(c,Illustration::Pc,238,64,68); bed(c,p);
+  desktop(c,p,mode,frame); bed(c,p);
+}
+template<class C> void awayNote(C& c) {
+  c.fillRect(111,92,100,30,rgb(145,183,221));
+  c.fillRect(109,90,100,30,Blue); c.fillRect(111,92,96,26,White);
+  c.fillRect(151,87,16,7,Gold); text(c,"いってきます",117,97);
 }
 // Use one uniform pixel transform for the body, accessories and eyes.
 template<class C> struct CharacterCanvas {
