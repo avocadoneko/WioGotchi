@@ -4,7 +4,7 @@ namespace gopher {
 constexpr unsigned SouvenirCount=12,SouvenirSlots=3,SouvenirDailyLimit=3;
 constexpr uint8_t NoSouvenir=255;
 inline const char* souvenirName(unsigned item) {
-  static const char* const names[]={"このは","こいし","ぼたん","どんぐり","はなびら","しろいはな",
+  static const char* const names[]={"このは","こいし","かにのて","どんぐり","はなびら","しろいはな",
     "かいがら","うみのいし","もみじ","まつぼっくり","あかいみ","すず"};
   return item<SouvenirCount ? names[item] : "まだ もってないよ";
 }

@@ -7,7 +7,6 @@ using souvenir_art::color;
 using souvenir_art::item;
 using souvenir_art::windowsill;
 using souvenir_art::inventory;
-using souvenir_art::found;
 inline const char* name(unsigned item) { return souvenirName(item); }
 struct Collection:Souvenirs {
   Collection() {

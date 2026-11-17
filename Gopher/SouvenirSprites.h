@@ -5,7 +5,7 @@ inline const char* row(unsigned item,unsigned y) {
   static const char* const sprites[SouvenirCount][16]={
     {"","","         ggg","      gggGGg","    ggGGGLgg","   gGGGLLGGg","  gGGLLGGGGg","  gGLLGGGGg","  gLLGGGGg","   lGGGgg","   lggg","   l","","","",""},
     {"","","","","","      bbbb","    bbSSSbb","   bSHHHSSSb","  bSHHSSSSSSb","  bSSSSSSDDDb","   bDDDDDDDb","    bbbbbbb","","","",""},
-    {"","","     bbbbbb","   bbSSSSSSbb","  bSHHHSSSSSSb","  bSHbSSSSbSSb"," bSSHSSSSSSSSSb"," bSSSSSSSSSSSSb"," bSSSbSSSSbSSSb","  bSSSSSSSSSSb","  bDDSSSSSSDDb","   bbDDDDDDbb","     bbbbbb","","",""},
+    {"     c","     cCCc","  c   cCCec"," cCc  cCCeec"," cCCc  cCCeec"," cCCec  cCCeec"," cCCeCc cCCeec","  cCCeCccCCeec","  cCCeCCCCCeec","   cCCCCCCCeec","    cCCCCCCec","     cCCCCcc","      cCCcc","      cCCc","       cc",""},
     {"","       l","      ll","    lllllll","  llaaaaaaall"," laaaaaaaaaaal"," lllllllllllll","   lYYYYYYYl","   lYYYYYYYl","    lYYYYYl","    lYYYYYl","     lYYYl","      lYl","       l","",""},
     {"","","","","      ppp","     pPPHp","    pPPHHp","     pPPp","      pp","","","","","","",""},
     {"","","       HH","      HHHH","   HHHHYYHHHH","   HHHYYYYHHH","    HHYYYYHH","      HYYH","       gg","       g","    Gg g","     GGg","       g","","",""},
@@ -37,15 +37,18 @@ inline uint16_t color(char pixel) {
     case 'O': return rgb(247,150,86);
     case 'r': return rgb(176,77,86);
     case 'R': return rgb(239,113,123);
+    case 'c': return rgb(176,41,32);
+    case 'C': return rgb(248,66,40);
+    case 'e': return rgb(255,139,80);
     default: return 0;
   }
 }
-template<class C> void item(C& c,unsigned kind,int x,int y,int size=16) {
+template<class C> void item(C& c,unsigned kind,int x,int y,int size=16,uint16_t tint=0) {
   for(unsigned yy=0;yy<16;++yy) {
     const char* pixels=row(kind,yy);
     for(unsigned xx=0;pixels[xx];++xx) if(pixels[xx]!=' ') {
       int left=int(xx)*size/16,top=int(yy)*size/16;
-      c.fillRect(x+left,y+top,(int(xx)+1)*size/16-left,(int(yy)+1)*size/16-top,color(pixels[xx]));
+      c.fillRect(x+left,y+top,(int(xx)+1)*size/16-left,(int(yy)+1)*size/16-top,tint ? tint : color(pixels[xx]));
     }
   }
 }

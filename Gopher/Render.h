@@ -134,7 +134,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   if(finding) {
     const GopherSprite& sprite=gopherSprites[gopherRow(stage,m.pet.form)*4];
     int top=pose.y+body.coordinate(int(sprite.runs[0]/50)*pose.scale);
-    souvenir_art::found(c,ui.foundItem,center,top,skyPeriod((m.now/Hour)%24)==SkyPeriod::Night ? White : Ink);
+    souvenir_art::found(c,ui.foundItem,center,top);
   }
   if(sick) {
     const GopherSprite& sprite=gopherSprites[gopherRow(stage,m.pet.form)*4+sickSpritePose(gopherRow(stage,m.pet.form))];

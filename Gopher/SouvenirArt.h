@@ -30,12 +30,17 @@ template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selec
   snprintf(count,sizeof(count),"%uこ もってる",unsigned(collection.counts[selected])); text(c,count,183,184);
   controls(c,"もどる",collection.counts[selected] ? "かざる" : nullptr,"へや");
 }
-template<class C> void found(C& c,unsigned kind,int center,int top,uint16_t color=Ink) {
+template<class C> void found(C& c,unsigned kind,int center,int top) {
   char message[48]; snprintf(message,sizeof(message),"%s GET！",souvenirName(kind));
   int width=textWidth(message),x=clamp(center-width/2,4,316-width);
   int y=top-60; if(y<28) y=28;
-  text(c,message,x,y,color);
-  item(c,kind,clamp(center-15,4,286),y+20,30);
+  int itemX=clamp(center-15,4,286),itemY=y+20;
+  for(int dy=-1;dy<=1;++dy) for(int dx=-1;dx<=1;++dx) if(dx || dy) {
+    text(c,message,x+dx,y+dy,Ink);
+    item(c,kind,itemX+dx,itemY+dy,30,Ink);
+  }
+  text(c,message,x,y,White);
+  item(c,kind,itemX,itemY,30);
 }
 template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,int selected) {
   c.fillRoundRect(105,40,202,61,6,Panel);

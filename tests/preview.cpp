@@ -556,6 +556,13 @@ int main(int argc,char** argv) {
     view.home(); render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-room.ppm").c_str());
     view.foundItem=8; view.foundCount=1; view.foundAt=1000;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-found.ppm").c_str());
+    view.foundItem=2;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-crab.ppm").c_str());
+    canvas.fillRect(0,0,320,240,Paper);
+    souvenir_art::item(canvas,2,80,20,160); text(canvas,"かにのて",132,204);
+    canvas.save((root+"-souvenir-crab-item.ppm").c_str());
+    owner.now=clockTimestamp(2026,11,17,19,30);
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-crab-night.ppm").c_str());
     view.page=Page::Souvenirs; owner.souvenirs.counts[8]=65535;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-many.ppm").c_str());
   }
