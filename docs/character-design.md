@@ -24,6 +24,8 @@ Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/lice
 
 黒目と笑顔は別の描画層にして、縮小後も視線の位置と弧の形を揃える。ベビーの喜びには手が2つの基本ポーズを使う。まるの腕が増えていた古いポーズ画像は使用しない。
 
+おみやげ発見時は `Gopher/RaisedHands.h` の座標変換で元の手を外し、小さな両手を上げる。手が4つにならないように置き換え、腕の線は追加しない。ハッピーは普段の目、ほかは短い弧の笑顔。画像バッファは増やさず、元の50×50座標で描く。
+
 再生成はPillowが使えるPythonで `python3 tools/make_sprites.py`。生成ヘッダーをGitに含めているため、通常のビルドでは画像ツールは不要。
 
 ![実機描画と同じ関数による一覧](gopher-characters.png)

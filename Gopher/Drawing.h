@@ -3,6 +3,7 @@
 #include "Art.h"
 #include "Font.h"
 #include "DotIcons.generated.h"
+#include "SouvenirSprites.h"
 namespace gopher {
 // Leave the upper 28 pixels for guides beneath the three physical buttons.
 template<class C> struct SceneCanvas {
@@ -78,6 +79,7 @@ template<class C> void picture(C& c,Illustration illustration,int x,int y,int si
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
   if(kind==CreditsItem) { copyrightIcon(c,x,y,size,filled); return; }
   if(kind==AdminItem) { picture(c,Illustration::Pc,x,y,size,filled); return; }
+  if(kind==SouvenirItem) { souvenir_art::item(c,8,x,y,size); return; }
   picture(c,Illustration(kind%MenuCount),x,y,size,filled);
 }
 template<class C> struct IconHalfCanvas {

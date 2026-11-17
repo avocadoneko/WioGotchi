@@ -1,5 +1,7 @@
 #pragma once
 #include "Input.h"
+#include "Souvenirs.h"
+#include "ClockEditor.h"
 #include <new>
 #include <stddef.h>
 #include <string.h>
@@ -18,8 +20,9 @@ enum class Form : uint8_t { Maru, Yaruki, Happy, Dere, Osha, Uto, Bosa, Dragon }
 enum class Cause : uint8_t { None, Age, Hunger, Bugs, Dirty, Lonely, Snacks };
 enum class Care : uint8_t { Meal, Snack, Clean, Pet };
 enum class Result : uint8_t { Ok, Full, Sleeping, Ill, Unavailable, Cooldown, Capacity };
-enum Event : uint8_t { Need=1, Danger=2, Evolved=4, Died=8, Hatched=16, Pooped=32 };
-inline bool audibleEvent(uint8_t events) { return (events&(Need|Danger|Evolved|Died|Hatched))!=0; }
+enum Event : uint8_t { Need=1, Danger=2, Evolved=4, Died=8, Hatched=16, Pooped=32, Found=64 };
+inline bool audibleEvent(uint8_t events) { return (events&(Need|Danger|Evolved|Died|Hatched|Found))!=0; }
+constexpr size_t LegacyModelSize=20808;
 inline const char* formName(Form form) {
   static const char* names[]={"まるゴーファー","やるきゴーファー","ハッピーゴーファー","でれゴーファー","おしゃゴーファー","うとゴーファー","ぼさゴーファー","ドラゴーファー"};
   return names[unsigned(form)<8 ? unsigned(form) : 0];
@@ -115,7 +118,7 @@ struct Memory {
   uint16_t visits[FriendLimit]={};
 };
 struct Model {
-  uint32_t schema=5, now=0, generation=1, randomState=1, lastMinute=0;
+  uint32_t schema=6, now=0, generation=1, randomState=1, lastMinute=0;
   uint64_t id=0;
   Settings settings;
   Pet pet;
@@ -123,12 +126,14 @@ struct Model {
   Memory memories[HistoryLimit];
   uint16_t memoryCount=0, friendCount=0;
   uint8_t pendingEvents=0, needNotified=0, dangerNotified=0, wasSleeping=0;
+  alignas(8) Souvenirs souvenirs;
   // Construct in place: a temporary Model exceeds rpcUnified's 20 KB task stack.
   void reset() { this->~Model(); new (this) Model(); }
   uint32_t random() { uint32_t x=randomState; x^=x<<13; x^=x>>17; x^=x<<5; return randomState=x ? x : 1; }
   void begin(uint32_t timestamp,uint32_t seed,uint64_t device) {
     now=timestamp; lastMinute=now/60; randomState=seed ? seed : 1; id=device;
     pet.since=now;
+    souvenirs.seed(device,seed);
   }
   bool sleeping() const {
     unsigned minute=(now/60)%1440;
@@ -207,6 +212,13 @@ struct Model {
       unsigned previous=pet.traits.movement[day];
       pet.traits.movement[day]=uint16_t(minutes>=65535-previous ? 65535 : previous+minutes);
     }
+  }
+  bool collectSouvenirs(unsigned minutes,bool visiting=false) {
+    if(!alive() || sleeping() || visiting || !minutes) return false;
+    ClockEditor date; date.begin(now);
+    bool found=souvenirs.walk(minutes,now/Day,date.month)>0;
+    if(found) pendingEvents|=Found;
+    return found;
   }
   Form evolve() {
     const EvolutionScores scores=evolutionScores(pet,friendCount);
@@ -289,6 +301,7 @@ struct Model {
     now=target; lifecycle(timing);
   }
   void setClock(uint32_t target,const LifeTimings& timing=NormalTimings) {
+    souvenirs.moveClock(now,target);
     if(target>=now) { advance(target,false,false,timing); return; }
     // A backwards clock correction keeps elapsed ages and care cooldowns.
     int64_t delta=int64_t(target)-now;
@@ -363,10 +376,12 @@ struct Model {
       else if(pet.risk>=IllnessRiskMinutes) pet.risk=IllnessRiskMinutes-1;
       schema=5;
     }
+    if(schema==5) { souvenirs=Souvenirs(); souvenirs.seed(id,randomState); schema=6; }
+    if(souvenirs.unannounced) pendingEvents|=Found;
     return valid();
   }
   bool valid() const {
-    if(!(schema==5 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+    if(!(schema==6 && souvenirs.valid() && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
       && pet.bugs<=3 && pet.bugMinutes<BugGrowthMinutes && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
       && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
       && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None
@@ -383,5 +398,6 @@ struct Model {
 };
 static_assert(offsetof(Pet,poop)==4 && offsetof(Pet,eggFound)==6 && offsetof(Pet,since)==8
   && offsetof(Pet,bugMinutes)==62 && offsetof(Pet,lastCare)==64
-  && sizeof(Pet)==256 && sizeof(Model)==20808,"Keep v2 save layout for migration");
+  && sizeof(Pet)==256 && offsetof(Model,souvenirs)==LegacyModelSize,"Keep the v2-v5 save prefix for migration");
+inline bool supportedSaveSize(uint32_t size) { return size==sizeof(Model) || size==LegacyModelSize; }
 }

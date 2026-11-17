@@ -28,7 +28,7 @@ template<class Store> class FileSlots {
     if(!file || file.isDirectory()) { foreign=true; return false; }
     SaveHeader h={};
     foreign=file.size()>JournalSlotSize || file.size()<sizeof(h) || file.read(&h,sizeof(h))!=sizeof(h)
-      || h.magic!=JournalMagic || h.version!=2 || h.size!=sizeof(Model);
+      || h.magic!=JournalMagic || h.version!=2 || !supportedSaveSize(h.size);
     return !foreign;
   }
 public:

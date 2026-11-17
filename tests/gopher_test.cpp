@@ -1,6 +1,7 @@
 #include "../Gopher/Ui.h"
 #include "../Gopher/Journal.h"
 #include "../Gopher/FileSlots.h"
+#include "../Gopher/Accelerometer.h"
 #include "file_store.h"
 #include <cassert>
 #include <cstdio>
@@ -32,7 +33,32 @@ struct MemoryFlash {
     for(size_t i=0;i<n;++i) bytes[at+i]&=p[i]; return true;
   }
 };
+struct SensorRegisters {
+  static uint8_t registers[256];
+  static bool connected;
+  bool recover() { return connected; }
+  bool write(uint8_t reg,uint8_t value) { registers[reg]=value; return connected; }
+  bool read(uint8_t reg,uint8_t* bytes,unsigned count) {
+    if(!connected) return false;
+    for(unsigned i=0;i<count;++i) bytes[i]=registers[(reg&0x7f)+i];
+    return true;
+  }
+};
+uint8_t SensorRegisters::registers[256]={};
+bool SensorRegisters::connected=true;
 int main() {
+  {
+    Accelerometer<SensorRegisters> sensor;
+    assert(!sensor.begin());
+    SensorRegisters::registers[0x0f]=0x33; assert(sensor.begin());
+    assert(SensorRegisters::registers[0x20]==0x37 && SensorRegisters::registers[0x23]==0x80);
+    const uint8_t samples[]={0x80,0x3e,0x80,0xc1,0x40,0x1f};
+    memcpy(SensorRegisters::registers+0x28,samples,sizeof(samples));
+    float x=0,y=0,z=0; assert(sensor.sample(x,y,z) && x==1 && y==-1 && z==0.5f);
+    SensorRegisters::connected=false; assert(!sensor.begin() && !sensor.sample(x,y,z));
+    assert(x==1 && y==-1 && z==0.5f); // A failed transfer never injects zero motion.
+    SensorRegisters::connected=true; assert(sensor.begin());
+  }
   {
     assert(level(-1)==0 && level(0)==0 && level(1)==1 && level(1250)==1 && level(1251)==2);
     assert(level(8750)==7 && level(8751)==8 && level(10000)==8 && level(20000)==8);
@@ -241,7 +267,7 @@ int main() {
       Model saved=baby(); uint32_t attempted=saved.now;
       saved.schema=3; saved.pet.nextDebug=attempted+30*Minute; saved.now+=minutes*Minute;
       uint32_t born=saved.pet.born;
-      assert(saved.restoreSave() && saved.schema==5 && saved.pet.nextDebug==attempted+DebugCooldown);
+      assert(saved.restoreSave() && saved.schema==6 && saved.pet.nextDebug==attempted+DebugCooldown);
       assert(saved.pet.born==born && saved.generation==1 && saved.restoreSave() && saved.pet.nextDebug==attempted+DebugCooldown);
       saved.pet.bugs=3;
       assert(saved.startDebug()==(minutes<10 ? Result::Cooldown : Result::Ok));
@@ -318,7 +344,7 @@ int main() {
   {
     Model m=baby(); Ui ui; Social s; Activity a;
     const int up[]={0,1,2,0,1,2};
-    const int down[][6]={{3,4,5,3,4,5},{3,4,2,3,4,-1}};
+    const int down[][6]={{3,4,5,3,4,5},{3,4,5,3,4,5}};
     for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
       ui.openMenu(tab);
       for(unsigned i=0;i<menuCount(m,tab);++i) {
@@ -330,7 +356,7 @@ int main() {
       }
     }
     ui.openMenu(MenuTab::Other); ui.cursor=2; ui.key(Key::Down,m,s,a,2);
-    assert(ui.cursor==2); // No item below friends in the five-item menu.
+    assert(ui.cursor==5); // Both tabs have a complete six-item grid.
     m.pet.stage=Stage::Angel; ui.cursor=2; ui.key(Key::Down,m,s,a,3);
     assert(ui.cursor==5); // The sixth item is present during farewell.
     ui.key(Key::Up,m,s,a,4); assert(ui.cursor==2);
@@ -430,7 +456,7 @@ int main() {
     ui.key(Key::Back,m,s,a,9); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && unsigned(ui.cursor)==menuCount(m,ui.menu)-1);
     m.pet.stage=Stage::Angel;
     assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
-    assert(menuItem(menuCount(m,ui.menu)-2,ui.menu,hasFarewell(m))==11);
+    assert(menuItem(menuCount(m,ui.menu)-2,ui.menu,hasFarewell(m))==SouvenirItem);
     ui.home(); ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
     ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
     ui.key(Key::Middle,m,s,a,10);
@@ -477,7 +503,7 @@ int main() {
     ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
     m.pet.stage=Stage::Angel; ui.openMenu(MenuTab::Other);
     assert(menuCount(m,ui.menu)==6);
-    ui.cursor=4; ui.key(Key::Confirm,m,s,a,12);
+    ui.home(); ui.key(Key::Middle,m,s,a,12);
     assert(ui.page==Page::Sleep && ui.newGeneration);
   }
   {
@@ -589,7 +615,7 @@ int main() {
       Model saved=baby(); saved.schema=4; saved.pet.bugs=uint8_t(bugs); saved.pet.bugMinutes=65535;
       saved.pet.risk=119; saved.pet.poop=17; saved.pet.traits.movement[0]=97;
       uint32_t born=saved.pet.born;
-      assert(saved.restoreSave() && saved.schema==5 && saved.pet.bugs==bugs && !saved.pet.bugMinutes);
+      assert(saved.restoreSave() && saved.schema==6 && saved.pet.bugs==bugs && !saved.pet.bugMinutes);
       assert(saved.pet.risk==(bugs ? 0 : 119) && saved.pet.poop==17 && saved.pet.born==born && saved.pet.traits.movement[0]==97);
       if(bugs) saved.pet.bugMinutes=59;
       assert(saved.restoreSave() && saved.pet.bugMinutes==(bugs ? 59 : 0));
@@ -603,7 +629,7 @@ int main() {
     memcpy(flash.bytes.data()+sizeof(header),&old,sizeof(old));
     uint32_t committed=JournalCommit; memcpy(flash.bytes.data()+sizeof(header)+sizeof(old),&committed,4);
     Journal<MemoryFlash> journal(flash,0); Model loaded;
-    assert(journal.load(loaded) && loaded.schema==5 && loaded.pet.bugs==2 && !loaded.pet.bugMinutes);
+    assert(journal.load(loaded) && loaded.schema==6 && loaded.pet.bugs==2 && !loaded.pet.bugMinutes);
     loaded.pet.bugMinutes=59; assert(journal.save(loaded));
     Journal<MemoryFlash> reopened(flash,0); Model resumed;
     assert(reopened.load(resumed) && resumed.pet.bugMinutes==59 && resumed.pet.bugs==2);
@@ -700,7 +726,7 @@ int main() {
     original.memories[0].stage=Stage::Adult; original.memories[0].form=Form::Happy; original.memories[0].cause=Cause::Age;
     for(unsigned found=0;found<2;++found) {
       MemoryFlash flash;
-      std::vector<uint8_t> payload(reinterpret_cast<const uint8_t*>(&original),reinterpret_cast<const uint8_t*>(&original)+sizeof(Model));
+      std::vector<uint8_t> payload(reinterpret_cast<const uint8_t*>(&original),reinterpret_cast<const uint8_t*>(&original)+LegacyModelSize);
       uint32_t schema=2; memcpy(payload.data(),&schema,sizeof(schema));
       size_t flags=offsetof(Model,pet);
       payload[flags+4]=3; payload[flags+5]=uint8_t(found); payload[flags+6]=0xa5; payload[flags+7]=0x5a;
@@ -710,7 +736,7 @@ int main() {
       assert(flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
       auto previous=flash.bytes;
       Model restored; Journal<MemoryFlash> journal(flash,0);
-      assert(journal.load(restored) && restored.schema==5 && restored.pet.poop==3 && restored.pet.eggFound==found);
+      assert(journal.load(restored) && restored.schema==6 && restored.pet.poop==3 && restored.pet.eggFound==found);
       assert(restored.generation==14 && !strcmp(restored.settings.username,"saved-player"));
       assert(restored.pet.bond==4321 && restored.pet.food==6789 && restored.pet.joy==7654);
       assert(restored.friendCount==1 && restored.friends[0].total==1 && restored.pet.visits[0]==1);
@@ -906,8 +932,8 @@ int main() {
   {
     Model owner=baby(); strcpy(owner.settings.username,"avocadoneko");
     assert(adminEnabled(owner) && menuCount(owner,MenuTab::Other)==6);
-    assert(menuItem(4,MenuTab::Other,false,true)==AdminItem && menuItem(5,MenuTab::Other,false,true)==CreditsItem);
-    Ui ui; Social social; Activity activity; ui.openMenu(MenuTab::Other); ui.cursor=4;
+    assert(menuItem(4,MenuTab::Other,false,true)==SouvenirItem && menuItem(5,MenuTab::Other,false,true)==CreditsItem);
+    Ui ui; Social social; Activity activity; ui.page=Page::Settings; ui.cursor=SettingsCount;
     uint32_t random=owner.randomState; Pet original=owner.pet;
     ui.key(Key::Confirm,owner,social,activity,0); assert(ui.page==Page::Admin && ui.admin.view==AdminView::Scores);
     ui.key(Key::Menu,owner,social,activity,1); assert(ui.admin.view==AdminView::Forecast);
@@ -916,7 +942,7 @@ int main() {
     ui.key(Key::Middle,owner,social,activity,21); assert(ui.admin.recordPage==1);
     assert(!ui.dirty && owner.randomState==random && !memcmp(&owner.pet,&original,sizeof(Pet)));
     ui.key(Key::Back,owner,social,activity,22); assert(ui.admin.view==AdminView::Scores);
-    ui.key(Key::Back,owner,social,activity,23); assert(ui.page==Page::Menu && ui.cursor==4);
+    ui.key(Key::Back,owner,social,activity,23); assert(ui.page==Page::Settings && ui.cursor==SettingsCount);
     owner.pet.stage=Stage::Angel;
     assert(menuCount(owner,MenuTab::Other)==6 && menuItem(5,MenuTab::Other,true,true)==CreditsItem);
     ui.home(); ui.key(Key::Middle,owner,social,activity,24); assert(ui.page==Page::Sleep && ui.newGeneration);
@@ -950,5 +976,98 @@ int main() {
     m.friendCount=FriendLimit; for(auto& count:m.pet.visits) count=1;
     assert(!forecast(m,unsigned(ForecastAction::FirstVisit),1).possible);
   }
-  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin");
+  {
+    Model owner=baby(); assert(!adminGrantSouvenirs(owner));
+    strcpy(owner.settings.username,"avocadoneko"); Model original=owner;
+    assert(adminGrantSouvenirs(owner) && owner.souvenirs.total()==2);
+    assert(owner.souvenirs.displayed[0]==0 && owner.souvenirs.displayed[1]==1 && !adminGrantSouvenirs(owner));
+    owner.souvenirs=original.souvenirs;
+    assert(!memcmp(&owner,&original,sizeof(Model)));
+  }
+  {
+    for(unsigned seed=1;seed<=500;++seed) {
+      Souvenirs walking; walking.seed(1234,seed);
+      assert(!walking.walk(4,20000,11) && !walking.total());
+      assert(walking.walk(6,20000,11)==1 && walking.total()==1);
+      walking.walk(50,20000,11); assert(walking.total()==3 && walking.today==3 && walking.valid());
+      assert(!walking.walk(600,20000,11) && walking.total()==3);
+      walking.walk(10,20001,11); assert(walking.total()==4 && walking.today==1 && walking.valid());
+      for(auto count:walking.displayed) assert(count==NoSouvenir || walking.counts[count]);
+    }
+    for(unsigned month=1;month<=12;++month) {
+      Souvenirs bag; bag.seed(1,month);
+      for(unsigned day=1;day<40;++day) bag.walk(60,20000+day,month);
+      assert(bag.kinds()==6 && bag.total()==117);
+      assert(bag.counts[0] && bag.counts[1] && bag.counts[2] && bag.counts[3]);
+    }
+    Model m=baby(); uint32_t random=m.randomState;
+    m.collectSouvenirs(4); assert(m.souvenirs.walked==4 && !m.souvenirs.total());
+    m.now+=Day; m.collectSouvenirs(6); assert(m.souvenirs.total()==1);
+    assert(m.randomState==random && m.takeEvents()&Found);
+    Souvenirs saved=m.souvenirs; m.die(Cause::Age); m.nextGeneration();
+    assert(!memcmp(&saved,&m.souvenirs,sizeof(saved)));
+    m=baby(23); assert(!m.collectSouvenirs(60) && !m.souvenirs.total());
+    m=baby(); assert(!m.collectSouvenirs(60,true) && !m.souvenirs.total());
+    m.pet.stage=Stage::Adult; assert(m.collectSouvenirs(10) && !m.pet.traits.movement[0]);
+    Souvenirs bag; bag.counts[8]=1;
+    assert(bag.place(0,8) && bag.place(1,8) && bag.displayed[0]==NoSouvenir);
+    bag.counts[8]=2; assert(bag.place(0,8) && bag.valid());
+    assert(bag.place(0,NoSouvenir) && bag.counts[8]==2 && bag.place(2,8));
+    assert(!bag.place(3,8) && !bag.place(0,12));
+    for(unsigned kind:{0u,1u,2u,3u,8u,9u}) bag.counts[kind]=65535;
+    assert(!bag.walk(60,20000,11) && bag.valid());
+    m=baby(); m.collectSouvenirs(60); unsigned quota=m.souvenirs.today;
+    m.setClock(m.now-Day); assert(!m.collectSouvenirs(60) && m.souvenirs.today==quota);
+    MemoryFlash flash; Journal<MemoryFlash> journal(flash,0); assert(journal.save(m));
+    Model restored; assert(journal.load(restored) && !memcmp(&m.souvenirs,&restored.souvenirs,sizeof(Souvenirs)));
+    MemoryFiles card; FileSlots<MemoryFiles> slots(card); assert(slots.begin(m.id,false));
+    Journal<FileSlots<MemoryFiles>> sd(slots,0); assert(sd.save(m) && sd.load(restored));
+    assert(!memcmp(&m.souvenirs,&restored.souvenirs,sizeof(Souvenirs)));
+  }
+  {
+    Model original=baby(); original.generation=15; original.pet.traits.movement[1]=2;
+    MemoryFlash flash;
+    uint32_t legacySchema=5;
+    std::vector<uint8_t> payload(reinterpret_cast<const uint8_t*>(&original),reinterpret_cast<const uint8_t*>(&original)+LegacyModelSize);
+    memcpy(payload.data(),&legacySchema,sizeof(legacySchema));
+    SaveHeader header={JournalMagic,2,42,uint32_t(payload.size()),~crcUpdate(0xffffffff,payload.data(),payload.size())};
+    uint32_t commit=JournalCommit;
+    assert(flash.write(0,&header,sizeof(header)) && flash.write(sizeof(header),payload.data(),payload.size())
+      && flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
+    auto old=flash.bytes;
+    Journal<MemoryFlash> journal(flash,0); Model restored;
+    assert(journal.load(restored) && restored.schema==6 && restored.generation==15 && restored.pet.traits.movement[1]==2);
+    assert(!restored.souvenirs.total() && restored.souvenirs.valid());
+    restored.collectSouvenirs(10); flash.writesLeft=2; assert(!journal.save(restored));
+    Journal<MemoryFlash> interrupted(flash,0); Model fallback;
+    assert(interrupted.load(fallback) && fallback.generation==15 && !fallback.souvenirs.total());
+    flash.writesLeft=-1; assert(interrupted.save(restored));
+    assert(interrupted.load(fallback) && fallback.souvenirs.total()==1);
+    assert(std::equal(old.begin(),old.begin()+JournalSlotSize,flash.bytes.begin()));
+    MemoryFiles card; FileSlots<MemoryFiles> slots(card); assert(slots.begin(original.id,false));
+    card.files[std::string(slots.directory())+"/N0.SAV"]=std::vector<uint8_t>(old.begin(),old.begin()+sizeof(header)+payload.size()+4);
+    Journal<FileSlots<MemoryFiles>> sd(slots,0);
+    assert(sd.load(fallback) && fallback.schema==6 && fallback.generation==15 && !fallback.souvenirs.total());
+    assert(sd.save(restored) && sd.load(fallback) && fallback.souvenirs.total()==1);
+    // A new-schema payload truncated to the old length must not be migrated.
+    MemoryFlash truncated; legacySchema=6; memcpy(payload.data(),&legacySchema,sizeof(legacySchema));
+    header.crc=~crcUpdate(0xffffffff,payload.data(),payload.size());
+    assert(truncated.write(0,&header,sizeof(header)) && truncated.write(sizeof(header),payload.data(),payload.size())
+      && truncated.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
+    Journal<MemoryFlash> invalid(truncated,0); assert(!invalid.load(fallback));
+  }
+  {
+    Model m=baby(); Ui ui; Social social; Activity activity;
+    ui.openMenu(MenuTab::Other); ui.cursor=4; ui.key(Key::Confirm,m,social,activity,0);
+    assert(ui.page==Page::Souvenirs); ui.key(Key::Confirm,m,social,activity,1);
+    assert(ui.page==Page::Souvenirs && !ui.dirty);
+    m.souvenirs.counts[0]=1; ui.key(Key::Middle,m,social,activity,2);
+    assert(ui.page==Page::SouvenirSlot); ui.key(Key::Right,m,social,activity,3); ui.key(Key::Middle,m,social,activity,4);
+    assert(ui.page==Page::Souvenirs && m.souvenirs.displayed[1]==0 && ui.dirty);
+    ui.dirty=false; ui.key(Key::Middle,m,social,activity,5); ui.key(Key::Middle,m,social,activity,6);
+    assert(ui.page==Page::Souvenirs && ui.dirty && m.souvenirs.displayed[0]==0 && m.souvenirs.displayed[1]==NoSouvenir);
+    ui.key(Key::Middle,m,social,activity,7); ui.key(Key::Menu,m,social,activity,8);
+    assert(ui.page==Page::Souvenirs && m.souvenirs.displayed[0]==NoSouvenir && m.souvenirs.counts[0]==1);
+  }
+  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin, souvenirs and legacy migration");
 }

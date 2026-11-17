@@ -1,5 +1,6 @@
 #include <TFT_eSPI.h>
-#include <LIS3DHTR.h>
+#include "Accelerometer.h"
+#include "MotionBus.h"
 #include "Hardware.h"
 #include "SdBackup.h"
 #include "Bluetooth.h"
@@ -19,7 +20,7 @@ FlashBackend primaryFlash;
 Journal<FlashBackend> journal(primaryFlash,QuickLifecycle ? ReviewSaveBase : NormalSaveBase);
 SdBackup sdBackup;
 Bluetooth radio;
-LIS3DHTR<TwoWire> accelerometer;
+Accelerometer<MotionBus> accelerometer;
 Backlight backlight;
 Audio audio;
 DisplayIdle idle;
@@ -27,6 +28,7 @@ Button keys[8];
 const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN,WIO_5S_PRESS,WIO_KEY_C,WIO_KEY_B,WIO_KEY_A};
 const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Middle,Key::Menu};
 uint32_t frameAt=0,sensorAt=0,ambientAt=0,saveAt=0,beatAt=0;
+uint32_t sensorRetryAt=0;
 uint32_t observedGeneration=0;
 Stage advertisedStage=Stage::Waiting;
 bool ready=false,storageReady=false,restoredFromSave=false;
@@ -141,20 +143,37 @@ void input(uint32_t ms) {
 void notifications(uint32_t ms) {
   if(ui.clockRequired || model.sleeping() || social.phase!=VisitPhase::Idle || activity.round!=Round::None || !model.settings.configured || ui.page==Page::Sprites) return;
   uint8_t events=model.takeEvents();
+  if((events&Found) && (!model.alive() || model.pet.bugs)) {
+    model.pendingEvents|=Found; events&=uint8_t(~Found);
+  }
   if(!events) return;
   if(idle.asleep) ui.home();
   idle.notify(ms); ui.dirty=true;
   if(events&(Evolved|Hatched)) { activity.start(Round::Evolution,ms); ui.page=Page::Activity; }
   if(events&Died) { activity=Activity(); ui.home(); }
-  if(model.settings.sound && audibleEvent(events)) audio.play(events&Died ? Sound::Sleep : events&(Evolved|Hatched) ? Sound::Grow : Sound::Start,ms);
+  if(events&Found) {
+    if(events&(Evolved|Hatched|Died)) model.pendingEvents|=Found;
+    else {
+      ui.home();
+      ui.foundItem=model.souvenirs.last; ui.foundCount=model.souvenirs.unannounced; ui.foundAt=ms;
+      model.souvenirs.unannounced=0;
+    }
+  }
+  if(model.settings.sound && audibleEvent(events)) audio.play(events&Died ? Sound::Sleep : events&(Evolved|Hatched) ? Sound::Grow : events&Found ? Sound::Catch : Sound::Start,ms);
 }
 void updateRoomMotion(uint32_t ms) {
   bool visible=ui.page==Page::Home || ui.page==Page::Status;
-  ui.roomMotion.update(model,ms,!visible || idle.asleep || activity.round!=Round::None || social.phase!=VisitPhase::Idle);
+  bool finding=ui.foundCount && !elapsed(ms,ui.foundAt,4000);
+  ui.roomMotion.update(model,ms,!visible || finding || idle.asleep || activity.round!=Round::None || social.phase!=VisitPhase::Idle);
 }
 void diagnostics() {
   if(!Serial.available()) return;
   char command=Serial.read();
+  if(command=='G') {
+    bool granted=!ui.clockRequired && activity.round==Round::None && adminGrantSouvenirs(model);
+    if(granted) { ui.dirty=true; saveGame(); }
+    Serial.print("{\"souvenirsGranted\":"); Serial.print(granted ? "true" : "false"); Serial.println("}");
+  }
   // Explicit owner maintenance; the admin screens themselves remain read-only.
   if(command=='M') {
     bool cleared=!ui.clockRequired && activity.round==Round::None && adminClearMovement(model);
@@ -213,6 +232,13 @@ void diagnostics() {
     Serial.print(",\"roomY\":"); Serial.print(ui.roomMotion.feet);
     Serial.print(",\"roomMoving\":"); Serial.print(ui.roomMotion.walking ? "true" : "false");
     Serial.print(",\"adminEnabled\":"); Serial.print(adminEnabled(model) ? "true" : "false");
+    Serial.print(",\"souvenirCounts\":[");
+    for(unsigned i=0;i<SouvenirCount;++i) { if(i) Serial.print(','); Serial.print(model.souvenirs.counts[i]); }
+    Serial.print("],\"souvenirDisplay\":[");
+    for(unsigned i=0;i<SouvenirSlots;++i) { if(i) Serial.print(','); Serial.print(model.souvenirs.displayed[i]); }
+    Serial.print("],\"souvenirWalked\":"); Serial.print(model.souvenirs.walked);
+    Serial.print(",\"souvenirTarget\":"); Serial.print(model.souvenirs.target);
+    Serial.print(",\"souvenirsToday\":"); Serial.print(model.souvenirs.today);
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
   if(QuickLifecycle && command>='0' && command<='9') {
@@ -256,7 +282,6 @@ void setup() {
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }
   storageReady=primaryFlash.begin();
   bool loaded=storageReady && journal.load(model);
-  bool loadedReview=loaded;
   sdBackup.begin(deviceIdentity(),QuickLifecycle,millis());
   if(!loaded) loaded=sdBackup.load(model);
   if(!loaded && storageReady && QuickLifecycle) {
@@ -270,9 +295,8 @@ void setup() {
   // Restart only the current review interval; normal restarts keep elapsed age.
   if(QuickLifecycle && loaded) restartLifeStage(model,now,ReviewTimings);
   if(loaded && gameClock.resumed) model.advance(now,false,false,activeTimings());
-  accelerometer.begin(Wire1); ui.sensorOk=bool(accelerometer);
-  if(ui.sensorOk) { accelerometer.setOutputDataRate(LIS3DHTR_DATARATE_25HZ); accelerometer.setFullScaleRange(LIS3DHTR_RANGE_2G); }
-  ui.boot(model,!loaded || !gameClock.resumed,now); ui.dirty=!loadedReview || QuickLifecycle; idle.begin(millis()); saveAt=millis();
+  ui.sensorOk=accelerometer.begin();
+  ui.boot(model,!loaded || !gameClock.resumed,now); ui.dirty=true; idle.begin(millis()); saveAt=millis();
   if(model.settings.configured && !ui.clockRequired) model.discoverEgg();
   updateRoomMotion(millis());
   render(screen,model,ui,social,activity,millis()); screen.pushSprite(0,0);
@@ -290,13 +314,13 @@ void loop() {
   if(elapsed(ms,sensorAt,40)) {
     sensorAt=ms;
     if(ui.sensorOk) {
-      float x,y,z; accelerometer.getAcceleration(&x,&y,&z);
-      if(isfinite(x)&&isfinite(y)&&isfinite(z)) {
+      float x,y,z;
+      if(accelerometer.sample(x,y,z)) {
         bool measuring=!activity.game() && !activity.debugging();
         bool growing=!ui.clockRequired && model.alive() && !model.sleeping() && social.phase!=VisitPhase::Visiting;
         ui.sensors.sampleMotion(x,y,z,measuring,ms,growing);
-      } else { ui.sensorOk=false; ui.sensors.motion.resetActivity(); }
-    }
+      } else { ui.sensorOk=false; sensorRetryAt=ms; ui.sensors.motion.resetActivity(); }
+    } else if(elapsed(ms,sensorRetryAt,5000)) { sensorRetryAt=ms; ui.sensorOk=accelerometer.begin(); }
   }
   if(elapsed(ms,ambientAt,200)) {
     ambientAt=ms; ui.sensors.sampleAmbient(analogRead(WIO_LIGHT),unsigned(microphoneEnvelope()));
@@ -307,6 +331,9 @@ void loop() {
   if(!ui.clockRequired) {
     model.advance(now,moving,social.phase==VisitPhase::Visiting,activeTimings());
     model.recordActivity(activeMinutes,social.phase==VisitPhase::Visiting);
+    if(activeMinutes && model.alive() && !model.sleeping() && social.phase!=VisitPhase::Visiting) {
+      model.collectSouvenirs(activeMinutes); ui.dirty=true;
+    }
   }
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
   runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);

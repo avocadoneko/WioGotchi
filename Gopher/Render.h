@@ -1,6 +1,7 @@
 #pragma once
 #include "RoomArt.h"
 #include "SeasonalRoom.h"
+#include "SouvenirArt.h"
 #include "BalanceArt.h"
 #include "AdminArt.h"
 #include "CreatorIcon.generated.h"
@@ -9,9 +10,10 @@ namespace gopher {
 template<class C> void room(C& c,unsigned hour,unsigned minute=0,room_art::PcMode mode=room_art::PcMode::Coding,uint32_t frame=0) {
   room_art::drawRoom(c,hour,minute,mode,frame);
 }
-template<class C> void room(C& c,const Model& model,room_art::PcMode mode,uint32_t frame) {
+template<class C> void room(C& c,const Model& model,room_art::PcMode mode,uint32_t frame,const Souvenirs* preview=nullptr,int selected=-1) {
   ClockEditor date; date.begin(model.now);
   seasonal_room::drawRoom(c,date.month,date.day,date.hour,date.minute,mode,frame);
+  souvenir_art::windowsill(c,preview ? *preview : model.souvenirs,selected);
 }
 template<class C> void balanceSky(C& c,SkyPeriod period,uint32_t frame,bool cleared=false,uint32_t passed=0) {
   if(period==SkyPeriod::Night) {
@@ -88,8 +90,8 @@ inline room_art::PcMode roomPcMode(const Model& model,const Social& social) {
   if(social.phase==VisitPhase::Visiting && social.guest) return room_art::PcMode::Away;
   return model.sleeping() ? room_art::PcMode::Sleeping : room_art::PcMode::Coding;
 }
-template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
-  room(c,m,roomPcMode(m,social),ui.frame);
+template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms,const Souvenirs* preview=nullptr,int selected=-1) {
+  room(c,m,roomPcMode(m,social),ui.frame,preview,selected);
   if(social.phase==VisitPhase::Visiting) {
     if(social.guest) { awayNote(c); return; }
     gopherArt(c,60,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
@@ -106,6 +108,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     return;
   }
   bool sick=m.pet.bugs>0;
+  bool finding=ui.page==Page::Home && ui.foundCount && !elapsed(ms,ui.foundAt,4000) && !sick;
   bool celebrating=!sick && activity.cleanCelebrating(ms);
   bool asleep=m.sleeping(), happy=celebrating || activity.round==Round::Pet || activity.round==Round::Feed || activity.round==Round::Snack || (m.pet.joy>7000 && ui.frame%160<30);
   Stage stage=m.pet.stage;
@@ -119,7 +122,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     return;
   }
   RoomPose pose=sick ? sickPose(stage) : ui.roomMotion.pose(stage,ui.frame,m.pet.health>2500,activity.round==Round::None);
-  if(celebrating) pose=ui.roomMotion.pose(stage,ui.frame,false,false);
+  if(celebrating || finding) pose=ui.roomMotion.pose(stage,ui.frame,false,false);
   if(activity.round==Round::Refuse) pose.x+=ui.frame%8<4 ? -4 : 4;
   int center=pose.x+roomExtent(stage)/2,ground=pose.y+roomExtent(stage);
   int jump=sick ? 0 : activity.cleanJump(ms,pose.scale); pose.y-=jump;
@@ -127,7 +130,12 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   c.fillRoundRect(center-shadow,ground-2,2*shadow,4,2,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(72,87,104) : rgb(184,146,113));
   int walkPose=pose.walking ? int((ui.frame/3)%2) : -1;
   room_art::CharacterCanvas<C> body(c,pose.x,pose.y,stage==Stage::Adult);
-  gopherArt(body,0,0,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,sick || m.pet.health<2500,false,walkPose,pose.left,sick);
+  gopherArt(body,0,0,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,sick || m.pet.health<2500,false,walkPose,finding ? false : pose.left,sick,finding);
+  if(finding) {
+    const GopherSprite& sprite=gopherSprites[gopherRow(stage,m.pet.form)*4];
+    int top=pose.y+body.coordinate(int(sprite.runs[0]/50)*pose.scale);
+    souvenir_art::found(c,ui.foundItem,center,top,skyPeriod((m.now/Hour)%24)==SkyPeriod::Night ? White : Ink);
+  }
   if(sick) {
     const GopherSprite& sprite=gopherSprites[gopherRow(stage,m.pet.form)*4+sickSpritePose(gopherRow(stage,m.pet.form))];
     sicknessEffects(c,center,pose.y+body.coordinate(int(sprite.runs[0]/50)*pose.scale),pose.scale,ui.frame);
@@ -263,6 +271,12 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(social.phase==VisitPhase::Visiting) controls(c,nullptr,"そのた","もどる",1);
     else controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
+  } else if(ui.page==Page::Souvenirs) {
+    souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem);
+  } else if(ui.page==Page::SouvenirSlot) {
+    Souvenirs preview=m.souvenirs; preview.place(ui.souvenirSlot,ui.souvenirItem);
+    home(c,m,ui,social,activity,ms,&preview,ui.souvenirSlot);
+    souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirSlot);
   } else if(ui.page==Page::Admin) {
     if(adminEnabled(m)) adminScreen(c,m,ui.admin);
     else { home(c,m,ui,social,activity,ms); controls(c,"おせわ","そのた","ようす"); }
@@ -312,10 +326,11 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     title(c,"せってい");
     text(c,ui.sdBackupOk ? "SD OK" : ui.sdBackupError ? "SD !" : ui.sdAvailable ? "SD..." : "SD --",244,6,White);
     const char* labels[]={"なまえ","ねるじかん","おと","しょうとう","あかるさ","つうしん","センサー","とけい","すがたをみる"};
-    for(unsigned i=0;i<unsigned(SettingsCount);++i) {
-      int spacing=QuickLifecycle ? 20 : 22,y=(QuickLifecycle ? 31 : 35)+int(i)*spacing;
+    for(unsigned i=0;i<settingsCount(m);++i) {
+      bool compact=settingsCount(m)>8;
+      int spacing=compact ? (settingsCount(m)>9 ? 18 : 19) : 22,y=(compact ? 30 : 35)+int(i)*spacing;
       if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,spacing-1,3,Selected);
-      text(c,labels[i],18,y);
+      text(c,i==SettingsCount ? "かんり" : labels[i],18,y);
       if(i==0) text(c,m.settings.username,171,y,Ink,311);
       else if(i==1) { snprintf(buf,sizeof(buf),"%02u:%02u-%02u:%02u",m.settings.bed/60,m.settings.bed%60,m.settings.wake/60,m.settings.wake%60); text(c,buf,177,y); }
       else if(i==4) { snprintf(buf,sizeof(buf),"%u%%",m.settings.brightness); text(c,buf,240,y); }

@@ -2,6 +2,12 @@
 #include "Model.h"
 namespace gopher {
 inline bool adminEnabled(const Model& m) { return strcmp(m.settings.username,"avocadoneko")==0; }
+inline bool adminGrantSouvenirs(Model& m) {
+  // Explicit one-time owner setup, never a new-game or boot-time reward.
+  if(!adminEnabled(m) || m.souvenirs.total()) return false;
+  m.souvenirs.counts[0]=m.souvenirs.counts[1]=1;
+  m.souvenirs.place(0,0); m.souvenirs.place(1,1); return true;
+}
 inline bool adminClearMovement(Model& m) {
   if(!adminEnabled(m)) return false;
   for(unsigned i=0;i<4;++i) m.pet.traits.movement[i]=0;

@@ -24,7 +24,7 @@ template<class Flash> class Journal {
   }
   bool committed(unsigned slot,SaveHeader& h) {
     uint32_t address=base+slot*SlotSize, commit=0;
-    if(!read(address,&h,sizeof(h)) || h.magic!=JournalMagic || h.version!=2 || h.size!=sizeof(Model)) return false;
+    if(!read(address,&h,sizeof(h)) || h.magic!=JournalMagic || h.version!=2 || !supportedSaveSize(h.size)) return false;
     if(!read(address+sizeof(h)+h.size,&commit,4) || commit!=JournalCommit) return false;
     uint8_t data[256]; uint32_t crc=0xffffffff;
     for(uint32_t offset=0;offset<h.size;offset+=sizeof(data)) {
@@ -38,7 +38,7 @@ template<class Flash> class Journal {
     SaveHeader h;
     uint32_t address=base+slot*SlotSize;
     if(!read(address,&h,sizeof(h))) return false;
-    if(h.magic==JournalMagic && h.version==2 && h.size==sizeof(Model)) return true;
+    if(h.magic==JournalMagic && h.version==2 && supportedSaveSize(h.size)) return true;
     uint8_t bytes[256];
     for(unsigned offset=0;offset<SlotSize;offset+=sizeof(bytes)) {
       if(!read(address+offset,bytes,sizeof(bytes))) return false;
@@ -69,7 +69,9 @@ public:
         if(!rejected[slot] && committed(slot,h) && (best<0 || int32_t(h.sequence-bestHeader.sequence)>0)) { best=slot; bestHeader=h; }
       }
       if(best<0) return false;
-      if(read(base+best*SlotSize+sizeof(SaveHeader),&model,sizeof(model)) && model.restoreSave()) {
+      model.reset();
+      if(read(base+best*SlotSize+sizeof(SaveHeader),&model,bestHeader.size)
+          && (bestHeader.size==sizeof(Model) || model.schema<6) && model.restoreSave()) {
         current=best; sequence=bestHeader.sequence; failure=SaveFailure::None; return true;
       }
       rejected[best]=true;

@@ -1,6 +1,7 @@
 #pragma once
 #include "Model.h"
 #include "GopherSprites.generated.h"
+#include "RaisedHands.h"
 #include <math.h>
 namespace gopher {
 constexpr uint16_t rgb(int r,int g,int b) { return ((r>>3)<<11)|((g>>2)<<5)|(b>>3); }
@@ -19,7 +20,7 @@ inline unsigned gopherPose(unsigned row,uint32_t frame,bool sleeping,bool please
 }
 inline unsigned gopherRow(Stage stage,Form form) { return stage==Stage::Angel ? 9 : stage==Stage::Baby ? 0 : 1+unsigned(form)%8; }
 inline unsigned sickSpritePose(unsigned row) { return row==2 || row==5 || row==6 ? 3 : 0; }
-template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1,bool mirrored=false,bool sick=false) {
+template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,Form form,unsigned color,uint32_t frame,bool sleeping=false,bool happy=false,bool weak=false,bool lying=false,int poseOverride=-1,bool mirrored=false,bool sick=false,bool handsUp=false) {
   static const uint16_t bodies[]={rgb(100,180,211),rgb(251,214,108),rgb(239,157,183),rgb(238,165,108),rgb(152,194,146),rgb(185,165,213)};
   uint16_t body=bodies[color%6];
   auto shade=[](uint16_t value,int percent) {
@@ -38,7 +39,7 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
   unsigned row=gopherRow(stage,form);
   if(sick) { palette[5]=rgb(235,240,248); palette[8]=rgb(193,171,178); }
   if(row==9) { palette[2]=rgb(220,236,248); palette[3]=rgb(242,248,255); palette[4]=rgb(188,211,233); }
-  unsigned pose=sick ? sickSpritePose(row) : poseOverride>=0 ? unsigned(poseOverride)%4 : row==9 ? (frame/14)%4 : gopherPose(row,frame,sleeping,happy,weak);
+  unsigned pose=handsUp ? 0 : sick ? sickSpritePose(row) : poseOverride>=0 ? unsigned(poseOverride)%4 : row==9 ? (frame/14)%4 : gopherPose(row,frame,sleeping,happy,weak);
   const GopherSprite& sprite=gopherSprites[row*4+pose];
   auto pixel=[&](int xx,int yy,uint16_t ink) {
     if(sick && yy>=44) yy-=3; // Bend the feet forward, preserving the head and round eyes.
@@ -49,7 +50,12 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     int at=sprite.runs[i*2],xx=at%50,yy=at/50;
     unsigned packed=sprite.runs[i*2+1],length=packed>>5;
     uint16_t ink=palette[packed&31];
-    if(sick) {
+    if(handsUp) {
+      for(unsigned step=0;step<length;++step) {
+        uint8_t value=raisedHandsPixel(row,xx+int(step),yy,packed&31);
+        if(value) pixel(xx+int(step),yy,palette[value]);
+      }
+    } else if(sick) {
       for(unsigned step=0;step<length;++step) {
         uint16_t shaded=ink;
         for(const SpriteEye& eye:sprite.eyes) if(eye.w && xx+int(step)>=eye.x && xx+int(step)<eye.x+eye.w && yy>=eye.y && yy<eye.y+eye.h*3/5 && (packed&31)==5) shaded=palette[3];
@@ -62,7 +68,7 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
     const SpriteEye& eye=sprite.eyes[i];
     if(!eye.w) continue;
     int cx=eye.x+eye.w/2,cy=eye.y+eye.h*(sick ? 8 : 7)/10;
-    if(pose==2 && row!=3) {
+    if((pose==2 || handsUp) && row!=3) {
       // Short curved arches, with the outer corner slightly raised.
       int sign=i==0 ? 1 : -1;
       pixel(cx-2*sign,cy,palette[1]); pixel(cx-sign,cy-1,palette[1]);
@@ -78,6 +84,7 @@ template<class C> void gopherArt(C& canvas,int x,int y,int scale,Stage stage,For
       }
     }
   }
+  if(handsUp) raisedPalms(row,[&](int xx,int yy,unsigned value) { pixel(xx,yy,palette[value]); });
 }
 template<class C> void bedArt(C& c,int x,int y,bool night,int width=106,int height=52) {
   int extra=width-106;

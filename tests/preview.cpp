@@ -26,6 +26,12 @@ int main(int argc,char** argv) {
     text(canvas,name,(320-textWidth(name))/2,195);
     canvas.save((root+"-sprite-"+std::to_string(row)+"-"+std::to_string(pose)+".ppm").c_str());
   }
+  for(unsigned row=0;row<9;++row) {
+    canvas.fillRect(0,0,320,240,Paper);
+    gopherArt(canvas,85,20,3,previewStage(row),previewForm(row),0,0,false,false,false,false,-1,false,false,true);
+    text(canvas,previewName(row),(320-textWidth(previewName(row)))/2,195);
+    canvas.save((root+"-raised-"+std::to_string(row)+".ppm").c_str());
+  }
   for(const auto& sprite:gopherSprites) for(unsigned i=0;i<sprite.count;++i) {
     unsigned at=sprite.runs[i*2],packed=sprite.runs[i*2+1];
     assert(at<2500 && (packed&31)<=16 && (packed>>5)>0 && at%50+(packed>>5)<=50);
@@ -511,7 +517,7 @@ int main(int argc,char** argv) {
     auto& t=owner.pet.traits; t.awake=1800; t.healthy=1400; t.cheerful=600; t.rested=600;
     t.pets=12; t.plays=8; t.excessSnacks=3; t.movement[0]=40; t.movement[1]=30;
     t.socialDays=4; t.outings=3; owner.friendCount=2; owner.pet.visits[0]=owner.pet.visits[1]=1;
-    Ui manager; Social none; Activity idle; manager.openMenu(MenuTab::Other);
+    Ui manager; Social none; Activity idle; manager.page=Page::Settings; manager.cursor=SettingsCount;
     render(canvas,owner,manager,none,idle,0); canvas.save((root+"-admin-menu.ppm").c_str());
     manager.page=Page::Admin; manager.admin.form=unsigned(Form::Dere);
     Pet original=owner.pet; uint32_t random=owner.randomState;
@@ -530,5 +536,27 @@ int main(int argc,char** argv) {
     render(canvas,owner,manager,none,idle,0);
     Ui ordinary; Canvas normal; render(normal,owner,ordinary,none,idle,0);
     for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==normal.pixels[y][x]);
+  }
+  {
+    Model owner; owner.begin(clockTimestamp(2026,11,17,12,30),1234,1); owner.settings.configured=1;
+    owner.pet.stage=Stage::Baby; owner.pet.born=owner.now; owner.pet.food=owner.pet.joy=8000;
+    Ui view; Social none; Activity idle; view.frame=16;
+    view.openMenu(MenuTab::Other); view.cursor=4;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-menu.ppm").c_str());
+    view.key(Key::Confirm,owner,none,idle,1000);
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-empty.ppm").c_str());
+    const uint16_t counts[]={3,1,2,1,0,1,1,0,2,1,0,0}; memcpy(owner.souvenirs.counts,counts,sizeof(counts));
+    owner.souvenirs.place(0,0); owner.souvenirs.place(1,1); view.souvenirItem=8;
+    Souvenirs original=owner.souvenirs; uint32_t random=owner.randomState;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-inventory.ppm").c_str());
+    view.page=Page::SouvenirSlot; view.souvenirSlot=2;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-placement.ppm").c_str());
+    assert(!memcmp(&original,&owner.souvenirs,sizeof(original)) && owner.randomState==random);
+    view.key(Key::Middle,owner,none,idle,1000); assert(owner.souvenirs.displayed[2]==8);
+    view.home(); render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-room.ppm").c_str());
+    view.foundItem=8; view.foundCount=1; view.foundAt=1000;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-found.ppm").c_str());
+    view.page=Page::Souvenirs; owner.souvenirs.counts[8]=65535;
+    render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-many.ppm").c_str());
   }
 }
