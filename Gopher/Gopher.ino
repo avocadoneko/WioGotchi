@@ -30,7 +30,6 @@ uint32_t frameAt=0,sensorAt=0,ambientAt=0,saveAt=0,beatAt=0;
 uint32_t observedGeneration=0;
 Stage advertisedStage=Stage::Waiting;
 bool ready=false,storageReady=false,restoredFromSave=false;
-float tiltX=0;
 
 void TC1_Handler() { backlight.interrupt(); }
 
@@ -56,7 +55,7 @@ void finishBalance(uint32_t ms,bool eligible) {
 void runActivity(uint32_t ms) {
   if(activity.round==Round::None) return;
   if(activity.counting()) {
-    if(activity.round==Round::BalanceCountdown && ui.sensorOk && elapsed(ms,activity.started,2500)) { activity.center+=tiltX; ++activity.samples; }
+    if(activity.round==Round::BalanceCountdown && ui.sensorOk && elapsed(ms,activity.started,2500)) { activity.center+=balanceTilt(ui.sensors.motion); ++activity.samples; }
     if(activity.round==Round::DebugCountdown) activity.breath.calibrate(microphoneEnvelope());
     if(elapsed(ms,activity.started,3000)) {
       bool debugging=activity.round==Round::DebugCountdown;
@@ -69,7 +68,7 @@ void runActivity(uint32_t ms) {
   } else if(activity.round==Round::Balance) {
     if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms,false); return; }
     float dt=float(uint32_t(ms-activity.updated))/1000; activity.updated=ms;
-    activity.balance.update((tiltX-activity.center)*1.8f,dt);
+    activity.balance.update((balanceTilt(ui.sensors.motion)-activity.center)*1.8f,dt);
     if(activity.balance.done()) finishBalance(ms,true);
   } else if(activity.round==Round::Debug) {
     bool timedOut=elapsed(ms,activity.started,10000);
@@ -116,7 +115,7 @@ void updateSocial(uint32_t ms) {
   if(radio.lost() && social.phase!=VisitPhase::Idle) social.end(model);
   if(old!=VisitPhase::Idle && social.phase==VisitPhase::Idle) { radio.send(goodbye); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true; }
   if(social.phase!=VisitPhase::Idle && elapsed(ms,beatAt,1000)) { beatAt=ms; radio.send(social.packet(model,MessageKind::Beat)); }
-  if(social.phase==VisitPhase::Visiting) ui.page=Page::Visit;
+  ui.syncVisit(social);
   if(advertisedStage!=model.pet.stage || observedGeneration!=model.generation) {
     advertisedStage=model.pet.stage; observedGeneration=model.generation; radio.advertise(model);
   }
@@ -132,8 +131,9 @@ void input(uint32_t ms) {
   }
   bool pressed=false;
   for(unsigned i=0;i<8;++i) if(presses[i]) {
-    pressed=true;
-    if(allow) ui.key(actions[i],model,social,activity,ms);
+    bool enabled=ui.keyEnabled(actions[i],social);
+    pressed|=enabled;
+    if(allow && enabled) ui.key(actions[i],model,social,activity,ms);
   }
   audio.enabled=model.settings.sound;
   if(pressed) audio.play(Sound::Click,ms);
@@ -282,7 +282,6 @@ void loop() {
     if(ui.sensorOk) {
       float x,y,z; accelerometer.getAcceleration(&x,&y,&z);
       if(isfinite(x)&&isfinite(y)&&isfinite(z)) {
-        tiltX=x;
         bool measuring=!activity.game() && !activity.debugging();
         bool growing=!ui.clockRequired && model.alive() && !model.sleeping() && social.phase!=VisitPhase::Visiting;
         ui.sensors.sampleMotion(x,y,z,measuring,ms,growing);

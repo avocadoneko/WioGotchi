@@ -57,6 +57,8 @@ sheet([(name,label) for name,label in [("credits-0","せいさくしゃ"),
       3, 2, "docs/gopher-credits.png")
 sheet([("form-3","へや"),("status","じょうたい")],2,2,"docs/gopher-status.png")
 sheet([("visit-guest","訪問する側の端末"),("visit-host","迎える側の端末")],2,2,"docs/gopher-visiting.png")
+sheet([("visit-host","迎える側"),("visit-farewell","またねの確認"),
+       ("visit-guest-menu","外出中のそのた"),("visit-host-menu","迎える側のそのた")],2,2,"docs/gopher-visiting-controls.png")
 sheet([("status-eighths-"+str(i),str(i)+" / 8") for i in [1,3,5,7]],2,2,"docs/gopher-status-eighths.png")
 sheet([("clock-setting","せっていから とけいあわせ"),("clock-required","とけいが うしなわれた きどうじ")],2,2,"docs/gopher-clock.png")
 sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","たいじ")],3,2,"docs/gopher-fly.png")
@@ -96,10 +98,13 @@ sheet([("settings","せっていから センサーへ"),("sensors","うごき�
 screenshot("sensors").resize((960,720),Image.Resampling.NEAREST).save(ROOT/"docs/gopher-sensors-live.png")
 sheet([("balance-count-baby-3","ベビー・ゲーム画面で 3・2・1"),("balance-count-adult-3","おとな・ゲーム画面で 3・2・1"),
        ("balance-row-0-2","ベビー・かたむいても あしもとをそろえる"),("balance-row-1-0","おとな・かたむいても あしもとをそろえる")],2,2,"docs/gopher-balance.png")
+sheet([("balance-input-"+str(i),label) for i,label in enumerate(["左へかたむける","水平","右へかたむける"])],3,2,"docs/gopher-balance-input.png")
 sheet([("balance-remaining-20","のこり20びょう"),("balance-remaining-1","のこり1びょう"),
        ("balance-clear-9","20びょう クリア！"),("balance-failed","とちゅうで おちたとき")],2,2,"docs/gopher-balance-clear.png")
 celebration=[screenshot("balance-clear-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(51)]
 celebration[0].save(ROOT/"docs/gopher-balance-clear.gif",save_all=True,append_images=celebration[1:],duration=80,loop=0)
+falling=[screenshot("balance-fall-"+str(index)).resize((960,720),Image.Resampling.NEAREST) for index in range(28)]
+falling[0].save(ROOT/"docs/gopher-balance-fall.gif",save_all=True,append_images=falling[1:],duration=80,loop=0)
 sheet([("balance-sky-"+str(hour)+"-"+str(state),label+suffix)
        for state,suffix in [(1,"・ゲーム中"),(2,"・クリア")]
        for hour,label in [(12,"昼"),(18,"夕方"),(21,"夜")]],3,2,"docs/gopher-balance-sky.png")

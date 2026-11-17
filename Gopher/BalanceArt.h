@@ -5,9 +5,10 @@ namespace gopher {
 struct BalancePoint { int x,y; };
 struct BalanceSurface {
   float cosine,sine,player;
-  explicit BalanceSurface(float tilt) {
+  explicit BalanceSurface(float tilt,float control=0) {
     tilt=fmaxf(-1,fminf(1,tilt));
-    cosine=cosf(tilt*0.30f); sine=sinf(tilt*0.30f); player=tilt*50;
+    cosine=cosf(tilt*0.30f); sine=sinf(tilt*0.30f);
+    player=fmaxf(-1,fminf(1,control))*50;
   }
   BalancePoint point(float x,float y) const {
     return {int(lroundf(160+x*cosine-y*sine)),int(lroundf(174+x*sine+y*cosine))};
@@ -60,8 +61,8 @@ struct BalanceSprite {
     return ((packed&0xe0)<<8)|((packed&0xc0)<<5)|((packed&0x1c)<<6)|((packed&0x1c)<<3)|blue[packed&3];
   }
 };
-template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame,unsigned pose=0,int hop=0) {
-  BalanceSurface surface(tilt);
+template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame,unsigned pose=0,int hop=0,float control=0,uint32_t fallMs=0) {
+  BalanceSurface surface(tilt,control);
   auto triangle=[&](float left,float top,float right,float bottom,uint16_t color) {
     BalancePoint a=surface.point(left,top),b=surface.point(right,top),tip=surface.point(0,bottom);
     c.fillTriangle(a.x,a.y,b.x,b.y,tip.x,tip.y,color);
@@ -75,6 +76,8 @@ template<class C> void balanceArt(C& c,const Model& m,float tilt,uint32_t frame,
   gopherArt(tile,0,0,1,m.pet.stage,m.pet.form,m.pet.color,frame,false,false,false,false,int(pose%4));
   // Half a pixel of overlap closes rounding gaps along a tilted support edge.
   float left=surface.player-50,top=float(-bottom*2-hop)+0.5f;
+  float fall=float(fallMs>600 ? 600 : fallMs)/600;
+  left+=(tilt<0 ? -1 : 1)*90*fall; top+=180*fall*fall;
   BalancePoint corners[]={surface.point(left,top),surface.point(left+100,top),
     surface.point(left,top+100),surface.point(left+100,top+100)};
   int minX=319,minY=211,maxX=0,maxY=0;

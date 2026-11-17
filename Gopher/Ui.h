@@ -7,7 +7,7 @@
 #include "RoomMotion.h"
 #include "ClockEditor.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
@@ -31,6 +31,9 @@ inline const char* menuName(unsigned n) {
   static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
   return names[n%MenuCount];
 }
+inline const char* menuName(unsigned n,const Social& social) {
+  return n==6 && social.phase==VisitPhase::Visiting ? (social.guest ? "かえる" : "またね") : menuName(n);
+}
 struct Ui {
   Page page=Page::Home;
   MenuTab menu=MenuTab::Care;
@@ -53,6 +56,10 @@ struct Ui {
   unsigned prologue=0;
   bool go=true;
   void home() { page=Page::Home; cursor=0; }
+  void syncVisit(const Social& social) {
+    if(social.phase==VisitPhase::Visiting && page==Page::Home) page=Page::Visit;
+    if(social.phase!=VisitPhase::Visiting && page==Page::VisitFarewell) home();
+  }
   void openMenu(MenuTab tab) {
     if(page!=Page::Menu || menu!=tab) cursor=0;
     menu=tab; page=Page::Menu;
@@ -76,7 +83,15 @@ struct Ui {
     else if(r==Result::Cooldown) say("もうすこし まってね",now);
     else if(r!=Result::Ok && r!=Result::Full) say("いまは できないよ",now);
   }
+  bool keyEnabled(Key key,const Social& social) const {
+    if(page==Page::Visit && social.phase==VisitPhase::Visiting)
+      return key==Key::Middle || (key==Key::Back && !social.guest);
+    if(page==Page::VisitFarewell) return key==Key::Back || key==Key::Middle || key==Key::Confirm;
+    if(page==Page::Menu && social.phase==VisitPhase::Visiting && key==Key::Back) return false;
+    return true;
+  }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
+    if(!keyEnabled(key,social)) return;
     if(page==Page::Home) {
       if(hasFarewell(m)) {
         if(key==Key::Middle || key==Key::Confirm) openSleep(m,true);
@@ -91,8 +106,19 @@ struct Ui {
       return;
     }
     if(page==Page::Menu) {
-      if(key==Key::Back) { openMenu(MenuTab::Care); return; }
+      if(key==Key::Back) { if(social.phase!=VisitPhase::Visiting) openMenu(MenuTab::Care); return; }
       if(key==Key::Middle) { openMenu(MenuTab::Other); return; }
+    }
+    if(page==Page::Visit && social.phase==VisitPhase::Visiting) {
+      if(key==Key::Middle) openMenu(MenuTab::Other);
+      else if(key==Key::Back && !social.guest) page=Page::VisitFarewell;
+      return;
+    }
+    if(page==Page::VisitFarewell) {
+      if(social.phase!=VisitPhase::Visiting) { home(); return; }
+      if(key==Key::Back) page=Page::Visit;
+      else if(key==Key::Middle || key==Key::Confirm) intent=Intent::Leave;
+      return;
     }
     // Clock edits are confirmed only with the labelled top button.
     if(page==Page::Clock && key==Key::Confirm) return;
@@ -179,7 +205,7 @@ struct Ui {
       if(key==Key::Back || key==Key::Menu) { intent=Intent::Reject; home(); }
       return;
     }
-    if(page==Page::Visit) { if(key==Key::Back || confirm || key==Key::Menu) intent=Intent::Leave; return; }
+    if(page==Page::Visit) { if(key==Key::Back) intent=Intent::Leave; return; }
     if(page==Page::Credits) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=int(menuCount(m,menu))-1; }
       else if(key==Key::Menu) home();
@@ -234,6 +260,11 @@ struct Ui {
         if(m.now<m.pet.nextDebug) { result(Result::Cooldown,ms); return; }
         activity.start(Round::DebugCountdown,ms); page=Page::Activity;
       } else if(item==6) {
+        if(social.phase==VisitPhase::Visiting) {
+          if(social.guest) intent=Intent::Leave;
+          else page=Page::VisitFarewell;
+          return;
+        }
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
         if(!social.enabled) { social.enabled=true; intent=Intent::Radio; }
         else intent=Intent::Scan;
@@ -249,7 +280,11 @@ struct Ui {
       if(direction) cursor=(cursor+direction+SettingsCount)%SettingsCount;
       if(!confirm) return;
       if(cursor==SensorsSetting) { page=Page::Sensors; field=0; return; }
-      if(cursor==ClockSetting) { openClock(m); return; }
+      if(cursor==ClockSetting) {
+        if(social.phase==VisitPhase::Visiting) say("こうりゅうの あとで",ms);
+        else openClock(m);
+        return;
+      }
       if(cursor==SpritesSetting && QuickLifecycle) { page=Page::Sprites; cursor=field=0; return; }
       if(cursor==0) openName(m);
       if(cursor==1) say("つぎのせだいで",ms);

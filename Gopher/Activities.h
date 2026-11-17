@@ -4,6 +4,8 @@
 #include "FlyMotion.h"
 #include <math.h>
 namespace gopher {
+// Wio Terminal held with its screen up: lowering the right edge makes Y negative.
+inline float balanceTilt(const Motion& acceleration) { return -acceleration.y; }
 struct Balance {
   float angle=0, velocity=0, seconds=0, filteredTilt=0;
   bool fallen=false;

@@ -176,17 +176,16 @@ template<class C> void desktopPc(C& c,int x,int y,int size=32,bool filled=true) 
   auto rect=[&](int xx,int yy,int w,int h,uint16_t color) {
     c.fillRect(x+xx*size/32,y+yy*size/32,(xx+w)*size/32-xx*size/32,(yy+h)*size/32-yy*size/32,filled ? color : rgb(157,179,194));
   };
-  rect(3,4,26,18,Ink); rect(4,5,24,16,Blue);
-  rect(5,6,22,13,rgb(24,58,91)); rect(5,6,22,2,rgb(133,191,235));
-  rect(6,6,1,1,White); rect(8,6,1,1,Gold); rect(10,6,1,1,Pink);
+  const uint16_t shell=rgb(209,222,231),shadow=rgb(112,143,170);
+  rect(4,5,26,18,Ink); rect(3,3,26,19,Ink); rect(4,4,24,17,shell);
+  rect(4,4,24,1,White); rect(28,5,1,16,shadow);
+  rect(5,5,22,13,Ink); rect(6,6,20,11,rgb(24,58,91));
   const uint16_t code=rgb(153,218,187);
-  rect(7,10,7,1,code); rect(8,12,5,1,Paper); rect(9,14,7,1,code); rect(7,16,5,1,Gold);
-  const uint8_t letters[][5]={{7,4,5,5,7},{0,7,5,5,7}};
-  for(unsigned letter=0;letter<2;++letter) for(int row=0;row<5;++row) for(int col=0;col<3;++col)
-    if(letters[letter][row]&(1<<(2-col))) rect(19+int(letter)*4+col,10+row,1,1,Paper);
-  rect(5,20,20,1,Panel); rect(26,20,1,1,code);
-  rect(14,22,4,4,Ink); rect(15,22,2,4,Blue);
-  rect(10,26,12,2,Ink); rect(11,26,10,1,Blue);
+  rect(8,8,7,1,code); rect(9,10,11,1,Paper); rect(10,12,6,1,code);
+  rect(8,14,5,1,Gold); rect(15,14,1,1,White);
+  rect(23,19,3,1,Ink); rect(25,19,1,1,code);
+  rect(14,22,4,4,Ink); rect(15,22,2,4,shadow);
+  rect(10,26,12,2,Ink); rect(11,26,10,1,shell);
 }
 template<class C> void copyrightIcon(C& c,int x,int y,int size=32,bool filled=true) {
   uint16_t ink=filled ? Ink : rgb(205,202,187);

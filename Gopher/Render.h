@@ -202,10 +202,8 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   room(c,(m.now/Hour)%24);
   if(social.phase==VisitPhase::Visiting) {
     if(social.guest) { awayNote(c); return; }
-    gopherArt(c,29,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
-    gopherArt(c,193,105,2,social.peer.stage,social.peer.form,social.peer.color,ui.frame+18,false,ui.frame%60>=25);
-    c.fillRect(135,143,50,7,Ink); picture(c,Illustration::Pc,132,94,56);
-    c.fillRect(142,151,4,28,Ink); c.fillRect(174,151,4,28,Ink);
+    gopherArt(c,60,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
+    gopherArt(c,164,105,2,social.peer.stage,social.peer.form,social.peer.color,ui.frame+18,false,ui.frame%60>=25);
     text(c,m.settings.username,20,8,Ink,155); text(c,social.peer.name,174,8,Ink,315); return;
   }
   if(m.pet.stage==Stage::Waiting) return;
@@ -284,7 +282,8 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   } else if(ui.page==Page::Activity && activity.game()) {
     SkyPeriod period=skyPeriod((m.now/Hour)%24);
     balanceSky(c,period,ui.frame);
-    balanceArt(c,m,activity.round==Round::BalanceCountdown ? 0 : activity.balance.angle,ui.frame);
+    bool counting=activity.round==Round::BalanceCountdown;
+    balanceArt(c,m,counting ? 0 : activity.balance.angle,ui.frame,0,0,counting ? 0 : activity.balance.filteredTilt);
     if(activity.round==Round::BalanceCountdown) snprintf(buf,sizeof(buf),"%d",clamp(3-int(uint32_t(ms-activity.started)/1000),1,3));
     else snprintf(buf,sizeof(buf),"あと %u",activity.balance.remaining());
     text(c,buf,(320-textWidth(buf)*2)/2,15,period==SkyPeriod::Night ? White : Ink,320,2);
@@ -304,7 +303,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       const char* label=passed<400 ? "0" : "クリア!";
       text(c,label,(320-textWidth(label)*2)/2,10,labelColor,320,2);
     } else {
-      balanceArt(c,m,0,ui.frame);
+      balanceArt(c,m,activity.balance.angle,ui.frame,0,0,activity.balance.filteredTilt,activity.balance.fallen ? passed : 0);
       text(c,"ざんねん",104,10,labelColor,320,2);
       snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50,labelColor);
     }
@@ -329,6 +328,12 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     else snprintf(buf,sizeof(buf),"%u%s たいじ！",activity.result,activity.result==1 ? "ぴき" : "ひき");
     text(c,buf,(320-textWidth(buf)*2)/2,104,Ink,320,2);
     controls(c,"もどる",nullptr,"へや");
+  } else if(ui.page==Page::VisitFarewell) {
+    home(c,m,ui,social,activity,ms);
+    c.fillRoundRect(16,64,288,64,6,Panel);
+    const char* question="かえってもらいますか？";
+    text(c,question,(320-textWidth(question))/2,87);
+    controls(c,"やめる","はい",nullptr);
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
@@ -339,7 +344,10 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       text(c,"いっしょに あそぶ？",30,107);
       controls(c,"またね","いいよ","またね");
     }
-    if(ui.page==Page::Visit) controls(c,"かえる","かえる","かえる");
+    if(ui.page==Page::Visit) {
+      if(social.phase==VisitPhase::Visiting) controls(c,social.guest ? nullptr : "またね","そのた",nullptr);
+      else controls(c,"やめる",nullptr,nullptr);
+    }
     if(ui.page==Page::Home) {
       if(hasFarewell(m)) controls(c,nullptr,"みおくる",nullptr);
       else controls(c,"おせわ","そのた","ようす");
@@ -358,9 +366,11 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       unsigned item=menuItem(j,ui.menu,hasFarewell(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
       bool selected=int(j)==ui.cursor;
       c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
-      icon(c,item,x+32,y+10,true,32); text(c,menuName(item),x+(96-textWidth(menuName(item)))/2,y+55,Ink,x+95);
+      const char* label=menuName(item,social);
+      icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
     }
-    controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
+    if(social.phase==VisitPhase::Visiting) controls(c,nullptr,"そのた","もどる",1);
+    else controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity,ms);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);

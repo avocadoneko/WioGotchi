@@ -178,6 +178,18 @@ int main(int argc,char** argv) {
   }
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
+  {
+    Model player=m; player.pet.bugs=0; player.pet.stage=Stage::Baby;
+    Ui game; game.page=Page::Activity;
+    for(int side:{-1,0,1}) {
+      Activity round; round.start(Round::Balance,0); round.balance.update(side*.4f,.2f);
+      BalanceSurface surface(round.balance.angle,round.balance.filteredTilt);
+      assert(side==0 ? surface.player==0 : surface.player*side>10);
+      assert(fabsf(round.balance.angle)<.01f); // Lateral feedback precedes a visible platform tilt.
+      render(canvas,player,game,social,round,200);
+      canvas.save((root+"-balance-input-"+std::to_string(side+1)+".ppm").c_str());
+    }
+  }
   for(unsigned row=0;row<9;++row) {
     Model player=m; player.pet.stage=previewStage(row); player.pet.form=previewForm(row); player.pet.bugs=0;
     unsigned bottom=gopherSprites[row*4].runs[(gopherSprites[row*4].count-1)*2]/50+1;
@@ -236,8 +248,31 @@ int main(int argc,char** argv) {
     player.pet.stage=Stage::Adult; player.pet.form=Form::Maru;
     render(canvas,player,game,social,round,20720); canvas.save((root+"-balance-clear-adult.ppm").c_str());
     round.start(Round::Balance,0); round.balance.seconds=8.5f; round.balance.fallen=true;
+    round.balance.angle=1.01f; round.balance.filteredTilt=.8f;
     round.finishBalance(player,9000); render(canvas,player,game,social,round,9100);
     canvas.save((root+"-balance-failed.ppm").c_str());
+    for(unsigned frame=0;frame<28;++frame) {
+      game.frame=frame; render(canvas,player,game,social,round,9000+frame*80);
+      canvas.save((root+"-balance-fall-"+std::to_string(frame)+".ppm").c_str());
+    }
+    for(float side:{-1.f,1.f}) {
+      Activity failed; failed.start(Round::Balance,0); failed.balance.seconds=8.5f;
+      failed.balance.angle=side*1.01f; failed.balance.filteredTilt=side*.8f; failed.balance.fallen=true;
+      Canvas playing,initial,fallen;
+      render(playing,player,game,social,failed,9000);
+      failed.finishBalance(player,9000); render(initial,player,game,social,failed,9000);
+      for(int y=100;y<240;++y) for(int x=0;x<320;++x) assert(initial.pixels[y][x]==playing.pixels[y][x]);
+      render(fallen,player,game,social,failed,9800);
+      unsigned before=0,after=0;
+      uint16_t outline=Canvas::displayColor(rgb(8,37,85));
+      for(int y=100;y<240;++y) for(int x=0;x<320;++x) {
+        before+=initial.pixels[y][x]==outline; after+=fallen.pixels[y][x]==outline;
+      }
+      assert(before>50 && !after);
+      BalanceSurface surface(side);
+      BalancePoint high=surface.point(-90*side,4);
+      assert(fallen.pixels[high.y+28][high.x]==Canvas::displayColor(Gold));
+    }
   }
   {
     const unsigned hours[]={0,5,6,12,16,17,18,19,21,23};
@@ -294,11 +329,19 @@ int main(int argc,char** argv) {
     guest.pet.stage=Stage::Baby; host.pet.stage=Stage::Adult; host.pet.form=Form::Osha; host.pet.color=2;
     Social visit; visit.phase=VisitPhase::Visiting; visit.guest=true; visit.peer=Social::profile(host);
     render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
+    for(int y=0;y<28;++y) for(int x=0;x<198;++x)
+      if(x<66 || x>=135) assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     Canvas empty; SceneCanvas<Canvas> emptyScene(empty); room(emptyScene,(guest.now/Hour)%24);
     for(int y=28;y<240;++y) for(int x=0;x<320;++x)
       if(x<102 || x>=221 || y<54+28 || y>=117+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
     visit.guest=false; visit.peer=Social::profile(guest);
     render(canvas,host,ui,visit,activity,1000); canvas.save((root+"-visit-host.ppm").c_str());
+    ui.page=Page::VisitFarewell; render(canvas,host,ui,visit,activity,1000);
+    canvas.save((root+"-visit-farewell.ppm").c_str());
+    ui.openMenu(MenuTab::Other); render(canvas,host,ui,visit,activity,1000);
+    canvas.save((root+"-visit-host-menu.ppm").c_str());
+    visit.guest=true; visit.peer=Social::profile(host);
+    render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest-menu.ppm").c_str());
   }
   social.phase=VisitPhase::Idle; m.die(Cause::Age); ui.page=Page::Memories;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-memory.ppm").c_str());

@@ -609,6 +609,40 @@ int main() {
     resumed.advance(resumed.now+Minute); assert(resumed.pet.bugs==3 && !resumed.pet.bugMinutes);
   }
   {
+    for(bool guest:{false,true}) {
+      Model m=baby(); Social visiting; visiting.enabled=true; visiting.phase=VisitPhase::Visiting; visiting.guest=guest;
+      Activity none; Ui ui; ui.page=Page::Visit;
+      for(Key key:{Key::Menu,Key::Confirm,Key::Up,Key::Down,Key::Left,Key::Right}) {
+        assert(!ui.keyEnabled(key,visiting));
+        ui.key(key,m,visiting,none,0); assert(ui.page==Page::Visit && ui.intent==Intent::None);
+      }
+      ui.key(Key::Back,m,visiting,none,1);
+      assert(ui.page==(guest ? Page::Visit : Page::VisitFarewell) && ui.intent==Intent::None);
+      if(!guest) {
+        ui.syncVisit(visiting); assert(ui.page==Page::VisitFarewell);
+        ui.key(Key::Menu,m,visiting,none,2); assert(ui.page==Page::VisitFarewell && ui.intent==Intent::None);
+        ui.key(Key::Back,m,visiting,none,3); assert(ui.page==Page::Visit && ui.intent==Intent::None);
+      }
+      ui.key(Key::Middle,m,visiting,none,4);
+      assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+      ui.key(Key::Back,m,visiting,none,5); ui.syncVisit(visiting);
+      assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.intent==Intent::None);
+      ui.cursor=1; ui.key(Key::Confirm,m,visiting,none,6); ui.syncVisit(visiting);
+      assert(ui.page==Page::Memories);
+      ui.key(Key::Menu,m,visiting,none,7); ui.syncVisit(visiting);
+      assert(ui.page==Page::Visit && ui.intent==Intent::None);
+      ui.key(Key::Middle,m,visiting,none,8); ui.cursor=0;
+      assert(!strcmp(menuName(6,visiting),guest ? "かえる" : "またね"));
+      ui.key(Key::Confirm,m,visiting,none,9);
+      if(guest) assert(ui.intent==Intent::Leave);
+      else {
+        assert(ui.page==Page::VisitFarewell && ui.intent==Intent::None);
+        ui.key(Key::Middle,m,visiting,none,10); assert(ui.intent==Intent::Leave);
+      }
+      ui.intent=Intent::None; ui.page=Page::Settings; ui.cursor=ClockSetting;
+      ui.key(Key::Confirm,m,visiting,none,11); assert(ui.page==Page::Settings && !ui.clockApply);
+      ui.page=Page::VisitFarewell; visiting.phase=VisitPhase::Idle; ui.syncVisit(visiting); assert(ui.page==Page::Home);
+    }
     Model a=baby(),b=baby(); b.id=2; strcpy(b.settings.username,"friend");
     Social sa,sb; sa.enabled=sb.enabled=true;
     assert(sa.invite(a,Social::profile(b),true,42));
@@ -812,6 +846,15 @@ int main() {
     Breath breath; for(int i=0;i<50;++i) breath.calibrate(15);
     assert(!breath.sample(500,1000)); assert(!breath.sample(10,1020));
     assert(!breath.sample(500,2000)); assert(breath.sample(500,2120));
+    Motion tilt; tilt.sample(.15f,.03f,-.99f,false,1000,false); float neutral=balanceTilt(tilt);
+    tilt.sample(.19f,-.53f,-.82f,false,1040,false); float right=(balanceTilt(tilt)-neutral)*1.8f;
+    assert(right>.9f);
+    tilt.sample(.19f,.5f,-.82f,false,1080,false); float left=(balanceTilt(tilt)-neutral)*1.8f;
+    assert(left<-.8f);
+    tilt.sample(-.8f,.03f,-.9f,false,1120,false); assert(fabsf(balanceTilt(tilt)-neutral)<.0001f);
+    Balance toRight,toLeft; toRight.update(right,.2f); toLeft.update(left,.2f);
+    assert(toRight.filteredTilt>.5f && toLeft.filteredTilt<-.5f);
+    assert(!tilt.movingSamples && !tilt.takeActivityMinutes());
     for(float dt:{0.02f,0.1f}) {
       Balance balance;
       while(!balance.done() && balance.seconds<5) balance.update(0.035f*sinf(balance.seconds*30),dt);
