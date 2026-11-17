@@ -148,15 +148,24 @@ int main(int argc,char** argv) {
       }
     }
   }
-  for(unsigned hour:{16u,17u,18u,19u}) {
+  for(unsigned bugs=1;bugs<=3;++bugs) {
+    Model sample=m; sample.pet.stage=Stage::Baby; sample.pet.bugs=uint8_t(bugs); sample.pet.poop=0;
+    Ui resting; resting.roomMotion.update(sample,0); resting.frame=18; Activity none;
+    render(canvas,sample,resting,social,none,1440);
+    canvas.save((root+"-bug-growth-"+std::to_string(bugs)+".ppm").c_str());
+  }
+  for(unsigned hour:{8u,12u,16u,17u,18u,19u}) {
     Model sample=m; sample.now=sample.now/Day*Day+hour*Hour;
     sample.pet.bugs=0; sample.pet.poop=0; Ui roomUi; Activity none;
     render(canvas,sample,roomUi,social,none,0);
     canvas.save((root+"-room-light-"+std::to_string(hour)+".ppm").c_str());
   }
   {
-    Canvas day,evening,late,night;
+    Canvas morning,noon,day,evening,late,night;
+    room(morning,8); room(noon,12);
     room(day,16); room(evening,17); room(late,18); room(night,19);
+    for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(morning.pixels[y][x]==noon.pixels[y][x]);
+    assert(morning.pixels[20][200]==Canvas::displayColor(Paper));
     assert(day.pixels[40][200]!=evening.pixels[40][200] && evening.pixels[40][200]!=night.pixels[40][200]);
     assert(day.pixels[190][300]!=evening.pixels[190][300]);
     assert(evening.pixels[40][30]!=evening.pixels[100][30]);
@@ -164,6 +173,8 @@ int main(int argc,char** argv) {
     Canvas bed; bedArt(bed,RoomBedX,RoomBedY,false,RoomBedWidth,RoomBedHeight);
     for(int y=0;y<240;++y) for(int x=0;x<320;++x) if(bed.pixels[y][x])
       assert(x>=RoomBedX && x<RoomBedX+RoomBedWidth && y>=RoomBedY && y<RoomBedY+RoomBedHeight);
+    assert(!dotIcons[unsigned(Illustration::Pc)].count);
+    for(int size:{32,56,68}) { FloorCanvas pc; picture(pc,Illustration::Pc,20,20,size); }
   }
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
@@ -283,6 +294,9 @@ int main(int argc,char** argv) {
     guest.pet.stage=Stage::Baby; host.pet.stage=Stage::Adult; host.pet.form=Form::Osha; host.pet.color=2;
     Social visit; visit.phase=VisitPhase::Visiting; visit.guest=true; visit.peer=Social::profile(host);
     render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
+    Canvas empty; SceneCanvas<Canvas> emptyScene(empty); room(emptyScene,(guest.now/Hour)%24);
+    for(int y=28;y<240;++y) for(int x=0;x<320;++x)
+      if(x<102 || x>=221 || y<54+28 || y>=117+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
     visit.guest=false; visit.peer=Social::profile(guest);
     render(canvas,host,ui,visit,activity,1000); canvas.save((root+"-visit-host.ppm").c_str());
   }

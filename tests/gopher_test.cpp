@@ -241,7 +241,7 @@ int main() {
       Model saved=baby(); uint32_t attempted=saved.now;
       saved.schema=3; saved.pet.nextDebug=attempted+30*Minute; saved.now+=minutes*Minute;
       uint32_t born=saved.pet.born;
-      assert(saved.restoreSave() && saved.schema==4 && saved.pet.nextDebug==attempted+DebugCooldown);
+      assert(saved.restoreSave() && saved.schema==5 && saved.pet.nextDebug==attempted+DebugCooldown);
       assert(saved.pet.born==born && saved.generation==1 && saved.restoreSave() && saved.pet.nextDebug==attempted+DebugCooldown);
       saved.pet.bugs=3;
       assert(saved.startDebug()==(minutes<10 ? Result::Cooldown : Result::Ok));
@@ -539,16 +539,74 @@ int main() {
     Model m=baby(); m.pet.food=10000;
     assert(m.care(Care::Meal)==Result::Full && m.care(Care::Snack)==Result::Ok);
     assert(m.pet.food==10000 && m.pet.health<10000);
-    for(int i=0;i<10;++i) m.care(Care::Snack);
-    m.advance(m.now+60); assert(m.pet.bugs==3);
-    assert(m.startDebug()==Result::Ok); m.debugHit(0); assert(m.pet.bugs==3);
+    for(int i=0;i<12;++i) m.care(Care::Snack);
+    m.advance(m.now+60); assert(m.pet.bugs==1);
+    assert(m.startDebug()==Result::Ok); m.debugHit(0); assert(m.pet.bugs==1);
     assert(m.startDebug()==Result::Cooldown);
     m.advance(m.now+599); assert(m.startDebug()==Result::Cooldown);
-    m.advance(m.now+1); assert(m.startDebug()==Result::Ok); assert(m.debugHit(0.6f)==1 && m.pet.bugs==2);
+    m.advance(m.now+1); assert(m.startDebug()==Result::Ok); assert(m.debugHit(0.6f)==1 && !m.pet.bugs);
     m.pet.joy=1000; int before=m.pet.bond; m.care(Care::Pet); int gain=m.pet.bond-before;
     before=m.pet.bond; m.care(Care::Pet); assert(m.pet.bond-before<gain);
     m.pet.bugs=1; m.debugHit(0.6f); m.pet.health=2000; m.pet.food=m.pet.joy=8000; m.pet.poop=0;
     m.advance(m.now+60); assert(m.pet.health>2000);
+  }
+  {
+    Model m=baby(); m.pet.food=m.pet.joy=1000;
+    m.advance(m.now+239*Minute); assert(!m.pet.bugs && m.pet.risk==239);
+    m.advance(m.now+Minute); assert(m.pet.bugs==1 && !m.pet.risk && !m.pet.bugMinutes);
+    m.advance(m.now+59*Minute); assert(m.pet.bugs==1 && m.pet.bugMinutes==59);
+    m.advance(m.now+Minute); assert(m.pet.bugs==2 && !m.pet.bugMinutes);
+    m.advance(m.now+59*Minute); assert(m.pet.bugs==2 && m.pet.bugMinutes==59);
+    m.advance(m.now+Minute); assert(m.pet.bugs==3 && !m.pet.bugMinutes);
+    m.advance(m.now+30*Minute); assert(m.pet.bugs==3 && !m.pet.bugMinutes);
+    Model recovering=baby(); recovering.pet.risk=200; recovering.pet.food=recovering.pet.joy=10000;
+    recovering.advance(recovering.now+10*Minute); assert(!recovering.pet.bugs && recovering.pet.risk==180);
+    Model healthy=baby(); healthy.pet.food=healthy.pet.joy=10000;
+    for(unsigned minute=0;minute<300;++minute) {
+      healthy.pet.food=healthy.pet.joy=10000; healthy.pet.poop=0;
+      healthy.advance(healthy.now+Minute);
+    }
+    assert(!healthy.pet.bugs && !healthy.pet.risk);
+  }
+  {
+    Model asleep=baby(23); asleep.pet.bugs=1; asleep.pet.bugMinutes=59;
+    asleep.advance(asleep.now+8*Hour-Minute); assert(asleep.pet.bugs==1 && asleep.pet.bugMinutes==59);
+    asleep.advance(asleep.now+Minute); assert(asleep.pet.bugs==2 && !asleep.pet.bugMinutes);
+    Model visit=baby(); visit.pet.bugs=1; visit.pet.bugMinutes=59;
+    visit.advance(visit.now+30*Minute,false,true); assert(visit.pet.bugs==1 && visit.pet.bugMinutes==59);
+    Model treated=baby(); treated.pet.bugs=2; treated.pet.bugMinutes=59;
+    treated.pet.food=treated.pet.joy=10000;
+    assert(treated.debugHit(.6f)==1 && treated.pet.bugs==1 && !treated.pet.bugMinutes);
+    treated.advance(treated.now+59*Minute); assert(treated.pet.bugs==1 && treated.pet.bugMinutes==59);
+    assert(treated.debugHit(0)==0 && treated.pet.bugMinutes==59);
+    treated.advance(treated.now+Minute); assert(treated.pet.bugs==2 && !treated.pet.bugMinutes);
+    treated.pet.bugs=1; treated.pet.bugMinutes=50; treated.pet.risk=100;
+    assert(treated.debugHit(.6f)==1 && !treated.pet.bugs && !treated.pet.bugMinutes && !treated.pet.risk);
+  }
+  {
+    for(unsigned bugs=0;bugs<=3;++bugs) {
+      Model saved=baby(); saved.schema=4; saved.pet.bugs=uint8_t(bugs); saved.pet.bugMinutes=65535;
+      saved.pet.risk=119; saved.pet.poop=17; saved.pet.traits.movement[0]=97;
+      uint32_t born=saved.pet.born;
+      assert(saved.restoreSave() && saved.schema==5 && saved.pet.bugs==bugs && !saved.pet.bugMinutes);
+      assert(saved.pet.risk==(bugs ? 0 : 119) && saved.pet.poop==17 && saved.pet.born==born && saved.pet.traits.movement[0]==97);
+      if(bugs) saved.pet.bugMinutes=59;
+      assert(saved.restoreSave() && saved.pet.bugMinutes==(bugs ? 59 : 0));
+    }
+    Model high=baby(); high.schema=4; high.pet.risk=60000;
+    assert(high.restoreSave() && high.pet.risk==239 && !high.pet.bugs);
+    Model invalid=baby(); invalid.pet.bugMinutes=60; assert(!invalid.valid());
+    MemoryFlash flash; Model old=baby(); old.schema=4; old.pet.bugs=2; old.pet.bugMinutes=0xbeef;
+    SaveHeader header={JournalMagic,2,1,uint32_t(sizeof(Model)),~crcUpdate(0xffffffff,&old,sizeof(old))};
+    memcpy(flash.bytes.data(),&header,sizeof(header));
+    memcpy(flash.bytes.data()+sizeof(header),&old,sizeof(old));
+    uint32_t committed=JournalCommit; memcpy(flash.bytes.data()+sizeof(header)+sizeof(old),&committed,4);
+    Journal<MemoryFlash> journal(flash,0); Model loaded;
+    assert(journal.load(loaded) && loaded.schema==5 && loaded.pet.bugs==2 && !loaded.pet.bugMinutes);
+    loaded.pet.bugMinutes=59; assert(journal.save(loaded));
+    Journal<MemoryFlash> reopened(flash,0); Model resumed;
+    assert(reopened.load(resumed) && resumed.pet.bugMinutes==59 && resumed.pet.bugs==2);
+    resumed.advance(resumed.now+Minute); assert(resumed.pet.bugs==3 && !resumed.pet.bugMinutes);
   }
   {
     Model a=baby(),b=baby(); b.id=2; strcpy(b.settings.username,"friend");
@@ -617,7 +675,7 @@ int main() {
       assert(flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
       auto previous=flash.bytes;
       Model restored; Journal<MemoryFlash> journal(flash,0);
-      assert(journal.load(restored) && restored.schema==4 && restored.pet.poop==3 && restored.pet.eggFound==found);
+      assert(journal.load(restored) && restored.schema==5 && restored.pet.poop==3 && restored.pet.eggFound==found);
       assert(restored.generation==14 && !strcmp(restored.settings.username,"saved-player"));
       assert(restored.pet.bond==4321 && restored.pet.food==6789 && restored.pet.joy==7654);
       assert(restored.friendCount==1 && restored.friends[0].total==1 && restored.pet.visits[0]==1);

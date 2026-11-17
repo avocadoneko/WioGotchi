@@ -1,6 +1,6 @@
 # ドット絵素材
 
-メニュー・お世話の演出・部屋の小物などに [DOT ILLUST](https://dot-illust.net/) のnkoさんのドット絵15点を使用。出典・元ファイル名・SHA-256は [icons.json](../tools/icons.json) に記録している。配布ページと [利用規約](https://dot-illust.net/terms/) を確認した。
+メニュー・お世話の演出・部屋の小物などに [DOT ILLUST](https://dot-illust.net/) のnkoさんのドット絵14点を使用。出典・元ファイル名・SHA-256は [icons.json](../tools/icons.json) に記録している。配布ページと [利用規約](https://dot-illust.net/terms/) を確認した。
 
 規約ではゲームへの利用と加工が認められており、商用では1制作物30点まで。素材そのものや加工した素材の再配布は認められていない。このためPNG原本と、素材単体を取り出せる生成ヘッダーはGitに含めず、各自が配布元から取得する。ゲーム本体に組み込み、ゲーム画面として表示する。
 
@@ -20,13 +20,13 @@
 | ともだち | [フキダシ（ハート/レッド）【ホワイト】](https://dot-illust.net/fukidashi_heart_red_white/) |
 | せってい | [フキダシ（…）【ホワイト】](https://dot-illust.net/fukidashi_mugon_white/) |
 | みおくる | [羽【ホワイト】](https://dot-illust.net/hane_white/) |
-| 部屋・交流 | [デスクトップパソコン](https://dot-illust.net/pc_desktop/) |
+| 部屋・交流 | オリジナルのデスクトップPC（このプロジェクトの描画コード） |
 | 窓・睡眠のやくそく | [晴れ](https://dot-illust.net/weather_sunny/) |
 | 窓・睡眠のやくそく | [月【ライトイエロー】](https://dot-illust.net/moon_lightyellow/) |
 | 窓・バランスゲーム | [曇り【ホワイト】](https://dot-illust.net/weather_cloudy_white/) |
 | なつきど・なでる・ぷろろーぐ | [ハートマーク【ピンク01】](https://dot-illust.net/mark_heart_pink_01/) |
 
-たまご・羽ばたくハエ・茶色のうんち・モップ・横向きのベッド・部屋の基本構造・操作案内のボタン・ハエ叩き・クレジットのマークは、このプロジェクトの描画コード。モップとハエ叩きは、このプロジェクト用に自作した。
+たまご・羽ばたくハエ・茶色のうんち・モップ・横向きのベッド・部屋の基本構造・操作案内のボタン・ハエ叩き・青いコード画面のPC・「いってきます」の張り紙・クレジットのマークは、このプロジェクトの描画コード。PCは32×32の座標でケース・スタンド・コード画面を描き、部屋では68px、交流では56pxで表示する。
 
 Gopherはユーザー提供の参照画像から制作した36フレームを使用。黒目・笑顔は別の描画層にして位置と形を揃える。[制作指示・保存先・変換方法](character-design.md)に記録。Go Gopherの原作はRenee French、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。制作表記はavocadoneko。原作・素材の表記はメニューの最後の「クレジット」からも確認できる。フォントは画面内に載せず、配布用の `FONT-LICENSE.txt` に記載する。
 

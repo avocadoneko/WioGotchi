@@ -62,14 +62,15 @@ sheet([("clock-setting","せっていから とけいあわせ"),("clock-require
 sheet([("fly-art-0","ハエ・はねをひらく"),("fly-art-1","ハエ・はばたく"),("debug","たいじ")],3,2,"docs/gopher-fly.png")
 sheet([("fly-result-0","ミス"),("fly-result-1","じかんぎれ"),("fly-result-2","1ぴき たいじ！"),("fly-result-3","2ひき たいじ！")],2,2,"docs/gopher-fly-results.png")
 sheet([("sick-"+str(row),"ベビゴーファー" if row==0 else forms[row-1]) for row in range(9)],3,1,"docs/gopher-sick.png")
-sheet([("room-light-"+str(hour),str(hour)+":00") for hour in [16,17,18,19]],2,2,"docs/gopher-room-light.png")
+sheet([("room-light-"+str(hour),str(hour)+":00") for hour in [8,12,16,17,18,19]],3,2,"docs/gopher-room-light.png")
+sheet([("bug-growth-"+str(count),str(count)+"匹") for count in [1,2,3]],3,2,"docs/gopher-bug-growth.png")
 sick_frames=[]
 for index in range(60):
     frame=Image.new("RGB",(640,240))
     for column in range(2): frame.paste(screenshot("sick-motion-"+str(column)+"-"+str(index)),(column*320,0))
     sick_frames.append(frame.resize((1280,480),Image.Resampling.NEAREST))
 sick_frames[0].save(ROOT/"docs/gopher-sick-motion.gif",save_all=True,append_images=sick_frames[1:],duration=80,loop=0)
-sheet([("menu","たいじのアイコン"),("sick-0","バグがいるとき"),("room-light-17","夕方の部屋"),("fly-result-0","ミスしたとき")],2,2,"docs/gopher-latest.png")
+sheet([("room-light-8","朝の部屋"),("visit-guest","おでかけ中"),("visit-host","訪問先"),("bug-growth-1","はじめは1匹")],2,2,"docs/gopher-latest.png")
 fly_frames=[screenshot("fly-game-"+str(i)).resize((960,720),Image.Resampling.NEAREST) for i in range(100)]
 fly_frames[0].save(ROOT/"docs/gopher-fly-game.gif",save_all=True,append_images=fly_frames[1:],duration=80,loop=0)
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")

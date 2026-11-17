@@ -75,6 +75,7 @@ template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int
 template<class C> void picture(C& c,Illustration illustration,int x,int y,int size=32,bool filled=true) {
   if(illustration==Illustration::Clean) { mopArt(c,x,y,size,filled); return; }
   if(illustration==Illustration::Heal) { flySwatter(c,x,y,size,filled); return; }
+  if(illustration==Illustration::Pc) { desktopPc(c,x,y,size,filled); return; }
   dotPicture(c,illustration,x,y,size,filled);
 }
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
@@ -98,9 +99,9 @@ template<class C> void statusIcon(C& c,Illustration item,int x,int y,unsigned fi
 template<class C> void room(C& c,unsigned hour) {
   SkyPeriod period=skyPeriod(hour);
   bool night=period==SkyPeriod::Night,sunset=period==SkyPeriod::Sunset;
-  uint16_t wall=night ? rgb(91,111,141) : sunset ? rgb(250,205,169) : hour<10 ? rgb(255,239,210) : Paper;
+  uint16_t wall=night ? rgb(91,111,141) : sunset ? rgb(250,205,169) : Paper;
   uint16_t floor=night ? rgb(100,108,127) : sunset ? rgb(211,157,99) : rgb(220,184,148);
-  uint16_t sky=night ? rgb(43,64,101) : hour<10 ? rgb(255,219,160) : rgb(174,220,226);
+  uint16_t sky=night ? rgb(43,64,101) : rgb(174,220,226);
   c.fillRect(0,0,320,240,wall); c.fillRect(0,177,320,63,floor);
   c.fillRect(0,174,320,4,Ink);
   for(int y=195;y<240;y+=22) c.fillRect(0,y,320,1,night ? rgb(89,95,115) : rgb(200,160,126));
@@ -116,7 +117,7 @@ template<class C> void room(C& c,unsigned hour) {
   else if(!sunset) { picture(c,Illustration::Cloud,22,64,28); picture(c,Illustration::Cloud,55,54,28); }
   c.fillRect(51,32,4,73,Ink); c.fillRect(18,66,70,4,Ink);
   c.fillRect(238,123,67,6,Ink); c.fillRect(244,129,5,45,Ink); c.fillRect(294,129,5,45,Ink);
-  picture(c,Illustration::Pc,242,75,62);
+  picture(c,Illustration::Pc,238,64,68);
   bedArt(c,RoomBedX,RoomBedY,night,RoomBedWidth,RoomBedHeight);
   c.fillRoundRect(88,212,164,15,7,night ? rgb(94,145,141) : rgb(167,211,235));
 }
@@ -190,13 +191,20 @@ template<class C> void floorPoop(C& c,const Model& m,unsigned count,uint32_t cle
   }
 }
 template<class C> void floorPoop(C& c,const Model& m) { floorPoop(c,m,m.pet.poop,m.pet.lastCare[unsigned(Care::Clean)]); }
+template<class C> void awayNote(C& c) {
+  c.fillRect(105,61,116,56,rgb(145,183,221));
+  c.fillRect(102,58,116,56,Blue); c.fillRect(104,60,112,52,White);
+  c.fillRect(150,54,20,9,Gold);
+  const char* label="いってきます";
+  text(c,label,(320-textWidth(label))/2,79);
+}
 template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   room(c,(m.now/Hour)%24);
   if(social.phase==VisitPhase::Visiting) {
-    if(social.guest) { text(c,"るす",143,110); return; }
+    if(social.guest) { awayNote(c); return; }
     gopherArt(c,29,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
     gopherArt(c,193,105,2,social.peer.stage,social.peer.form,social.peer.color,ui.frame+18,false,ui.frame%60>=25);
-    c.fillRect(135,143,50,7,Ink); picture(c,Illustration::Pc,132,100,56);
+    c.fillRect(135,143,50,7,Ink); picture(c,Illustration::Pc,132,94,56);
     c.fillRect(142,151,4,28,Ink); c.fillRect(174,151,4,28,Ink);
     text(c,m.settings.username,20,8,Ink,155); text(c,social.peer.name,174,8,Ink,315); return;
   }

@@ -168,6 +168,8 @@ void diagnostics() {
     Serial.print(",\"poop\":"); Serial.print(model.pet.poop);
     Serial.print(",\"schema\":"); Serial.print(model.schema);
     Serial.print(",\"bugs\":"); Serial.print(model.pet.bugs);
+    Serial.print(",\"illnessRiskMinutes\":"); Serial.print(model.pet.risk);
+    Serial.print(",\"bugGrowthMinutes\":"); Serial.print(model.pet.bugMinutes);
     Serial.print(",\"displayAsleep\":"); Serial.print(idle.asleep ? "true" : "false");
     Serial.print(",\"brightness\":"); Serial.print(backlight.brightness());
     Serial.print(",\"storageOk\":"); Serial.print(storageReady && !ui.saveError ? "true" : "false");

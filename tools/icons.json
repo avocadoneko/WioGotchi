@@ -96,12 +96,9 @@
   ],
   "extras": [
     {
-      "file": "pc_desktop.png",
-      "title": "デスクトップパソコン",
-      "page": "https://dot-illust.net/pc_desktop/",
-      "url": "https://dot-illust.net/wp-content/themes/dotillust/assets/dl/pc_desktop.png",
-      "sha256": "e62e74f6fb5b9cbdf83c4574a50588e892f15bdb4833c643d32b9cc60a14cce2",
-      "key": "Pc"
+      "key": "Pc",
+      "source": "project",
+      "title": "オリジナルのデスクトップPC"
     },
     {
       "key": "Sun",

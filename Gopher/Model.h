@@ -6,6 +6,7 @@
 namespace gopher {
 constexpr uint32_t Minute=60, Hour=3600, Day=86400;
 constexpr uint32_t DebugCooldown=10*Minute;
+constexpr unsigned IllnessRiskMinutes=240, BugGrowthMinutes=60;
 struct LifeTimings { uint32_t egg,baby,adult; };
 constexpr LifeTimings NormalTimings={600,3*Day,3*Day};
 constexpr LifeTimings ReviewTimings={60,60,60};
@@ -72,7 +73,7 @@ struct Pet {
   uint32_t since=0, born=0, ageAtDeath=0, awake=0, poopSince=0, poopAt=0;
   uint32_t nextDebug=0, outings=0;
   int32_t food=4000, health=10000, bond=0, joy=4000;
-  uint16_t risk=0, sleepMinutes=0, sleepMoving=0;
+  uint16_t risk=0, sleepMinutes=0, sleepMoving=0, bugMinutes=0;
   uint32_t lastCare[4]={}, lastPlay=0;
   Tendencies traits;
   uint16_t visits[FriendLimit]={};
@@ -86,7 +87,7 @@ struct Memory {
   uint16_t visits[FriendLimit]={};
 };
 struct Model {
-  uint32_t schema=4, now=0, generation=1, randomState=1, lastMinute=0;
+  uint32_t schema=5, now=0, generation=1, randomState=1, lastMinute=0;
   uint64_t id=0;
   Settings settings;
   Pet pet;
@@ -167,7 +168,8 @@ struct Model {
     if(!pet.bugs || accuracy<0.35f) return 0;
     unsigned count=accuracy>0.8f && random()%100<35 ? 2 : 1;
     count=count>pet.bugs ? pet.bugs : count;
-    pet.bugs-=count; if(!pet.bugs) pet.risk=0;
+    pet.bugs-=count; pet.bugMinutes=0;
+    if(!pet.bugs) pet.risk=0;
     return count;
   }
   void recordActivity(unsigned minutes,bool visiting=false) {
@@ -210,6 +212,17 @@ struct Model {
     pet.ageAtDeath=record.lived; pet.stage=Stage::Angel; pet.since=now;
     pendingEvents|=Died;
   }
+  void updateIllness(bool neglected) {
+    if(pet.bugs) {
+      pet.risk=0;
+      if(pet.bugs<3 && ++pet.bugMinutes>=BugGrowthMinutes) { ++pet.bugs; pet.bugMinutes=0; }
+      return;
+    }
+    pet.bugMinutes=0;
+    if(neglected) { if(pet.risk<60000) ++pet.risk; }
+    else pet.risk=pet.risk>2 ? pet.risk-2 : 0;
+    if(pet.risk>=IllnessRiskMinutes) { pet.bugs=1; pet.risk=0; }
+  }
   void minute(bool moving,bool visiting) {
     if(!alive()) return;
     bool asleep=sleeping();
@@ -232,9 +245,7 @@ struct Model {
     }
     bool hungry=pet.food<2500, sad=pet.joy<2500, dirty=pet.poop && pet.awake-pet.poopSince>=240;
     unsigned pressures=unsigned(hungry)+unsigned(sad)+unsigned(dirty)+unsigned(pet.bugs>0);
-    if(hungry || sad || dirty) { if(pet.risk<60000) ++pet.risk; }
-    else pet.risk=pet.risk>2 ? pet.risk-2 : 0;
-    if(!pet.bugs && pet.risk>=120) pet.bugs=3;
+    updateIllness(hungry || sad || dirty);
     int loss=pet.bugs ? 20 : hungry ? 16 : sad || dirty ? 12 : 0;
     if(pressures>=2) loss+=6;
     if(loss) pet.health=clamp(pet.health-loss,0,10000);
@@ -329,11 +340,18 @@ struct Model {
       if(pet.nextDebug) pet.nextDebug=pet.nextDebug>20*Minute ? pet.nextDebug-20*Minute : 0;
       schema=4;
     }
+    if(schema==4) {
+      // v4 left these two bytes as padding; start a full growth interval.
+      pet.bugMinutes=0;
+      if(pet.bugs) pet.risk=0;
+      else if(pet.risk>=IllnessRiskMinutes) pet.risk=IllnessRiskMinutes-1;
+      schema=5;
+    }
     return valid();
   }
   bool valid() const {
-    if(!(schema==4 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
-      && pet.bugs<=3 && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
+    if(!(schema==5 && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+      && pet.bugs<=3 && pet.bugMinutes<BugGrowthMinutes && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
       && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
       && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None
       && (settings.brightness==100 || settings.brightness==60 || settings.brightness==30 || settings.brightness==10)
@@ -348,5 +366,6 @@ struct Model {
   }
 };
 static_assert(offsetof(Pet,poop)==4 && offsetof(Pet,eggFound)==6 && offsetof(Pet,since)==8
+  && offsetof(Pet,bugMinutes)==62 && offsetof(Pet,lastCare)==64
   && sizeof(Pet)==256 && sizeof(Model)==20808,"Keep v2 save layout for migration");
 }
