@@ -9,8 +9,8 @@ OUTPUT = ROOT / "docs/seasons"
 OUTPUT.mkdir(parents=True, exist_ok=True)
 FONT = ImageFont.truetype(str(ROOT / "build/MPLUSRounded1c-Medium.ttf"), 26)
 SMALL_FONT = ImageFont.truetype(str(ROOT / "build/MPLUSRounded1c-Medium.ttf"), 22)
-LABELS = ["かがみもち", "チョコレート", "おひなさま", "さくら と はなふぶき", "かぶと", "あめ と カエル",
-          "たなばた", "なつやすみ", "おつきみ", "ハロウィン", "もみじ と どくしょ", "クリスマス（25にちまで）"]
+LABELS = ["ちいさな かがみもち", "いつもの へや", "ちいさな おひなさま", "さくら と はなふぶき", "かぶと", "あめ と たなの カエル",
+          "いつもの へや", "まどの よこの ふうりん", "おつきみもち", "まるい カボチャ", "あかい うえきばち", "ちいさな ツリー（25にちまで）"]
 encoder = ROOT / "build/encode-preview"
 subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-module-cache-path", str(ROOT / "build/swift-module-cache"),
                 str(ROOT / "tools/encode_preview.swift"), "-o", str(encoder)], cwd=ROOT, check=True)
