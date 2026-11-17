@@ -38,7 +38,8 @@ template<class C> void weather(C& c,unsigned month,unsigned frame) {
   room_art::WindowClip<C> glass(c,23,32,62,74);
   if(month==6) {
     // An overcast sky, without outlined clouds or RGB332 gradient bands.
-    glass.fillRect(23,32,62,74,rgb(119,149,178));
+    glass.fillRect(23,32,62,74,rgb(156,204,234));
+    picture(glass,Illustration::Cloud,26,77,27); picture(glass,Illustration::Cloud,57,64,26);
     // Short, translucent-looking drops at independent speeds, with quiet gaps.
     for(unsigned i=0;i<16;++i) {
       uint32_t seed=hash(17+i*93);
@@ -67,9 +68,9 @@ template<class C> void weather(C& c,unsigned month,unsigned frame) {
       int y=32+int(age*74/lifetime);
       uint16_t color=i%3==0 ? rgb(244,184,193) : Sakura;
       switch((age/13+i)%4) {
-        case 0: glass.fillRect(x,y,2,1,color); break;
-        case 1: glass.fillRect(x,y,1,2,color); break;
-        default: glass.fillRect(x,y,1,1,color); glass.fillRect(x+1,y+1,1,1,color); break;
+        case 0: glass.fillRect(x,y,3,1,color); glass.fillRect(x+1,y+1,1,1,color); break;
+        case 1: glass.fillRect(x,y,1,3,color); glass.fillRect(x+1,y+1,1,1,color); break;
+        default: glass.fillRect(x,y,1,1,color); glass.fillRect(x+1,y+1,1,1,color); glass.fillRect(x+2,y+1,1,1,color); break;
       }
     }
   }
@@ -126,10 +127,53 @@ template<class C> void windChime(C& c,const room_art::Palette& p,unsigned frame)
   c.fillRect(98+sway,59,1,5,p.ink);
   c.fillRect(96+sway,64,5,12,p.rose); c.fillRect(97+sway,66,1,7,White);
 }
+template<class C> void christmasWindow(C& c,unsigned frame) {
+  int lastX=90,lastY=63;
+  for(unsigned i=1;i<=12;++i) {
+    float angle=float(i)*3.14159265f/12;
+    int x=54+int(lroundf(cosf(angle)*36)),y=63-int(lroundf(sinf(angle)*36));
+    room_art::line(c,lastX,lastY,x,y,rgb(185,207,169));
+    if(i%2==1) {
+      bool bright=(frame+i*7)%48<17;
+      uint16_t color=i%3==0 ? Red : Gold;
+      if(bright) {
+        c.fillRect(x-2,y,5,1,rgb(255,238,185)); c.fillRect(x,y-2,1,5,rgb(255,238,185));
+        color=White;
+      }
+      c.fillRect(x,y,2,2,color);
+    }
+    lastX=x; lastY=y;
+  }
+  for(int side:{18,90}) {
+    c.fillRect(side,64,1,42,rgb(185,207,169));
+    for(int y=73;y<108;y+=16) {
+      bool bright=(frame+unsigned(y))%57<18;
+      if(bright) { c.fillRect(side-1,y,4,1,Gold); c.fillRect(side,y-1,1,4,Gold); }
+      c.fillRect(side,y,2,2,bright ? White : rgb(241,151,164));
+    }
+  }
+  Pixels<C> ribbon(c,50,23);
+  ribbon.fillRect(0,0,2,3,Red); ribbon.fillRect(6,0,2,3,Red);
+  ribbon.fillRect(1,1,6,3,rgb(241,151,164)); ribbon.fillRect(3,2,2,2,Gold);
+  ribbon.fillRect(2,4,1,3,Red); ribbon.fillRect(5,4,1,3,Red);
+  // A single red stocking hangs below the sill, with a white fluffy cuff.
+  c.fillRect(56,115,1,5,Brown);
+  Pixels<C> sock(c,47,119);
+  sock.fillRect(5,1,9,4,White); sock.fillRect(4,2,11,2,White);
+  sock.fillRect(6,5,7,10,Red); sock.fillRect(5,13,8,4,Red);
+  sock.fillRect(2,15,10,4,Red); sock.fillRect(1,16,10,2,Red);
+  sock.fillRect(7,6,1,6,rgb(241,151,164)); sock.fillRect(3,16,2,1,rgb(241,151,164));
+}
 template<class C> void decoration(C& c,const room_art::Palette& p,unsigned month,unsigned day,unsigned frame) {
   if(month==2 || month==7 || (month==12 && day>25)) return;
   if(month==8) { windChime(c,p,frame); return; }
-  if(month==11) { c.fillRect(178,67,11,8,Red); return; }
+  if(month==11) {
+    c.fillRect(177,56,6,5,Red); c.fillRect(184,53,5,7,Orange);
+    c.fillRect(174,60,7,4,Orange); c.fillRect(183,58,8,5,Gold);
+    c.fillRect(179,56,2,3,White);
+    return;
+  }
+  if(month==12) christmasWindow(c,frame);
   clearShelf(c,p,month==3 || month==5);
   if(month==1) {
     mochi(c,175,57,p);
@@ -159,10 +203,12 @@ template<class C> void decoration(C& c,const room_art::Palette& p,unsigned month
   } else if(month==6) {
     frog(c,frame,p);
   } else if(month==9) {
-    Pixels<C> art(c,174,59);
-    art.fillRect(0,15,22,3,p.wood); art.fillRect(2,17,18,1,p.ink);
-    for(auto point:{std::pair<int,int>(11,5),{8,9},{14,9},{5,13},{11,13},{17,13}}) {
-      art.circle(point.first,point.second+1,2,Paper); art.circle(point.first,point.second,2,White);
+    Pixels<C> art(c,171,52);
+    art.fillRect(0,22,28,3,Brown); art.fillRect(1,22,26,1,rgb(220,181,126));
+    for(auto point:{std::pair<int,int>(14,4),{10,11},{18,11},{6,18},{14,18},{22,18}}) {
+      art.circle(point.first,point.second+1,3,rgb(103,146,181));
+      art.circle(point.first,point.second,3,rgb(151,190,219));
+      art.fillRect(point.first-2,point.second-2,5,5,White);
     }
   } else if(month==10) {
     Pixels<C> art(c,173,57);
@@ -173,7 +219,9 @@ template<class C> void decoration(C& c,const room_art::Palette& p,unsigned month
     }
     art.fillRect(4,8,1,7,rgb(215,123,79)); art.fillRect(17,8,1,7,rgb(215,123,79));
     art.fillRect(6,6,2,1,rgb(255,187,104)); art.fillRect(14,6,2,1,rgb(255,187,104));
-    art.triangle(7,9,5,11,8,11,p.ink); art.triangle(15,9,13,11,16,11,p.ink);
+    bool glowing=hash(frame/5+763)%9<2;
+    uint16_t eyes=glowing ? p.cream : p.ink;
+    art.triangle(7,9,5,11,8,11,eyes); art.triangle(15,9,13,11,16,11,eyes);
     art.fillRect(8,14,7,2,p.ink); art.fillRect(10,14,1,1,Gold);
   } else if(month==12) {
     Pixels<C> art(c,167,46);
