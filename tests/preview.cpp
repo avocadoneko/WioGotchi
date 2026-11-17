@@ -565,5 +565,11 @@ int main(int argc,char** argv) {
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-crab-night.ppm").c_str());
     view.page=Page::Souvenirs; owner.souvenirs.counts[8]=65535;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-many.ppm").c_str());
+    for(unsigned position=0;position<SouvenirCount;++position) {
+      unsigned kind=SouvenirOrder[position];
+      canvas.fillRect(0,0,320,240,Paper); souvenir_art::item(canvas,kind,96,16,128);
+      text(canvas,souvenirName(kind),(320-textWidth(souvenirName(kind)))/2,176);
+      canvas.save((root+"-souvenir-item-"+std::to_string(position)+".ppm").c_str());
+    }
   }
 }

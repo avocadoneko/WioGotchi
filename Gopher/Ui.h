@@ -121,9 +121,13 @@ struct Ui {
     if(page==Page::Souvenirs) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=4; }
       else if(key==Key::Menu) { home(); syncVisit(social); }
-      else if(key==Key::Left || key==Key::Right) souvenirItem=uint8_t((int(souvenirItem)+(key==Key::Left ? -1 : 1)+SouvenirCount)%SouvenirCount);
-      else if(key==Key::Up && souvenirItem>=4) souvenirItem-=4;
-      else if(key==Key::Down && souvenirItem+4<SouvenirCount) souvenirItem+=4;
+      else if(key==Key::Left || key==Key::Right || key==Key::Up || key==Key::Down) {
+        int position=int(souvenirPosition(souvenirItem));
+        if(key==Key::Left || key==Key::Right) position=(position+(key==Key::Left ? -1 : 1)+SouvenirCount)%SouvenirCount;
+        if(key==Key::Up && position>=4) position-=4;
+        if(key==Key::Down && position+4<int(SouvenirCount)) position+=4;
+        souvenirItem=SouvenirOrder[position];
+      }
       else if(key==Key::Confirm || key==Key::Middle) {
         if(!m.souvenirs.counts[souvenirItem]) say("まだ もってないよ",ms);
         else { souvenirSlot=0; page=Page::SouvenirSlot; }

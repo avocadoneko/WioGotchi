@@ -18,11 +18,12 @@ template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selec
   unsigned known=0; for(unsigned count:collection.counts) known+=count>0;
   char count[24]; snprintf(count,sizeof(count),"%u/%u",known,SouvenirCount); text(c,count,270,6,White);
   for(unsigned i=0;i<SouvenirCount;++i) {
+    unsigned kind=SouvenirOrder[i];
     int x=8+int(i%4)*78,y=34+int(i/4)*47;
-    c.fillRoundRect(x,y,70,43,4,i==selected ? Selected : Panel);
-    if(collection.counts[i]) {
-      item(c,i,x+21,y+2,26);
-      snprintf(count,sizeof(count),"%uこ",unsigned(collection.counts[i]));
+    c.fillRoundRect(x,y,70,43,4,kind==selected ? Selected : Panel);
+    if(collection.counts[kind]) {
+      item(c,kind,x+21,y+2,26);
+      snprintf(count,sizeof(count),"%uこ",unsigned(collection.counts[kind]));
       text(c,count,x+66-textWidth(count),y+26,Ink,x+70);
     } else text(c,"？",x+28,y+12,rgb(112,151,181));
   }

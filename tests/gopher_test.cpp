@@ -997,8 +997,15 @@ int main() {
     for(unsigned month=1;month<=12;++month) {
       Souvenirs bag; bag.seed(1,month);
       for(unsigned day=1;day<40;++day) bag.walk(60,20000+day,month);
-      assert(bag.kinds()==6 && bag.total()==117);
-      assert(bag.counts[0] && bag.counts[1] && bag.counts[2] && bag.counts[3]);
+      assert(bag.kinds()==9 && bag.total()==117);
+      for(unsigned kind:{0u,1u,2u,3u,5u,7u,9u,10u}) assert(bag.counts[kind]);
+      unsigned seasonal=month>=3 && month<=5 ? 4 : month>=6 && month<=8 ? 6 : month>=9 && month<=11 ? 8 : 11;
+      for(unsigned kind:{4u,6u,8u,11u}) assert(bool(bag.counts[kind])==(kind==seasonal));
+      // Disable the undiscovered-item bonus and verify the base seasonal weight.
+      for(auto& count:bag.counts) count=1;
+      unsigned seasonalDraws=0;
+      for(unsigned draw=0;draw<10000;++draw) seasonalDraws+=bag.choose(month)==seasonal;
+      assert(seasonalDraws>1800 && seasonalDraws<2200);
     }
     Model m=baby(); uint32_t random=m.randomState;
     m.collectSouvenirs(4); assert(m.souvenirs.walked==4 && !m.souvenirs.total());
@@ -1014,7 +1021,7 @@ int main() {
     bag.counts[8]=2; assert(bag.place(0,8) && bag.valid());
     assert(bag.place(0,NoSouvenir) && bag.counts[8]==2 && bag.place(2,8));
     assert(!bag.place(3,8) && !bag.place(0,12));
-    for(unsigned kind:{0u,1u,2u,3u,8u,9u}) bag.counts[kind]=65535;
+    for(unsigned kind:{0u,1u,2u,3u,5u,7u,8u,9u,10u}) bag.counts[kind]=65535;
     assert(!bag.walk(60,20000,11) && bag.valid());
     m=baby(); m.collectSouvenirs(60); unsigned quota=m.souvenirs.today;
     m.setClock(m.now-Day); assert(!m.collectSouvenirs(60) && m.souvenirs.today==quota);
@@ -1068,6 +1075,12 @@ int main() {
     assert(ui.page==Page::Souvenirs && ui.dirty && m.souvenirs.displayed[0]==0 && m.souvenirs.displayed[1]==NoSouvenir);
     ui.key(Key::Middle,m,social,activity,7); ui.key(Key::Menu,m,social,activity,8);
     assert(ui.page==Page::Souvenirs && m.souvenirs.displayed[0]==NoSouvenir && m.souvenirs.counts[0]==1);
+    ui.souvenirItem=0; ui.key(Key::Down,m,social,activity,9); assert(ui.souvenirItem==5);
+    ui.key(Key::Right,m,social,activity,10); assert(ui.souvenirItem==7);
+    ui.key(Key::Down,m,social,activity,11); assert(ui.souvenirItem==6);
+    ui.key(Key::Left,m,social,activity,12); assert(ui.souvenirItem==4);
+    ui.key(Key::Up,m,social,activity,13); assert(ui.souvenirItem==5);
+    ui.souvenirItem=0; ui.key(Key::Left,m,social,activity,14); assert(ui.souvenirItem==11);
   }
   puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin, souvenirs and legacy migration");
 }

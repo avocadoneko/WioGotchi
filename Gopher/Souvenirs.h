@@ -2,10 +2,17 @@
 #include <stdint.h>
 namespace gopher {
 constexpr unsigned SouvenirCount=12,SouvenirSlots=3,SouvenirDailyLimit=3;
+constexpr unsigned SouvenirCommonCount=8;
 constexpr uint8_t NoSouvenir=255;
+// Stable save IDs; the inventory groups eight common items before four seasons.
+constexpr uint8_t SouvenirOrder[SouvenirCount]={0,1,2,3,5,7,9,10,4,6,8,11};
+inline unsigned souvenirPosition(unsigned kind) {
+  for(unsigned i=0;i<SouvenirCount;++i) if(SouvenirOrder[i]==kind) return i;
+  return 0;
+}
 inline const char* souvenirName(unsigned item) {
-  static const char* const names[]={"このは","こいし","かにのて","どんぐり","はなびら","しろいはな",
-    "かいがら","うみのいし","もみじ","まつぼっくり","あかいみ","すず"};
+  static const char* const names[]={"このは","こいし","かにのて","どんぐり","はなびら","ねじ",
+    "かいがら","ルビー","もみじ","きばん","ラズベリー","すず"};
   return item<SouvenirCount ? names[item] : "まだ もってないよ";
 }
 struct Souvenirs {
@@ -33,9 +40,12 @@ struct Souvenirs {
   uint32_t total() const { uint32_t count=0; for(auto quantity:counts) count+=quantity; return count; }
   uint8_t choose(unsigned month) {
     unsigned season=month>=3 && month<=5 ? 0 : month>=6 && month<=8 ? 1 : month>=9 && month<=11 ? 2 : 3;
-    uint8_t pool[]={0,1,2,3,uint8_t(4+season*2),uint8_t(5+season*2)};
-    unsigned index=random()%100<60 ? random()%4 : 4+random()%2;
-    uint8_t fresh[6]; unsigned freshCount=0;
+    uint8_t pool[SouvenirCommonCount+1];
+    for(unsigned i=0;i<SouvenirCommonCount;++i) pool[i]=SouvenirOrder[i];
+    pool[SouvenirCommonCount]=SouvenirOrder[SouvenirCommonCount+season];
+    // Keep each season's base chance at 20%, with more year-round variety.
+    unsigned index=random()%100<80 ? random()%SouvenirCommonCount : SouvenirCommonCount;
+    uint8_t fresh[SouvenirCommonCount+1]; unsigned freshCount=0;
     for(uint8_t kind:pool) if(!counts[kind]) fresh[freshCount++]=kind;
     uint8_t chosen=pool[index];
     if(counts[chosen] && freshCount && random()%100<70) chosen=fresh[random()%freshCount];

@@ -8,12 +8,12 @@ inline const char* row(unsigned item,unsigned y) {
     {"     c","     cCCc","  c   cCCec"," cCc  cCCeec"," cCCc  cCCeec"," cCCec  cCCeec"," cCCeCc cCCeec","  cCCeCccCCeec","  cCCeCCCCCeec","   cCCCCCCCeec","    cCCCCCCec","     cCCCCcc","      cCCcc","      cCCc","       cc",""},
     {"","       l","      ll","    lllllll","  llaaaaaaall"," laaaaaaaaaaal"," lllllllllllll","   lYYYYYYYl","   lYYYYYYYl","    lYYYYYl","    lYYYYYl","     lYYYl","      lYl","       l","",""},
     {"","","","","      ppp","     pPPHp","    pPPHHp","     pPPp","      pp","","","","","","",""},
-    {"","","       HH","      HHHH","   HHHHYYHHHH","   HHHYYYYHHH","    HHYYYYHH","      HYYH","       gg","       g","    Gg g","     GGg","       g","","",""},
+    {"","","    bbbbbbbb","   bSHHHHSSSb","   bSSSSSSSSb","    bbbbbbbb","      bSHb","     bDDSSb","      bSHb","     bDDSSb","      bSHb","     bDDSSb","      bSHb","       bDb","        b",""},
     {"","","","     ppppp","   ppHHHHHpp","  pHPHPHPHPHp","  pPHPHPHPHPp","  pPPHPHPHPPp","   pPPHPHPPp","    pPPHPPp","    pPPPPPp","     ppppp","","","",""},
-    {"","","        b","      bbTb","     bTTHHb","    bTTHHHTb","   bTTHHTTTTb","   bTHHTTTTTb","    bTTTTTTb","    bTTTTDb","     bDDDb","      bbb","","","",""},
+    {"","     uuuuuu","    uvvvvvuu","   uvUUvUUUUu","  uvUUUvvUUUUu","  uUUUUvUUUUUu","   uUUUvuUUUu","    uUUvuUUu","     uUvUUu","      uvUu","       uu","","","","",""},
     {"       o","   o   o   o","   oO oOo Oo"," o OOoOOOoOO o","  oOOOOOOOOOo","   oOOOLOOOo","oOOOOOOLLOOOOOo"," oOOOOOLLOOOOo","   ooOOLLOoo","    oOOLLOo","   ooo l ooo","       l","","","",""},
-    {"","       l","      lla","     laaal","    laYaaal","    laaaYal","   laYaaYaal","   laaaaaaal","   laYaaYaal","    laaaYal","    laYaaal","     laaal","      lll","","",""},
-    {"","","       ggg","      gGGg","      ggg","    rr g rr","   rRRr rRRr","   rRHr rRHr","    rr r rr","      rRRr","      rRHr","       rr","","","",""},
+    {"","   gggggggggg","  gGGGGGGGGGGg","  gGLLGGGLLGGg","  gGLbbbbbGLGg","  gGLbDDDbGLGg","  gGLbbbbbGLGg","  gGLLGLGLLGGg","  gGGGGLGbbGGg","  gGbbGLGbbGGg","  gGbbGLLLGGGg","  gGGGGGGGGGGg","   gggggggggg","    Y Y Y Y","    l l l l",""},
+    {"","       gg","    ggGgGgg","   gGGGgGGGg","    ggGggGg","    rrr rrr","   rRvRrRvRr","   rRRRrRRRr","    rrrRrrr","   rRvRrRvRr","   rRRRrRRRr","    rrRvRrr","     rRRRr","      rrr","",""},
     {"","","     p  p","     pppp","      YY","     lYYl","    lYYYYl","    lYHYYl","   lYHYYYYl","   lYYYYYYl","  lYYYYYYYYl","  llllllllll","      YY","","",""}
   };
   return sprites[item%SouvenirCount][y];
@@ -35,8 +35,11 @@ inline uint16_t color(char pixel) {
     case 'T': return rgb(110,220,216);
     case 'o': return rgb(171,100,70);
     case 'O': return rgb(247,150,86);
-    case 'r': return rgb(176,77,86);
-    case 'R': return rgb(239,113,123);
+    case 'r': return rgb(137,32,84);
+    case 'R': return rgb(238,48,106);
+    case 'v': return rgb(255,135,181);
+    case 'u': return rgb(136,24,40);
+    case 'U': return rgb(232,36,52);
     case 'c': return rgb(176,41,32);
     case 'C': return rgb(248,66,40);
     case 'e': return rgb(255,139,80);

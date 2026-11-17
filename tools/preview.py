@@ -136,4 +136,6 @@ sheet([("souvenir-menu","そのた・おみやげ"),("souvenir-empty","はじめ
        ("souvenir-placement","窓際の場所を選ぶ"),("souvenir-room","3つ飾った部屋")],3,2,"docs/gopher-souvenirs.png")
 sheet([("souvenir-crab","かにのて・昼"),("souvenir-crab-night","かにのて・夜")],2,1,"docs/gopher-souvenirs-get.png")
 screenshot("souvenir-crab-item").resize((640,480),Image.Resampling.NEAREST).save(ROOT/"docs/gopher-souvenir-crab.png")
+sheet([("souvenir-item-"+str(i),"いつでも" if i<8 else ["春","夏","秋","冬"][i-8]) for i in range(12)],
+      4,1,"docs/gopher-souvenirs-items.png")
 print("Rendered preview.png and docs/gopher-{room,forms,credits,status,admin}.png")
