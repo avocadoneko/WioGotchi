@@ -164,17 +164,43 @@ int main(int argc,char** argv) {
     Canvas morning,noon,day,evening,late,night;
     room(morning,8); room(noon,12);
     room(day,16); room(evening,17); room(late,18); room(night,19);
-    for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(morning.pixels[y][x]==noon.pixels[y][x]);
+    for(int y=27;y<111;++y) for(int x=18;x<90;++x) assert(morning.pixels[y][x]==noon.pixels[y][x]);
     assert(morning.pixels[20][200]==Canvas::displayColor(Paper));
     assert(day.pixels[40][200]!=evening.pixels[40][200] && evening.pixels[40][200]!=night.pixels[40][200]);
-    assert(day.pixels[190][300]!=evening.pixels[190][300]);
-    assert(evening.pixels[40][30]!=evening.pixels[100][30]);
-    for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(evening.pixels[y][x]==late.pixels[y][x]);
-    Canvas bed; bedArt(bed,RoomBedX,RoomBedY,false,RoomBedWidth,RoomBedHeight);
+    assert(day.pixels[202][270]!=evening.pixels[202][270]);
+    assert(evening.pixels[40][50]!=evening.pixels[100][50]);
+    for(int y=27;y<111;++y) for(int x=18;x<90;++x) assert(evening.pixels[y][x]==late.pixels[y][x]);
+    Canvas bed; room_art::Palette palette(12); room_art::bed(bed,palette);
     for(int y=0;y<240;++y) for(int x=0;x<320;++x) if(bed.pixels[y][x])
       assert(x>=RoomBedX && x<RoomBedX+RoomBedWidth && y>=RoomBedY && y<RoomBedY+RoomBedHeight);
     assert(!dotIcons[unsigned(Illustration::Pc)].count);
     for(int size:{32,56,68}) { FloorCanvas pc; picture(pc,Illustration::Pc,20,20,size); }
+  }
+  {
+    Model owner=m; Social visit;
+    owner.settings.bed=60; owner.settings.wake=9*60;
+    owner.now=owner.now/Day*Day+23*Hour;
+    assert(roomPcMode(owner,visit)==room_art::PcMode::Coding); // Night does not imply sleep.
+    owner.now+=2*Hour;
+    assert(roomPcMode(owner,visit)==room_art::PcMode::Sleeping);
+    owner.now=owner.now/Day*Day+12*Hour;
+    visit.phase=VisitPhase::Visiting; visit.guest=true;
+    assert(roomPcMode(owner,visit)==room_art::PcMode::Away);
+    visit.guest=false;
+    assert(roomPcMode(owner,visit)==room_art::PcMode::Coding);
+    for(room_art::PcMode mode:{room_art::PcMode::Coding,room_art::PcMode::Sleeping,room_art::PcMode::Away}) {
+      Canvas first,later; room_art::Palette palette(12);
+      room_art::desktop(first,palette,mode,0); room_art::desktop(later,palette,mode,60);
+      bool changed=false;
+      for(int y=0;y<240;++y) for(int x=0;x<320;++x) {
+        bool screen=x>=250 && x<293 && y>=76 && y<100;
+        if(screen) {
+          changed|=first.pixels[y][x]!=later.pixels[y][x];
+          if(mode==room_art::PcMode::Sleeping) assert(!first.pixels[y][x] && !later.pixels[y][x]);
+        } else assert(first.pixels[y][x]==later.pixels[y][x]);
+      }
+      assert(changed==(mode!=room_art::PcMode::Sleeping));
+    }
   }
   activity.start(Round::Balance,0); activity.balance.seconds=8; activity.balance.angle=0.2;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-balance.ppm").c_str());
@@ -331,9 +357,10 @@ int main(int argc,char** argv) {
     render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
     for(int y=0;y<28;++y) for(int x=0;x<198;++x)
       if(x<66 || x>=135) assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
-    Canvas empty; SceneCanvas<Canvas> emptyScene(empty); room(emptyScene,(guest.now/Hour)%24);
+    Canvas empty; SceneCanvas<Canvas> emptyScene(empty);
+    room(emptyScene,(guest.now/Hour)%24,(guest.now/Minute)%60,roomPcMode(guest,visit),ui.frame);
     for(int y=28;y<240;++y) for(int x=0;x<320;++x)
-      if(x<102 || x>=221 || y<54+28 || y>=117+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
+      if(x<109 || x>=211 || y<87+28 || y>=122+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
     visit.guest=false; visit.peer=Social::profile(guest);
     render(canvas,host,ui,visit,activity,1000); canvas.save((root+"-visit-host.ppm").c_str());
     ui.page=Page::VisitFarewell; render(canvas,host,ui,visit,activity,1000);
@@ -439,7 +466,7 @@ int main(int argc,char** argv) {
         for(int y=0;y<240;++y) for(int x=180;x<320;++x) assert(canvas.pixels[y][x]==first.pixels[y][x]);
         RoomPose pose=sleepingPose(sleeper.pet.stage);
         FloorCanvas target; SceneCanvas<FloorCanvas> scene(target);
-        sleepingZs(scene,pose.x+50*pose.scale-17,pose.y-sleepBreath(frame)-4,frame,true);
+        sleepingZs(scene,pose.x+roomExtent(sleeper.pet.stage)-17,pose.y-sleepBreath(frame)-4,frame,true);
         if(frame%12==0) canvas.save((root+"-sleep-pose-"+std::to_string(row)+"-"+std::to_string(frame)+".ppm").c_str());
       }
       assert(sleeper.randomState==random);

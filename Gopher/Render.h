@@ -1,125 +1,11 @@
 #pragma once
-#include "Ui.h"
-#include "Art.h"
+#include "RoomArt.h"
 #include "BalanceArt.h"
-#include "Font.h"
-#include "DotIcons.generated.h"
 #include "CreatorIcon.generated.h"
 #include <stdio.h>
 namespace gopher {
-// Leave the upper 28 pixels for guides beneath the three physical buttons.
-template<class C> struct SceneCanvas {
-  C& canvas;
-  explicit SceneCanvas(C& target):canvas(target) {}
-  void drawPixel(int x,int y,uint16_t color) { canvas.drawPixel(x,y+28,color); }
-  void fillRect(int x,int y,int w,int h,uint16_t color) { canvas.fillRect(x,y+28,w,h,color); }
-  void fillCircle(int x,int y,int r,uint16_t color) { canvas.fillCircle(x,y+28,r,color); }
-  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) { canvas.fillRoundRect(x,y+28,w,h,r,color); }
-  void fillTriangle(int ax,int ay,int bx,int by,int cx,int cy,uint16_t color) { canvas.fillTriangle(ax,ay+28,bx,by+28,cx,cy+28,color); }
-};
-inline uint32_t nextCodepoint(const uint8_t*& p) {
-  uint32_t cp=*p++;
-  if(cp>=0xe0 && cp<0xf0 && p[0] && p[1]) { cp=((cp&15)<<12)|((p[0]&63)<<6)|(p[1]&63); p+=2; }
-  else if(cp>=0xc0 && cp<0xe0 && *p) { cp=((cp&31)<<6)|(*p++&63); }
-  return cp;
-}
-inline int textWidth(const char* value) {
-  int width=0; const uint8_t* p=reinterpret_cast<const uint8_t*>(value);
-  while(*p) width+=nextCodepoint(p)<256 ? 8 : 14;
-  return width;
-}
-template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=Ink,int limit=320,int scale=1) {
-  const uint8_t* p=reinterpret_cast<const uint8_t*>(value);
-  while(*p) {
-    uint32_t cp=nextCodepoint(p);
-    int advance=cp<256 ? 8 : 14;
-    if(x+14*scale>limit) break;
-    for(unsigned i=0;i<glyphCount;++i) if(glyphs[i].code==cp) {
-      for(int yy=0;yy<16;++yy) for(int xx=0;xx<14;++xx) if(glyphs[i].rows[yy]&(1u<<(13-xx))) {
-        if(scale==1) c.drawPixel(x+xx,y+yy,color);
-        else c.fillRect(x+xx*scale,y+yy*scale,scale,scale,color);
-        if(cp<256 && advance<xx+2) advance=xx+2;
-      }
-      break;
-    }
-    x+=advance*scale;
-  }
-}
-template<class C> void title(C& c,const char* label) { c.fillRect(0,0,320,28,Blue); text(c,label,12,6,White); }
-// The three keycaps follow the actual top buttons, left to right.
-template<class C> void controls(SceneCanvas<C>& scene,const char* left="もどる",const char* middle="きめる",const char* right="へや",int selected=-1) {
-  C& c=scene.canvas;
-  const char* labels[]={left,middle,right};
-  c.fillRect(0,0,320,28,Paper);
-  for(unsigned i=0;i<3;++i) {
-    int x=3+int(i)*66;
-    bool active=labels[i] && *labels[i];
-    if(!active) continue;
-    c.fillRoundRect(x,2,63,23,4,Ink);
-    c.fillRoundRect(x+1,3,61,19,3,int(i)==selected ? Blue : Panel);
-    c.fillRect(x+6,4,51,1,White);
-    text(c,labels[i],x+(63-textWidth(labels[i]))/2,5,int(i)==selected ? White : Ink,x+62);
-  }
-}
-template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int size,bool filled) {
-  const DotIcon& image=dotIcons[unsigned(illustration)];
-  for(unsigned i=0;i<image.count;++i) {
-    const uint16_t* run=image.runs+i*3;
-    int px=run[0]&31,py=run[0]>>5;
-    int left=px*size/32,top=py*size/32;
-    int width=(px+run[1])*size/32-left,height=(py+1)*size/32-top;
-    uint16_t color=illustration==Illustration::Cloud ? White : run[2];
-    if(width && height) c.fillRect(x+left,y+top,width,height,filled ? color : rgb(205,202,187));
-  }
-}
-template<class C> void picture(C& c,Illustration illustration,int x,int y,int size=32,bool filled=true) {
-  if(illustration==Illustration::Clean) { mopArt(c,x,y,size,filled); return; }
-  if(illustration==Illustration::Heal) { flySwatter(c,x,y,size,filled); return; }
-  if(illustration==Illustration::Pc) { desktopPc(c,x,y,size,filled); return; }
-  dotPicture(c,illustration,x,y,size,filled);
-}
-template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
-  if(kind==CreditsItem) { copyrightIcon(c,x,y,size,filled); return; }
-  picture(c,Illustration(kind%MenuCount),x,y,size,filled);
-}
-template<class C> struct IconHalfCanvas {
-  C& canvas; int right;
-  IconHalfCanvas(C& target,int edge):canvas(target),right(edge) {}
-  void fillRect(int x,int y,int w,int h,uint16_t color) {
-    int end=x+w<right ? x+w : right;
-    if(end>x) canvas.fillRect(x,y,end-x,h,color);
-  }
-};
-template<class C> void statusIcon(C& c,Illustration item,int x,int y,unsigned fill) {
-  picture(c,item,x,y,22,fill==2);
-  if(fill==1) {
-    IconHalfCanvas<C> half(c,x+11); dotPicture(half,item,x,y,22,true);
-  }
-}
-template<class C> void room(C& c,unsigned hour) {
-  SkyPeriod period=skyPeriod(hour);
-  bool night=period==SkyPeriod::Night,sunset=period==SkyPeriod::Sunset;
-  uint16_t wall=night ? rgb(91,111,141) : sunset ? rgb(250,205,169) : Paper;
-  uint16_t floor=night ? rgb(100,108,127) : sunset ? rgb(211,157,99) : rgb(220,184,148);
-  uint16_t sky=night ? rgb(43,64,101) : rgb(174,220,226);
-  c.fillRect(0,0,320,240,wall); c.fillRect(0,177,320,63,floor);
-  c.fillRect(0,174,320,4,Ink);
-  for(int y=195;y<240;y+=22) c.fillRect(0,y,320,1,night ? rgb(89,95,115) : rgb(200,160,126));
-  if(sunset) {
-    const uint16_t glow=rgb(255,225,179),sunFloor=rgb(251,190,112);
-    c.fillTriangle(20,104,88,104,228,173,glow); c.fillTriangle(20,104,228,173,111,173,glow);
-    c.fillTriangle(111,178,228,178,295,212,sunFloor); c.fillTriangle(111,178,295,212,148,212,sunFloor);
-  }
-  c.fillRect(15,29,77,80,Ink); c.fillRect(19,33,69,72,sky);
-  if(sunset) sunsetSky(c,19,33,69,72);
-  else picture(c,night ? Illustration::Moon : Illustration::Sun,54,35,28);
-  if(night) { c.fillRect(30,46,2,2,Paper); c.fillRect(40,78,2,2,Paper); }
-  else if(!sunset) { picture(c,Illustration::Cloud,22,64,28); picture(c,Illustration::Cloud,55,54,28); }
-  c.fillRect(51,32,4,73,Ink); c.fillRect(18,66,70,4,Ink);
-  c.fillRect(238,123,67,6,Ink); c.fillRect(244,129,5,45,Ink); c.fillRect(294,129,5,45,Ink);
-  picture(c,Illustration::Pc,238,64,68);
-  bedArt(c,RoomBedX,RoomBedY,night,RoomBedWidth,RoomBedHeight);
-  c.fillRoundRect(88,212,164,15,7,night ? rgb(94,145,141) : rgb(167,211,235));
+template<class C> void room(C& c,unsigned hour,unsigned minute=0,room_art::PcMode mode=room_art::PcMode::Coding,uint32_t frame=0) {
+  room_art::drawRoom(c,hour,minute,mode,frame);
 }
 template<class C> void balanceSky(C& c,SkyPeriod period,uint32_t frame,bool cleared=false,uint32_t passed=0) {
   if(period==SkyPeriod::Night) {
@@ -191,15 +77,13 @@ template<class C> void floorPoop(C& c,const Model& m,unsigned count,uint32_t cle
   }
 }
 template<class C> void floorPoop(C& c,const Model& m) { floorPoop(c,m,m.pet.poop,m.pet.lastCare[unsigned(Care::Clean)]); }
-template<class C> void awayNote(C& c) {
-  c.fillRect(105,61,116,56,rgb(145,183,221));
-  c.fillRect(102,58,116,56,Blue); c.fillRect(104,60,112,52,White);
-  c.fillRect(150,54,20,9,Gold);
-  const char* label="いってきます";
-  text(c,label,(320-textWidth(label))/2,79);
+template<class C> void awayNote(C& c) { room_art::awayNote(c); }
+inline room_art::PcMode roomPcMode(const Model& model,const Social& social) {
+  if(social.phase==VisitPhase::Visiting && social.guest) return room_art::PcMode::Away;
+  return model.sleeping() ? room_art::PcMode::Sleeping : room_art::PcMode::Coding;
 }
 template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
-  room(c,(m.now/Hour)%24);
+  room(c,(m.now/Hour)%24,(m.now/Minute)%60,roomPcMode(m,social),ui.frame);
   if(social.phase==VisitPhase::Visiting) {
     if(social.guest) { awayNote(c); return; }
     gopherArt(c,60,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
@@ -223,22 +107,24 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   if(asleep) {
     RoomPose pose=sleepingPose(stage);
     pose.y-=sleepBreath(ui.frame);
-    gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
-    sleepingZs(c,pose.x+50*pose.scale-17,pose.y-4,ui.frame,skyPeriod((m.now/Hour)%24)==SkyPeriod::Night);
+    room_art::CharacterCanvas<C> body(c,pose.x,pose.y,stage==Stage::Adult);
+    gopherArt(body,0,0,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,true,false,false,true);
+    sleepingZs(c,pose.x+roomExtent(stage)-17,pose.y-4,ui.frame,skyPeriod((m.now/Hour)%24)==SkyPeriod::Night);
     return;
   }
   RoomPose pose=sick ? sickPose(stage) : ui.roomMotion.pose(stage,ui.frame,m.pet.health>2500,activity.round==Round::None);
   if(celebrating) pose=ui.roomMotion.pose(stage,ui.frame,false,false);
   if(activity.round==Round::Refuse) pose.x+=ui.frame%8<4 ? -4 : 4;
-  int center=pose.x+25*pose.scale,ground=pose.y+50*pose.scale;
+  int center=pose.x+roomExtent(stage)/2,ground=pose.y+roomExtent(stage);
   int jump=sick ? 0 : activity.cleanJump(ms,pose.scale); pose.y-=jump;
-  int feet=pose.y+50*pose.scale,shadow=9*pose.scale-jump/3;
+  int feet=pose.y+roomExtent(stage),shadow=9*pose.scale-jump/3;
   c.fillRoundRect(center-shadow,ground-2,2*shadow,4,2,(m.now/Hour)%24<6 || (m.now/Hour)%24>=19 ? rgb(72,87,104) : rgb(184,146,113));
   int walkPose=pose.walking ? int((ui.frame/3)%2) : -1;
-  gopherArt(c,pose.x,pose.y,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,sick || m.pet.health<2500,false,walkPose,pose.left,sick);
+  room_art::CharacterCanvas<C> body(c,pose.x,pose.y,stage==Stage::Adult);
+  gopherArt(body,0,0,pose.scale,stage,m.pet.form,m.pet.color,ui.frame,false,happy,sick || m.pet.health<2500,false,walkPose,pose.left,sick);
   if(sick) {
     const GopherSprite& sprite=gopherSprites[gopherRow(stage,m.pet.form)*4+sickSpritePose(gopherRow(stage,m.pet.form))];
-    sicknessEffects(c,center,pose.y+int(sprite.runs[0]/50)*pose.scale,pose.scale,ui.frame);
+    sicknessEffects(c,center,pose.y+body.coordinate(int(sprite.runs[0]/50)*pose.scale),pose.scale,ui.frame);
   }
   if(celebrating) {
     heart(c,clamp(center-17*pose.scale,0,311),pose.y-6,Pink);
@@ -246,7 +132,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
   }
   if(activity.round==Round::Pet) {
     picture(c,Illustration::Pet,clamp(center-24+int(sinf(ui.frame*0.2f)*12),0,272),clamp(pose.y-24,3,160),48);
-    picture(c,Illustration::Heart,clamp(pose.x+50*pose.scale-10,0,288),clamp(pose.y-12,4,170),32);
+    picture(c,Illustration::Heart,clamp(pose.x+roomExtent(stage)-10,0,288),clamp(pose.y-12,4,170),32);
   }
   if(activity.round==Round::Feed) picture(c,Illustration::Meal,center-20,feet-40,40);
   if(activity.round==Round::Snack) icon(c,1,center-16,feet-34,true,32);
@@ -265,7 +151,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   c.fillRect(0,0,320,240,Paper);
   char buf[96];
   if(ui.page==Page::Prologue) {
-    room(c,(m.now/Hour)%24);
+    room(c,(m.now/Hour)%24,(m.now/Minute)%60,roomPcMode(m,social),ui.frame);
     if(ui.prologue) egg(c,161,140,ui.frame);
     if(ui.prologue==2) picture(c,Illustration::Heart,216,74,32);
     static const char* lines[]={"あるひ いえに かえると","たまごが ひとつ","いっしょに げんきに くらそう"};

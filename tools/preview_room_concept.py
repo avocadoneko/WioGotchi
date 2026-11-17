@@ -1,4 +1,4 @@
-"""Render the review-only room proposal without building or uploading firmware."""
+"""Render the shared room drawing without building or uploading firmware."""
 import argparse
 import os
 from pathlib import Path
@@ -39,4 +39,4 @@ for frame in range(72):
     pc_frames.append(pc_sheet)
 pc_frames[0].save(ROOT / "docs/room-concept-pc-states.png")
 pc_frames[0].save(ROOT / "docs/room-concept-pc.gif", save_all=True, append_images=pc_frames[1:], duration=160, loop=0)
-print("Rendered review-only room concept; firmware was not built or uploaded")
+print("Rendered shared room previews; firmware was not built or uploaded")

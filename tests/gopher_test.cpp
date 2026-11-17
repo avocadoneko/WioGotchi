@@ -278,7 +278,7 @@ int main() {
     for(uint32_t ms=0;ms<90000;ms+=80) {
       float previous=room.x; room.update(m,ms);
       RoomPose pose=room.pose(m.pet.stage,ms/80);
-      assert(pose.x>=0 && pose.x+50*pose.scale<=320 && pose.y>=0 && pose.y+50*pose.scale<=212);
+      assert(pose.x>=0 && pose.x+roomExtent(m.pet.stage)<=320 && pose.y>=0 && pose.y+roomExtent(m.pet.stage)<=212);
       assert(fabsf(room.x-previous)<4);
       leftmost=fminf(leftmost,room.x); rightmost=fmaxf(rightmost,room.x);
       moved|=room.walking; rested|=ms>2000 && !room.walking;
@@ -290,12 +290,13 @@ int main() {
     m.pet.health=1000; room.update(m,110080); assert(room.x==x && !room.walking);
     m.pet.health=10000; m.now=m.now/Day*Day+23*Hour; room.update(m,110160);
     assert(!room.walking && room.pose(Stage::Baby,0).scale==sleepingPose(Stage::Baby).scale);
-    m.now+=8*Hour; x=room.x; room.update(m,110240); assert(room.x==x && !room.walking);
+    m.now+=8*Hour; x=room.x; room.update(m,110240);
+    assert(room.x==fmaxf(x,float(roomExtent(m.pet.stage)/2+6)) && !room.walking);
     for(unsigned form=0;form<8;++form) {
       Model adult=baby(); adult.pet.stage=Stage::Adult; adult.pet.form=Form(form); RoomMotion grown;
       for(uint32_t ms=0;ms<30000;ms+=80) {
         grown.update(adult,ms); RoomPose pose=grown.pose(Stage::Adult,ms/80);
-        assert(pose.scale==sleepingPose(Stage::Adult).scale && pose.x>=0 && pose.x+150<=320 && pose.y>=0 && pose.y+150<=212);
+        assert(pose.scale==sleepingPose(Stage::Adult).scale && pose.x>=0 && pose.x+roomExtent(Stage::Adult)<=320 && pose.y>=0 && pose.y+roomExtent(Stage::Adult)<=212);
       }
     }
     Ui ui; Social social; Activity activity; m.now=m.now/Day*Day+8*Hour;

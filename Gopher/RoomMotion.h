@@ -3,14 +3,15 @@
 #include <math.h>
 namespace gopher {
 inline int roomScale(Stage stage) { return stage==Stage::Baby ? 2 : 3; }
+inline int roomExtent(Stage stage) { return 50*roomScale(stage)*(stage==Stage::Adult ? 19 : 20)/20; }
 struct RoomPose { int x,y,scale; bool walking,left; };
-constexpr int RoomBedX=8,RoomBedY=164,RoomBedWidth=140,RoomBedHeight=40;
-inline RoomPose sleepingPose(Stage stage) { return {6,198-50*roomScale(stage),roomScale(stage),false,false}; }
+constexpr int RoomBedX=8,RoomBedY=164,RoomBedWidth=104,RoomBedHeight=40;
+inline RoomPose sleepingPose(Stage stage) { return {-14,198-(50*roomScale(stage)+roomExtent(stage))/2,roomScale(stage),false,false}; }
 inline int sleepBreath(uint32_t frame) {
   unsigned phase=frame%48;
   return int((phase<24 ? phase : 47-phase)/8);
 }
-inline RoomPose sickPose(Stage stage) { int scale=roomScale(stage); return {81-25*scale,186-47*scale,scale,false,false}; }
+inline RoomPose sickPose(Stage stage) { int scale=roomScale(stage); return {60-roomExtent(stage)/2,186-roomExtent(stage)+3*scale,scale,false,false}; }
 // Visual motion has its own random state and never counts as physical activity.
 struct RoomMotion {
   float x=160,feet=208,goalX=160,goalY=208;
@@ -29,15 +30,15 @@ struct RoomMotion {
       updatedAt=ms; restUntil=ms+700; walking=left=resting=false;
     }
     float dt=fminf(float(uint32_t(ms-updatedAt))/1000,0.16f); updatedAt=ms;
-    int half=25*roomScale(m.pet.stage), low=half+6, high=314-half;
+    int half=roomExtent(m.pet.stage)/2, low=half+6, high=314-half;
     x=fmaxf(float(low),fminf(float(high),x)); goalX=fmaxf(float(low),fminf(float(high),goalX));
     if(m.alive() && m.sleeping()) {
       RoomPose pose=sleepingPose(m.pet.stage);
-      x=goalX=pose.x+half; feet=goalY=pose.y+50*pose.scale; walking=false; resting=true; return;
+      x=goalX=pose.x+half; feet=goalY=pose.y+roomExtent(m.pet.stage); walking=false; resting=true; return;
     }
     if(m.alive() && m.pet.bugs) {
       RoomPose pose=sickPose(m.pet.stage);
-      x=goalX=pose.x+half; feet=goalY=pose.y+50*pose.scale; walking=left=false; resting=true; return;
+      x=goalX=pose.x+half; feet=goalY=pose.y+roomExtent(m.pet.stage); walking=left=false; resting=true; return;
     }
     if(resting) { resting=false; restUntil=ms+900; }
     if(paused || !m.alive() || m.pet.health<2500) { walking=false; return; }
@@ -58,7 +59,7 @@ struct RoomMotion {
     int scale=roomScale(stage),base=initialized ? int(lroundf(feet)) : stage==Stage::Baby ? 203 : 208;
     bool moving=walking && healthy && allowWalk;
     int bob=healthy ? (moving ? ((frame/2)%2 ? -2 : 0) : (frame%24<12 ? -2 : 0)) : 0;
-    return {int(lroundf(x))-25*scale,base-50*scale+bob,scale,moving,left};
+    return {int(lroundf(x))-roomExtent(stage)/2,base-roomExtent(stage)+bob,scale,moving,left};
   }
 };
 }
