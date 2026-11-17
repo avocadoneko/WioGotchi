@@ -197,7 +197,7 @@ template<class C> void character(C& c,unsigned hour,bool adult=false) {
     RoomPose pose=sleepingPose(stage); pose.y-=sleepBreath(frame);
     int extent=50*pose.scale*(adult ? 19 : 20)/20;
     int inset=(50*pose.scale-extent)/2;
-    pose.x-=12; pose.y+=adult ? inset : 0;
+    pose.x-=20; pose.y+=adult ? inset : 0;
     CharacterCanvas<C> body(c,pose.x,pose.y,adult);
     gopherArt(body,0,0,pose.scale,stage,Form::Osha,0,frame,true,false,false,true);
     sleepingZs(c,pose.x+extent-17,pose.y-4,frame,p.night);
