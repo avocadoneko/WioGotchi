@@ -341,8 +341,27 @@ int main() {
     if(events) idle.notify(60001); assert(!idle.asleep);
     m.care(Care::Clean); m.advance(m.now+Minute); m.takeEvents();
     m.pet.food=4000; m.advance(m.now+Minute); events=m.takeEvents();
+    assert(!events);
+    m.pet.bugs=1; m.advance(m.now+Minute); events=m.takeEvents();
     assert((events&Need) && audibleEvent(events));
+    m.advance(m.now+Minute); assert(!m.takeEvents());
+    m.pet.health=2400; m.advance(m.now+Minute); events=m.takeEvents();
+    assert((events&Danger) && audibleEvent(events));
+    m.advance(m.now+Minute); assert(!m.takeEvents());
     assert(audibleEvent(Pooped|Danger) && audibleEvent(Evolved) && audibleEvent(Hatched) && audibleEvent(Died));
+  }
+  {
+    for(unsigned low=1;low<=3;++low) {
+      Model m=baby(); m.pet.food=(low&1) ? 5000 : 10000; m.pet.joy=(low&2) ? 5000 : 10000;
+      m.advance(m.now+Minute); assert(!m.takeEvents());
+      m.advance(m.now+Minute); assert(!m.takeEvents());
+      // Do not replay the old shared alert after loading a pre-update save.
+      m.pendingEvents=Need; assert(!m.takeEvents());
+      m.pendingEvents=Need|Danger; assert(m.takeEvents()==Danger);
+    }
+    Model hungry=baby(); hungry.pet.food=2000; hungry.pet.joy=10000;
+    hungry.advance(hungry.now+Minute);
+    assert(hungry.pet.health<10000 && hungry.pet.risk==1 && !hungry.takeEvents());
   }
   {
     Model m=baby(); Ui ui; Social s; Activity a;

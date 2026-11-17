@@ -286,7 +286,7 @@ struct Model {
     uint8_t need=(pet.food<5000 ? 1 : 0)|(pet.joy<5000 ? 2 : 0)|(pet.poop ? 4 : 0)|(pet.bugs ? 8 : 0);
     bool danger=pet.health<2500;
     uint8_t fresh=need & ~needNotified;
-    if(fresh & ~4u) pendingEvents|=Need;
+    if(fresh & 8u) pendingEvents|=Need;
     if(fresh & 4u) pendingEvents|=Pooped;
     needNotified=need;
     if(danger && !dangerNotified) { pendingEvents|=Danger; dangerNotified=1; }
@@ -332,7 +332,13 @@ struct Model {
     }
     if(pet.stage==Stage::Adult && now-pet.born>=timing.baby+timing.adult) die(Cause::Age);
   }
-  uint8_t takeEvents() { if(sleeping()) return 0; uint8_t value=pendingEvents; pendingEvents=0; return value; }
+  uint8_t takeEvents() {
+    if(sleeping()) return 0;
+    uint8_t value=pendingEvents; pendingEvents=0;
+    // Older saves may contain a hunger or mood alert in the shared Need bit.
+    if(!pet.bugs) value&=uint8_t(~Need);
+    return value;
+  }
   int friendIndex(uint64_t peer,const char* name) {
     if(!peer || peer==id || !validName(name)) return -1;
     for(unsigned i=0;i<friendCount;++i) if(friends[i].id==peer) {
