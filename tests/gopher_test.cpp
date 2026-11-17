@@ -449,7 +449,7 @@ int main() {
     Model m=baby(); m.pet.poop=2; Ui ui; Social s; Activity a;
     ui.key(Key::Back,m,s,a,0);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && menuCount(m,ui.menu)==6);
-    ui.cursor=2; ui.key(Key::Middle,m,s,a,1);
+    ui.cursor=0; ui.key(Key::Middle,m,s,a,1);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.cursor==0);
     assert(m.pet.poop==2 && a.round==Round::None); // middle switches tabs, never selects clean
     ui.cursor=3; ui.key(Key::Middle,m,s,a,2);
@@ -458,7 +458,7 @@ int main() {
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && ui.cursor==0);
     ui.key(Key::Left,m,s,a,4); assert(ui.cursor==5);
     ui.key(Key::Right,m,s,a,5); assert(ui.cursor==0);
-    ui.cursor=2; ui.key(Key::Confirm,m,s,a,6);
+    ui.cursor=0; ui.key(Key::Confirm,m,s,a,6);
     assert(ui.page==Page::Activity && a.round==Round::Clean && !m.pet.poop);
     ui.key(Key::Menu,m,s,a,7); ui.key(Key::Middle,m,s,a,8);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
@@ -470,7 +470,7 @@ int main() {
         assert(item<MenuCount && item!=7 && item!=11 && !seen[item]); seen[item]=true;
       }
     }
-    for(unsigned i=0;i<MenuCount;++i) assert(seen[i]==(i!=7 && i!=11));
+    for(unsigned i=0;i<MenuCount;++i) assert(seen[i]==(i!=7 && i!=11 && i!=AdminItem));
     ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9); assert(ui.cursor==0);
     ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
     ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Status);
@@ -823,7 +823,7 @@ int main() {
     activity.round=Round::Debug; ui.page=Page::Activity;
     ui.key(Key::Back,m,s,activity,3); // interrupted attempts consume the cooldown
     assert(m.pet.nextDebug==m.now+DebugCooldown);
-    m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=2;
+    m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=0;
     uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
     ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
     assert(activity.cleanedPoop==2 && activity.cleanedAfter==cleanedAfter && activity.started==4);
@@ -892,5 +892,63 @@ int main() {
       Form result=round.evolve(); assert(result==Form::Maru || result==Form::Dragon);
     }
   }
-  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets");
+  {
+    Model owner=baby(); strcpy(owner.settings.username,"avocadoneko");
+    owner.pet.traits.movement[0]=97;
+    Model original=owner;
+    assert(adminClearMovement(owner));
+    for(unsigned minutes:owner.pet.traits.movement) assert(!minutes);
+    owner.pet.traits.movement[0]=97;
+    assert(!memcmp(&owner,&original,sizeof(Model))); // Maintenance changes only movement records.
+    strcpy(owner.settings.username,"friend"); original=owner;
+    assert(!adminClearMovement(owner) && !memcmp(&owner,&original,sizeof(Model)));
+  }
+  {
+    Model owner=baby(); strcpy(owner.settings.username,"avocadoneko");
+    assert(adminEnabled(owner) && menuCount(owner,MenuTab::Other)==6);
+    assert(menuItem(4,MenuTab::Other,false,true)==AdminItem && menuItem(5,MenuTab::Other,false,true)==CreditsItem);
+    Ui ui; Social social; Activity activity; ui.openMenu(MenuTab::Other); ui.cursor=4;
+    uint32_t random=owner.randomState; Pet original=owner.pet;
+    ui.key(Key::Confirm,owner,social,activity,0); assert(ui.page==Page::Admin && ui.admin.view==AdminView::Scores);
+    ui.key(Key::Menu,owner,social,activity,1); assert(ui.admin.view==AdminView::Forecast);
+    for(unsigned i=0;i<ForecastActions;++i) { ui.key(Key::Middle,owner,social,activity,2+i); }
+    ui.key(Key::Menu,owner,social,activity,20); assert(ui.admin.view==AdminView::Records);
+    ui.key(Key::Middle,owner,social,activity,21); assert(ui.admin.recordPage==1);
+    assert(!ui.dirty && owner.randomState==random && !memcmp(&owner.pet,&original,sizeof(Pet)));
+    ui.key(Key::Back,owner,social,activity,22); assert(ui.admin.view==AdminView::Scores);
+    ui.key(Key::Back,owner,social,activity,23); assert(ui.page==Page::Menu && ui.cursor==4);
+    owner.pet.stage=Stage::Angel;
+    assert(menuCount(owner,MenuTab::Other)==6 && menuItem(5,MenuTab::Other,true,true)==CreditsItem);
+    ui.home(); ui.key(Key::Middle,owner,social,activity,24); assert(ui.page==Page::Sleep && ui.newGeneration);
+    for(const char* name:{"gopher","Avocadoneko","avocadoneko2"}) {
+      strcpy(owner.settings.username,name); assert(!adminEnabled(owner));
+      ui.page=Page::Admin; ui.key(Key::Middle,owner,social,activity,25); assert(ui.page==Page::Home);
+    }
+  }
+  {
+    Model m=baby(); m.pet.bond=800; m.pet.traits.pets=4;
+    EvolutionScores scores=evolutionScores(m.pet,m.friendCount);
+    assert(scores.points[unsigned(Form::Dere)]==17 && scores.dragonPercent==3);
+    Pet original=m.pet; uint32_t random=m.randomState;
+    for(unsigned action=0;action<ForecastActions;++action) for(unsigned count:{0u,1u,5u,30u,100u}) {
+      forecast(m,action,count);
+      assert(m.randomState==random && !memcmp(&m.pet,&original,sizeof(Pet)));
+    }
+    ForecastResult pats=forecast(m,unsigned(ForecastAction::Pet),2);
+    assert(pats.possible && pats.scores.points[unsigned(Form::Dere)]==26);
+    m.pet.traits.plays=200; scores=evolutionScores(m.pet,m.friendCount);
+    assert(!scores.weights[unsigned(Form::Maru)] && scores.chance(unsigned(Form::Maru))==0);
+    assert(scores.chance(unsigned(Form::Happy))==9700 && scores.chance(unsigned(Form::Dragon))==300);
+    m.pet.traits.awake=1000; m.pet.traits.healthy=500; m.pet.traits.movement[0]=1;
+    m.pet.born=m.now-Day; // Movement recorded on another day unlocks the 12% branch.
+    ForecastResult walking=forecast(m,unsigned(ForecastAction::Movement),1);
+    assert(walking.scores.activeDays==2 && walking.scores.chance(unsigned(Form::Dragon))==1200);
+    m.pet.bugs=1;
+    assert(!forecast(m,unsigned(ForecastAction::Play),1).possible && !forecast(m,unsigned(ForecastAction::FirstVisit),1).possible);
+    m.pet.bugs=0; m.pet.health=400;
+    assert(!forecast(m,unsigned(ForecastAction::ExcessSnack),1).possible);
+    m.friendCount=FriendLimit; for(auto& count:m.pet.visits) count=1;
+    assert(!forecast(m,unsigned(ForecastAction::FirstVisit),1).possible);
+  }
+  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin");
 }

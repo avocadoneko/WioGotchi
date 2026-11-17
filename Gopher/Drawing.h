@@ -77,6 +77,7 @@ template<class C> void picture(C& c,Illustration illustration,int x,int y,int si
 }
 template<class C> void icon(C& c,unsigned kind,int x,int y,bool filled=true,int size=24) {
   if(kind==CreditsItem) { copyrightIcon(c,x,y,size,filled); return; }
+  if(kind==AdminItem) { picture(c,Illustration::Pc,x,y,size,filled); return; }
   picture(c,Illustration(kind%MenuCount),x,y,size,filled);
 }
 template<class C> struct IconHalfCanvas {

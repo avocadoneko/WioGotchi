@@ -6,12 +6,13 @@
 #include "Development.h"
 #include "RoomMotion.h"
 #include "ClockEditor.h"
+#include "Admin.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell, Admin };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
-constexpr unsigned MenuCount=13, CreditsItem=12, MenuColumns=3;
+constexpr unsigned MenuCount=14, CreditsItem=12, AdminItem=13, MenuColumns=3;
 constexpr unsigned PreviewForms=10;
 constexpr int SensorsSetting=6,ClockSetting=7,SpritesSetting=8,SettingsCount=QuickLifecycle ? 9 : 8;
 inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
@@ -19,16 +20,18 @@ inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form
 inline const char* previewName(unsigned row) { return row==9 ? "てんし" : row ? formName(previewForm(row)) : "ベビゴーファー"; }
 inline bool hasFarewell(const Model& m) { return m.pet.stage==Stage::Angel && !m.sleeping(); }
 inline unsigned menuCount(const Model& m,MenuTab tab) {
-  return tab==MenuTab::Care || hasFarewell(m) ? 6 : 5;
+  return tab==MenuTab::Care || hasFarewell(m) || adminEnabled(m) ? 6 : 5;
 }
 // Both tabs fit one grid; status keeps its dedicated room shortcut.
-inline unsigned menuItem(unsigned position,MenuTab tab,bool farewell=false) {
-  if(tab==MenuTab::Care) return position;
+inline unsigned menuItem(unsigned position,MenuTab tab,bool farewell=false,bool admin=false) {
+  if(tab==MenuTab::Care) { static const unsigned items[]={2,0,1,3,4,5}; return items[position]; }
+  // The home screen still offers farewell; keep credits last on a single grid.
+  if(admin) { static const unsigned items[]={6,8,9,10,AdminItem,CreditsItem}; return items[position]; }
   static const unsigned items[]={6,8,9,10,11,CreditsItem};
   return items[position+(!farewell && position>=4 ? 1 : 0)];
 }
 inline const char* menuName(unsigned n) {
-  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット"};
+  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット","かんり"};
   return names[n%MenuCount];
 }
 inline const char* menuName(unsigned n,const Social& social) {
@@ -44,6 +47,7 @@ struct Ui {
   RoomMotion roomMotion;
   Sensors sensors;
   ClockEditor clock;
+  AdminState admin;
   bool clockRequired=false,clockApply=false;
   Page clockReturn=Page::Home;
   uint16_t bed=23*60, wake=7*60;
@@ -92,6 +96,26 @@ struct Ui {
   }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
     if(!keyEnabled(key,social)) return;
+    if(page==Page::Admin) {
+      if(!adminEnabled(m)) { home(); return; }
+      if(key==Key::Back) {
+        if(admin.view==AdminView::Scores) { openMenu(MenuTab::Other); cursor=4; }
+        else admin.view=AdminView::Scores;
+      } else if(key==Key::Menu) {
+        admin.view=admin.view==AdminView::Forecast ? AdminView::Records : AdminView::Forecast;
+      } else if(key==Key::Middle || key==Key::Confirm) {
+        if(admin.view==AdminView::Scores) admin.view=AdminView::Records;
+        else if(admin.view==AdminView::Records) admin.recordPage=(admin.recordPage+1)%AdminRecordPages;
+        else admin.action=(admin.action+1)%ForecastActions;
+      } else {
+        int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
+        if(admin.view==AdminView::Records) admin.recordPage=unsigned((int(admin.recordPage)+direction+AdminRecordPages)%AdminRecordPages);
+        else if(admin.view==AdminView::Forecast && (key==Key::Left || key==Key::Right))
+          admin.action=unsigned((int(admin.action)+direction+ForecastActions)%ForecastActions);
+        else admin.form=unsigned((int(admin.form)+direction+8)%8);
+      }
+      return;
+    }
     if(page==Page::Home) {
       if(hasFarewell(m)) {
         if(key==Key::Middle || key==Key::Confirm) openSleep(m,true);
@@ -241,7 +265,7 @@ struct Ui {
         if(next>=0 && next<int(count)) cursor=next;
       } else if(direction) cursor=(cursor+direction+int(count))%count;
       if(!confirm) return;
-      unsigned item=menuItem(unsigned(cursor),menu,hasFarewell(m));
+      unsigned item=menuItem(unsigned(cursor),menu,hasFarewell(m),adminEnabled(m));
       if(item<4) {
         uint16_t poop=m.pet.poop; uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
         Result r=m.care(Care(item)); result(r,ms);
@@ -273,6 +297,7 @@ struct Ui {
       else if(item==9) { page=Page::Friends; cursor=0; }
       else if(item==10) { page=Page::Settings; cursor=0; }
       else if(item==CreditsItem) { page=Page::Credits; cursor=0; }
+      else if(item==AdminItem && adminEnabled(m)) { page=Page::Admin; admin=AdminState(); }
       else openSleep(m,true);
       return;
     }

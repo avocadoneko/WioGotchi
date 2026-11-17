@@ -155,6 +155,15 @@ void updateRoomMotion(uint32_t ms) {
 void diagnostics() {
   if(!Serial.available()) return;
   char command=Serial.read();
+  // Explicit owner maintenance; the admin screens themselves remain read-only.
+  if(command=='M') {
+    bool cleared=!ui.clockRequired && activity.round==Round::None && adminClearMovement(model);
+    if(cleared) {
+      ui.sensors.motion.resetActivity(); ui.sensors.motion.takeActivityMinutes();
+      ui.dirty=true; saveGame();
+    }
+    Serial.print("{\"movementCleared\":"); Serial.print(cleared ? "true" : "false"); Serial.println("}");
+  }
   if(command=='S') {
     Serial.print("{\"game\":\"gopher-v2\",\"stage\":"); Serial.print(unsigned(model.pet.stage));
     Serial.print(",\"generation\":"); Serial.print(model.generation);
@@ -203,6 +212,7 @@ void diagnostics() {
     Serial.print(",\"roomX\":"); Serial.print(ui.roomMotion.x);
     Serial.print(",\"roomY\":"); Serial.print(ui.roomMotion.feet);
     Serial.print(",\"roomMoving\":"); Serial.print(ui.roomMotion.walking ? "true" : "false");
+    Serial.print(",\"adminEnabled\":"); Serial.print(adminEnabled(model) ? "true" : "false");
     Serial.print(",\"frame\":"); Serial.print(ui.frame); Serial.println("}");
   }
   if(QuickLifecycle && command>='0' && command<='9') {

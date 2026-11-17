@@ -397,7 +397,7 @@ int main(int argc,char** argv) {
   m.pet.poop=6; m.pet.lastCare[unsigned(Care::Clean)]=m.now;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-next.ppm").c_str());
   Canvas beforeCleaning; floorPoop(beforeCleaning,m);
-  ui.openMenu(MenuTab::Care); ui.cursor=2; ui.key(Key::Confirm,m,social,activity,0);
+  ui.openMenu(MenuTab::Care); ui.cursor=0; ui.key(Key::Confirm,m,social,activity,0);
   assert(activity.round==Round::Clean && activity.cleanedPoop==6 && !m.pet.poop);
   for(unsigned frame=0;frame<=60;++frame) {
     unsigned ms=frame*80; FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor);
@@ -445,7 +445,7 @@ int main(int argc,char** argv) {
     activity.start(Round::Feed,19200); moving.page=Page::Activity;
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-meal-"+label+".ppm").c_str());
     activity=Activity();
-    walker.pet.poop=1; moving.openMenu(MenuTab::Care); moving.cursor=2;
+    walker.pet.poop=1; moving.openMenu(MenuTab::Care); moving.cursor=0;
     moving.key(Key::Confirm,walker,social,activity,20000);
     render(canvas,walker,moving,social,activity,20000+CleanDuration);
     canvas.save((root+"-clean-cheer-ground-"+label+".ppm").c_str());
@@ -474,5 +474,32 @@ int main(int argc,char** argv) {
       resting.home(); Canvas asleep; render(asleep,sleeper,resting,social,none,59*80);
       for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==asleep.pixels[y][x]);
     }
+  }
+  {
+    Model owner; owner.begin(20000*Day+12*Hour,1234,1); owner.settings.configured=1;
+    strcpy(owner.settings.username,"avocadoneko"); owner.pet.stage=Stage::Baby; owner.pet.born=owner.now-2*Day;
+    owner.pet.food=4700; owner.pet.joy=6200; owner.pet.health=8900; owner.pet.bond=4500;
+    auto& t=owner.pet.traits; t.awake=1800; t.healthy=1400; t.cheerful=600; t.rested=600;
+    t.pets=12; t.plays=8; t.excessSnacks=3; t.movement[0]=40; t.movement[1]=30;
+    t.socialDays=4; t.outings=3; owner.friendCount=2; owner.pet.visits[0]=owner.pet.visits[1]=1;
+    Ui manager; Social none; Activity idle; manager.openMenu(MenuTab::Other);
+    render(canvas,owner,manager,none,idle,0); canvas.save((root+"-admin-menu.ppm").c_str());
+    manager.page=Page::Admin; manager.admin.form=unsigned(Form::Dere);
+    Pet original=owner.pet; uint32_t random=owner.randomState;
+    render(canvas,owner,manager,none,idle,0); canvas.save((root+"-admin-scores.ppm").c_str());
+    for(unsigned page=0;page<AdminRecordPages;++page) {
+      manager.admin.view=AdminView::Records; manager.admin.recordPage=page;
+      render(canvas,owner,manager,none,idle,0); canvas.save((root+"-admin-records-"+std::to_string(page)+".ppm").c_str());
+    }
+    manager.admin.view=AdminView::Forecast;
+    for(unsigned action=0;action<ForecastActions;++action) {
+      manager.admin.action=action;
+      render(canvas,owner,manager,none,idle,0); canvas.save((root+"-admin-forecast-"+std::to_string(action)+".ppm").c_str());
+    }
+    assert(!manager.dirty && !memcmp(&owner.pet,&original,sizeof(Pet)) && owner.randomState==random);
+    strcpy(owner.settings.username,"other");
+    render(canvas,owner,manager,none,idle,0);
+    Ui ordinary; Canvas normal; render(normal,owner,ordinary,none,idle,0);
+    for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==normal.pixels[y][x]);
   }
 }

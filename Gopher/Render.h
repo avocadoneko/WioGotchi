@@ -1,6 +1,7 @@
 #pragma once
 #include "RoomArt.h"
 #include "BalanceArt.h"
+#include "AdminArt.h"
 #include "CreatorIcon.generated.h"
 #include <stdio.h>
 namespace gopher {
@@ -88,7 +89,7 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     if(social.guest) { awayNote(c); return; }
     gopherArt(c,60,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
     gopherArt(c,164,105,2,social.peer.stage,social.peer.form,social.peer.color,ui.frame+18,false,ui.frame%60>=25);
-    text(c,m.settings.username,20,8,Ink,155); text(c,social.peer.name,174,8,Ink,315); return;
+    return;
   }
   if(m.pet.stage==Stage::Waiting) return;
   if(m.pet.stage==Stage::Egg) { egg(c,161,169,ui.frame); return; }
@@ -249,7 +250,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   } else if(ui.page==Page::Menu) {
     unsigned count=menuCount(m,ui.menu);
     for(unsigned j=0;j<count;++j) {
-      unsigned item=menuItem(j,ui.menu,hasFarewell(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
+      unsigned item=menuItem(j,ui.menu,hasFarewell(m),adminEnabled(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
       bool selected=int(j)==ui.cursor;
       c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
       const char* label=menuName(item,social);
@@ -257,6 +258,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(social.phase==VisitPhase::Visiting) controls(c,nullptr,"そのた","もどる",1);
     else controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
+  } else if(ui.page==Page::Admin) {
+    if(adminEnabled(m)) adminScreen(c,m,ui.admin);
+    else { home(c,m,ui,social,activity,ms); controls(c,"おせわ","そのた","ようす"); }
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity,ms);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);

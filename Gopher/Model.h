@@ -80,6 +80,32 @@ struct Pet {
   Tendencies traits;
   uint16_t visits[FriendLimit]={};
 };
+struct EvolutionScores {
+  uint32_t points[7]={},weights[7]={},total=0,movement=0;
+  unsigned activeDays=0,people=0,dragonPercent=3;
+  uint16_t chance(unsigned form) const {
+    if(form==unsigned(Form::Dragon)) return uint16_t(dragonPercent*100);
+    return form<7 && total ? uint16_t(uint64_t((100-dragonPercent)*100)*weights[form]/total) : 0;
+  }
+};
+inline EvolutionScores evolutionScores(const Pet& pet,unsigned friendCount) {
+  EvolutionScores result; const Tendencies& t=pet.traits;
+  for(unsigned i=0;i<4;++i) { result.movement+=t.movement[i]; result.activeDays+=t.movement[i]>0; }
+  for(unsigned i=0;i<friendCount && i<FriendLimit;++i) result.people+=pet.visits[i]>0;
+  result.dragonPercent=t.healthy*2>=t.awake && result.activeDays>=2 ? 12 : 3;
+  const uint32_t points[]={1u+t.excessSnacks*12u,1u+result.movement*2u,
+    1u+t.plays*5u+t.cheerful/120u,1u+unsigned(pet.bond)/200u+t.pets*3u,
+    1u+result.people*12u+t.socialDays*5u+t.outings*2u,1u+t.rested/45u,1u+t.neglected/30u+t.buggy/60u};
+  memcpy(result.points,points,sizeof(points)); memcpy(result.weights,points,sizeof(points));
+  uint32_t ranked[7]; memcpy(ranked,points,sizeof(points));
+  for(unsigned i=0;i<3;++i) for(unsigned j=i+1;j<7;++j)
+    if(ranked[j]>ranked[i]) { uint32_t swap=ranked[i]; ranked[i]=ranked[j]; ranked[j]=swap; }
+  for(auto& weight:result.weights) {
+    if(weight<ranked[2] || weight*2<ranked[0]) weight=0;
+    result.total+=weight;
+  }
+  return result;
+}
 struct Memory {
   uint32_t generation=0, lived=0;
   Stage stage=Stage::Baby;
@@ -183,25 +209,13 @@ struct Model {
     }
   }
   Form evolve() {
-    const Tendencies& t=pet.traits;
-    unsigned activeDays=0, movement=0, people=0;
-    for(unsigned i=0;i<4;++i) { movement+=t.movement[i]; activeDays+=t.movement[i]>0; }
-    for(unsigned i=0;i<friendCount;++i) people+=pet.visits[i]>0;
+    const EvolutionScores scores=evolutionScores(pet,friendCount);
     // Rarity is a tuning target, not a deterministic ten-generation guarantee.
-    unsigned dragonChance=(t.healthy*2>=t.awake && activeDays>=2) ? 12 : 3;
-    if(random()%100<dragonChance) return Form::Dragon;
-    uint32_t weights[]={1u+t.excessSnacks*12u,1u+movement*2u,
-      1u+t.plays*5u+t.cheerful/120u,1u+unsigned(pet.bond)/200u+t.pets*3u,
-      1u+people*12u+t.socialDays*5u+t.outings*2u,1u+t.rested/45u,1u+t.neglected/30u+t.buggy/60u};
+    if(random()%100<scores.dragonPercent) return Form::Dragon;
     // Care narrows the candidates before luck chooses one. Equal tendencies
     // remain tied; there is no default adult form.
-    uint32_t ranked[7]; memcpy(ranked,weights,sizeof(weights));
-    for(unsigned i=0;i<3;++i) for(unsigned j=i+1;j<7;++j)
-      if(ranked[j]>ranked[i]) { uint32_t swap=ranked[i]; ranked[i]=ranked[j]; ranked[j]=swap; }
-    for(auto& weight:weights) if(weight<ranked[2] || weight*2<ranked[0]) weight=0;
-    uint32_t sum=0; for(auto weight:weights) sum+=weight;
-    uint32_t choice=random()%sum;
-    for(unsigned i=0;i<7;++i) { if(choice<weights[i]) return Form(i); choice-=weights[i]; }
+    uint32_t choice=random()%scores.total;
+    for(unsigned i=0;i<7;++i) { if(choice<scores.weights[i]) return Form(i); choice-=scores.weights[i]; }
     return Form::Dere;
   }
   void die(Cause cause) {

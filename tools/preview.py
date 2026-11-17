@@ -126,4 +126,9 @@ for pose in [0,1,0,2,0,3]:
         frame.paste(screenshot("sprite-"+str(row)+"-"+str(pose)),((row%3)*320,(row//3)*240))
     frames.append(frame)
 frames[0].save(ROOT/"docs/gopher-gestures.gif",save_all=True,append_images=frames[1:],duration=[900,600,600,900,600,1200],loop=0)
-print("Rendered preview.png and docs/gopher-{room,forms,credits,status}.png")
+sheet([("admin-menu", "そのた・かんり"), ("admin-scores", "点数と抽選確率"), ("admin-forecast-0", "なでた場合の試算"),
+       ("admin-records-0", "現在の状態"), ("admin-records-1", "状態の時間記録"), ("admin-records-2", "お世話と活動の記録")],
+      3, 2, "docs/gopher-admin.png")
+for name in ["admin-scores","admin-forecast-0"]:
+    screenshot(name).resize((960,720),Image.Resampling.NEAREST).save(ROOT/f"docs/gopher-{name}.png")
+print("Rendered preview.png and docs/gopher-{room,forms,credits,status,admin}.png")
