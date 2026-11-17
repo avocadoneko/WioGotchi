@@ -19,7 +19,8 @@ struct Balance {
       seconds+=step; dt-=step;
       filteredTilt+=(target-filteredTilt)*(1-expf(-6*step));
       float progress=seconds/BalanceGoalSeconds;
-      float wind=(sinf(seconds*0.9f)+0.55f*sinf(seconds*1.8f))*(0.09f+progress*0.7f)*1.15f;
+      float phase=seconds*0.9f+seconds*seconds*0.01f;
+      float wind=(sinf(phase)+0.55f*sinf(phase*2))*(0.09f+progress*0.7f)*(1.4f+progress*0.4f);
       velocity+=(angle*(0.25f+progress*0.5f)+wind+filteredTilt*(0.3f+progress*0.7f))*step;
       velocity*=expf(-1.8f*step);
       angle+=velocity*step;
