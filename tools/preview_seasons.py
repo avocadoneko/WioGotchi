@@ -10,7 +10,7 @@ OUTPUT.mkdir(parents=True, exist_ok=True)
 FONT = ImageFont.truetype(str(ROOT / "build/MPLUSRounded1c-Medium.ttf"), 26)
 SMALL_FONT = ImageFont.truetype(str(ROOT / "build/MPLUSRounded1c-Medium.ttf"), 22)
 LABELS = ["ちいさな かがみもち", "いつもの へや", "ちいさな おひなさま", "さくら と はなふぶき", "かぶと", "あめ と たなの カエル",
-          "いつもの へや", "まどの よこの ふうりん", "おおきな おつきみもち", "めが ひかる カボチャ", "こうようした はっぱ", "ツリーと くつした（25にちまで）"]
+          "いつもの へや", "まどの よこの ふうりん", "おつきみもち（よるは まんげつ）", "めが ひかる カボチャ", "こうようした はっぱ", "ツリーと くつした（25にちまで）"]
 encoder = ROOT / "build/encode-preview"
 subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-module-cache-path", str(ROOT / "build/swift-module-cache"),
                 str(ROOT / "tools/encode_preview.swift"), "-o", str(encoder)], cwd=ROOT, check=True)
@@ -28,6 +28,8 @@ for month in range(1, 13):
         canvas.save(folder / f"{frame:03}.png")
         if frame == 24:
             canvas.save(OUTPUT / f"month-{month:02}.png")
+        if month == 9 and frame == 72:
+            canvas.save(OUTPUT / "month-09-night.png")
     subprocess.run([str(encoder), str(folder), str(OUTPUT / f"month-{month:02}.mp4"), "960", "768", "12", "96", "0"], check=True)
     print(f"Finished month {month}", flush=True)
 

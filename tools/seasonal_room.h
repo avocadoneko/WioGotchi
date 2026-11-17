@@ -33,12 +33,20 @@ template<class C> void blossom(C& c,int x,int y) {
   c.fillRect(x-1,y-2,3,5,Sakura); c.fillRect(x-2,y-1,5,3,Sakura);
   c.fillRect(x,y,1,1,Gold);
 }
-template<class C> void weather(C& c,unsigned month,unsigned frame) {
+template<class C> void weather(C& c,unsigned month,unsigned frame,unsigned hour=12) {
+  if(month==9 && skyPeriod(hour)==SkyPeriod::Night) {
+    room_art::WindowClip<C> glass(c,23,32,62,74);
+    glass.fillRect(57,41,25,25,rgb(22,46,97));
+    Pixels<room_art::WindowClip<C>> moon(glass,69,53);
+    moon.circle(0,0,11,rgb(255,224,130));
+    moon.circle(0,0,9,rgb(255,244,188));
+    return;
+  }
   if(month!=4 && month!=6) return;
   room_art::WindowClip<C> glass(c,23,32,62,74);
   if(month==6) {
     // An overcast sky, without outlined clouds or RGB332 gradient bands.
-    glass.fillRect(23,32,62,74,rgb(156,204,234));
+    glass.fillRect(23,32,62,74,rgb(186,190,184));
     picture(glass,Illustration::Cloud,26,77,27); picture(glass,Illustration::Cloud,57,64,26);
     // Short, translucent-looking drops at independent speeds, with quiet gaps.
     for(unsigned i=0;i<16;++i) {
@@ -234,9 +242,9 @@ template<class C> void decoration(C& c,const room_art::Palette& p,unsigned month
     art.fillRect(12,0,3,4,Gold); art.fillRect(10,1,7,2,Gold);
   }
 }
-template<class C> void scene(C& c,unsigned month,unsigned day,unsigned frame) {
-  room_art::Palette palette(12);
-  room_art::drawRoom(c,12,30,room_art::PcMode::Coding,frame);
-  weather(c,month,frame); decoration(c,palette,month,day,frame);
+template<class C> void scene(C& c,unsigned month,unsigned day,unsigned frame,unsigned hour=12,unsigned minute=30) {
+  room_art::Palette palette(hour);
+  room_art::drawRoom(c,hour,minute,room_art::PcMode::Coding,frame);
+  weather(c,month,frame,hour); decoration(c,palette,month,day,frame);
 }
 } }
