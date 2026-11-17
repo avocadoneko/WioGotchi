@@ -358,7 +358,7 @@ int main(int argc,char** argv) {
     for(int y=0;y<28;++y) for(int x=0;x<198;++x)
       if(x<66 || x>=135) assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     Canvas empty; SceneCanvas<Canvas> emptyScene(empty);
-    room(emptyScene,(guest.now/Hour)%24,(guest.now/Minute)%60,roomPcMode(guest,visit),ui.frame);
+    room(emptyScene,guest,roomPcMode(guest,visit),ui.frame);
     for(int y=28;y<240;++y) for(int x=0;x<320;++x)
       if(x<109 || x>=211 || y<87+28 || y>=122+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
     visit.guest=false; visit.peer=Social::profile(guest);
@@ -455,7 +455,8 @@ int main(int argc,char** argv) {
   }
   {
     for(unsigned row=0;row<9;++row) {
-      Model sleeper; sleeper.begin(20000*Day+23*Hour,1234,1); sleeper.settings.configured=1;
+      // Use a month without seasonal animation to isolate breathing and Zs.
+      Model sleeper; sleeper.begin(clockTimestamp(2026,2,20,23),1234,1); sleeper.settings.configured=1;
       sleeper.pet.stage=previewStage(row); sleeper.pet.form=previewForm(row); sleeper.pet.born=sleeper.now;
       uint32_t random=sleeper.randomState;
       Ui resting; Activity none; Canvas first;
@@ -474,6 +475,34 @@ int main(int argc,char** argv) {
       resting.home(); Canvas asleep; render(asleep,sleeper,resting,social,none,59*80);
       for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==asleep.pixels[y][x]);
     }
+  }
+  {
+    Model dated; dated.begin(clockTimestamp(2026,1,20,12,30),1234,1);
+    Model original=dated;
+    for(unsigned month=1;month<=12;++month) for(unsigned hour:{12u,21u}) {
+      dated.now=clockTimestamp(2026,month,20,hour,30);
+      Canvas actual,expected;
+      room(actual,dated,room_art::PcMode::Coding,24);
+      seasonal_room::drawRoom(expected,month,20,hour,30,room_art::PcMode::Coding,24);
+      for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(actual.pixels[y][x]==expected.pixels[y][x]);
+    }
+    for(unsigned month:{2u,7u,12u}) {
+      dated.now=clockTimestamp(2026,month,month==12 ? 26 : 20,21,30);
+      Canvas actual,plain;
+      room(actual,dated,room_art::PcMode::Sleeping,24);
+      room_art::drawRoom(plain,21,30,room_art::PcMode::Sleeping,24);
+      for(int y=0;y<240;++y) for(int x=0;x<320;++x) assert(actual.pixels[y][x]==plain.pixels[y][x]);
+    }
+    for(unsigned month:{8u,9u,10u}) for(unsigned hour:{5u,6u,18u,19u}) {
+      dated.now=clockTimestamp(2026,month,20,hour,30);
+      Canvas actual,plain;
+      room(actual,dated,room_art::PcMode::Coding,24);
+      room_art::drawRoom(plain,hour,30,room_art::PcMode::Coding,24);
+      unsigned changed=0;
+      for(int y=32;y<106;++y) for(int x=23;x<85;++x) changed+=actual.pixels[y][x]!=plain.pixels[y][x];
+      assert((changed>0)==(month==9 && (hour==5 || hour==19)));
+    }
+    dated.now=original.now; assert(!memcmp(&dated,&original,sizeof(Model)));
   }
   {
     Model owner; owner.begin(20000*Day+12*Hour,1234,1); owner.settings.configured=1;

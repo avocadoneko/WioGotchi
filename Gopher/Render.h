@@ -1,5 +1,6 @@
 #pragma once
 #include "RoomArt.h"
+#include "SeasonalRoom.h"
 #include "BalanceArt.h"
 #include "AdminArt.h"
 #include "CreatorIcon.generated.h"
@@ -7,6 +8,10 @@
 namespace gopher {
 template<class C> void room(C& c,unsigned hour,unsigned minute=0,room_art::PcMode mode=room_art::PcMode::Coding,uint32_t frame=0) {
   room_art::drawRoom(c,hour,minute,mode,frame);
+}
+template<class C> void room(C& c,const Model& model,room_art::PcMode mode,uint32_t frame) {
+  ClockEditor date; date.begin(model.now);
+  seasonal_room::drawRoom(c,date.month,date.day,date.hour,date.minute,mode,frame);
 }
 template<class C> void balanceSky(C& c,SkyPeriod period,uint32_t frame,bool cleared=false,uint32_t passed=0) {
   if(period==SkyPeriod::Night) {
@@ -84,7 +89,7 @@ inline room_art::PcMode roomPcMode(const Model& model,const Social& social) {
   return model.sleeping() ? room_art::PcMode::Sleeping : room_art::PcMode::Coding;
 }
 template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
-  room(c,(m.now/Hour)%24,(m.now/Minute)%60,roomPcMode(m,social),ui.frame);
+  room(c,m,roomPcMode(m,social),ui.frame);
   if(social.phase==VisitPhase::Visiting) {
     if(social.guest) { awayNote(c); return; }
     gopherArt(c,60,105,2,m.pet.stage,m.pet.form,m.pet.color,ui.frame,false,ui.frame%60<25);
@@ -152,7 +157,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   c.fillRect(0,0,320,240,Paper);
   char buf[96];
   if(ui.page==Page::Prologue) {
-    room(c,(m.now/Hour)%24,(m.now/Minute)%60,roomPcMode(m,social),ui.frame);
+    room(c,m,roomPcMode(m,social),ui.frame);
     if(ui.prologue) egg(c,161,140,ui.frame);
     if(ui.prologue==2) picture(c,Illustration::Heart,216,74,32);
     static const char* lines[]={"あるひ いえに かえると","たまごが ひとつ","いっしょに げんきに くらそう"};
