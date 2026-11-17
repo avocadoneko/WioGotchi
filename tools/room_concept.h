@@ -139,7 +139,15 @@ template<class C> void sofa(C& c,const Palette& p) {
 template<class C> void bed(C& c,const Palette& p) {
   c.fillRect(8,164,8,36,p.ink); c.fillRect(10,166,4,30,p.wood);
   c.fillRect(16,174,88,21,p.ink); c.fillRect(18,176,84,16,p.light);
-  c.fillRoundRect(23,178,26,11,3,White); c.fillRect(26,180,20,1,Paper);
+  // The raised top overlaps a shaded side, with a small cast shadow below.
+  c.fillRoundRect(26,184,26,5,2,p.blue);
+  static const int pillowInset[]={6,3,1,0,0,0,0,0,0,0,1,1,2,3,5,8};
+  for(int row=0;row<16;++row) {
+    int inset=pillowInset[row];
+    uint16_t color=row>=14 ? p.light : row>=10 ? Paper : White;
+    c.fillRect(23+inset,172+row,28-inset*2,1,color);
+  }
+  c.fillRect(24,180,2,3,Paper); c.fillRect(48,180,2,3,Paper);
   for(int x=62;x<95;x+=16) c.fillRect(x,181,3,3,White);
   c.fillRect(16,194,88,7,p.ink); c.fillRect(18,195,84,3,p.wood);
   c.fillRect(104,170,8,31,p.ink); c.fillRect(106,173,4,25,p.wood);
@@ -172,18 +180,34 @@ template<class C> void room(C& c,unsigned hour,unsigned minute=0) {
   c.fillRect(244,128,4,46,p.ink); c.fillRect(294,128,4,46,p.ink);
   picture(c,Illustration::Pc,238,64,68); bed(c,p);
 }
+// Use one uniform pixel transform for the body, accessories and eyes.
+template<class C> struct CharacterCanvas {
+  C& canvas; int x,y,numerator;
+  CharacterCanvas(C& target,int xx,int yy,bool adult):canvas(target),x(xx),y(yy),numerator(adult ? 19 : 20) {}
+  int coordinate(int value) const { return value*numerator/20; }
+  void fillRect(int xx,int yy,int width,int height,uint16_t color) {
+    int left=coordinate(xx),top=coordinate(yy);
+    canvas.fillRect(x+left,y+top,coordinate(xx+width)-left,coordinate(yy+height)-top,color);
+  }
+};
 template<class C> void character(C& c,unsigned hour,bool adult=false) {
   Stage stage=adult ? Stage::Adult : Stage::Baby;
   Palette p(hour); const unsigned frame=0;
   if(hour>=23 || hour<7) {
     RoomPose pose=sleepingPose(stage); pose.y-=sleepBreath(frame);
-    gopherArt(c,pose.x,pose.y,pose.scale,stage,Form::Osha,0,frame,true,false,false,true);
-    sleepingZs(c,pose.x+50*pose.scale-17,pose.y-4,frame,p.night);
+    int extent=50*pose.scale*(adult ? 19 : 20)/20;
+    int inset=(50*pose.scale-extent)/2;
+    pose.y+=adult ? inset-1 : 0;
+    CharacterCanvas<C> body(c,pose.x,pose.y,adult);
+    gopherArt(body,0,0,pose.scale,stage,Form::Osha,0,frame,true,false,false,true);
+    sleepingZs(c,pose.x+extent-17,pose.y-4,frame,p.night);
   } else {
     RoomMotion motion; RoomPose pose=motion.pose(stage,frame);
     int center=pose.x+25*pose.scale,feet=pose.y+50*pose.scale;
     c.fillRoundRect(center-18,feet-2,36,4,2,p.ink);
-    gopherArt(c,pose.x,pose.y,pose.scale,stage,Form::Osha,0,frame);
+    int extent=50*pose.scale*(adult ? 19 : 20)/20;
+    CharacterCanvas<C> body(c,center-extent/2,feet-extent,adult);
+    gopherArt(body,0,0,pose.scale,stage,Form::Osha,0,frame);
   }
 }
 } }
