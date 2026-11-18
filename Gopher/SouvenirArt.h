@@ -14,7 +14,7 @@ template<class C> void windowsill(C& c,const Souvenirs& collection,int selected=
   }
 }
 template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selected) {
-  c.fillRect(0,0,320,212,Paper); title(c,"おみやげ");
+  c.fillRect(0,0,320,212,Paper); title(c,"おたから");
   unsigned known=0; for(unsigned count:collection.counts) known+=count>0;
   char count[24]; snprintf(count,sizeof(count),"%u/%u",known,SouvenirCount); text(c,count,270,6,White);
   for(unsigned i=0;i<SouvenirCount;++i) {

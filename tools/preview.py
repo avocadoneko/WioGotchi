@@ -131,7 +131,7 @@ sheet([("admin-menu", "せってい・かんり"), ("admin-scores", "点数と�
       3, 2, "docs/gopher-admin.png")
 for name in ["admin-scores","admin-forecast-0"]:
     screenshot(name).resize((960,720),Image.Resampling.NEAREST).save(ROOT/f"docs/gopher-{name}.png")
-sheet([("souvenir-menu","そのた・おみやげ"),("souvenir-empty","はじめは空のコレクション"),
+sheet([("souvenir-menu","そのた・おたから"),("souvenir-empty","はじめは空のコレクション"),
        ("souvenir-found","みつけたとき"),("souvenir-inventory","持ち物の一覧"),
        ("souvenir-placement","窓際の場所を選ぶ"),("souvenir-room","3つ飾った部屋")],3,2,"docs/gopher-souvenirs.png")
 sheet([("souvenir-crab","かにのて・昼"),("souvenir-crab-night","かにのて・夜")],2,1,"docs/gopher-souvenirs-get.png")

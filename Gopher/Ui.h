@@ -31,7 +31,7 @@ inline unsigned menuItem(unsigned position,MenuTab tab,bool farewell=false,bool 
   static const unsigned items[]={6,8,9,10,SouvenirItem,CreditsItem}; return items[position];
 }
 inline const char* menuName(unsigned n) {
-  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット","かんり","おみやげ"};
+  static const char* names[]={"ごはん","おやつ","そうじ","なでる","あそぶ","たいじ","おでかけ","じょうたい","おもいで","ともだち","せってい","みおくる","クレジット","かんり","おたから"};
   return names[n%MenuCount];
 }
 inline const char* menuName(unsigned n,const Social& social) {
