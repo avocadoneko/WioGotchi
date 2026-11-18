@@ -4,11 +4,20 @@ namespace gopher {
 inline bool elapsed(uint32_t now,uint32_t at,uint32_t span) { return uint32_t(now-at)>=span; }
 inline int clamp(int value,int low,int high) { return value<low ? low : value>high ? high : value; }
 struct Button {
-  bool raw=false, stable=false;
-  uint32_t changed=0;
-  bool update(bool down,uint32_t now) {
+  bool raw=false, stable=false, repeatArmed=false;
+  uint32_t changed=0,heldAt=0,repeatedAt=0;
+  bool update(bool down,uint32_t now,bool repeat=false) {
+    if(!repeat) repeatArmed=false;
     if(down!=raw) { raw=down; changed=now; }
-    if(stable!=raw && elapsed(now,changed,30)) { stable=raw; return stable; }
+    if(stable!=raw && elapsed(now,changed,30)) {
+      stable=raw;
+      if(stable) { heldAt=repeatedAt=now; repeatArmed=repeat; return true; }
+      repeatArmed=false;
+    }
+    if(repeatArmed && stable && raw && elapsed(now,heldAt,450) &&
+       elapsed(now,repeatedAt,elapsed(now,heldAt,2000) ? 70 : 160)) {
+      repeatedAt=now; return true;
+    }
     return false;
   }
 };

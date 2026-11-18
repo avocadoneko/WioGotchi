@@ -172,7 +172,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     static const char* lines[]={"あるひ いえに かえると","たまごが ひとつ","いっしょに げんきに くらそう"};
     c.fillRoundRect(10,172,300,35,5,Paper); text(c,lines[ui.prologue%3],22,182);
     for(unsigned i=0;i<3;++i) c.fillCircle(272+int(i)*13,14,3,i==ui.prologue ? Blue : Panel);
-    controls(c,ui.prologue ? "まえへ" : nullptr,ui.prologue==2 ? "はじめる" : "つぎへ",ui.prologue<2 ? "とばす" : nullptr);
+    controls(c,ui.prologue ? "まえへ" : nullptr,ui.prologue==2 ? "はじめる" : "つぎへ",nullptr);
   } else if(ui.page==Page::SleepPromise) {
     title(c,"いっしょに やくそく");
     picture(c,Illustration::Moon,64,45,52); picture(c,Illustration::Sun,201,45,52); egg(c,160,92,ui.frame);
@@ -247,15 +247,15 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     if(ui.page==Page::Incoming) {
       c.fillRoundRect(14,66,292,100,7,Paper); text(c,social.peer.name,30,79);
       text(c,"いっしょに あそぶ？",30,107);
-      controls(c,"またね","いいよ","またね");
+      controls(c,"またね","いいよ",nullptr);
     }
     if(ui.page==Page::Visit) {
-      if(social.phase==VisitPhase::Visiting) controls(c,social.guest ? nullptr : "またね","そのた",nullptr);
+      if(social.phase==VisitPhase::Visiting) controls(c,social.guest ? nullptr : "またね",nullptr,"メニュー");
       else controls(c,"やめる",nullptr,nullptr);
     }
     if(ui.page==Page::Home) {
       if(hasFarewell(m)) controls(c,nullptr,"みおくる",nullptr);
-      else controls(c,"おせわ","そのた","ようす");
+      else controls(c,nullptr,"ようす","メニュー");
     }
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;
@@ -274,17 +274,20 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       const char* label=menuName(item,social);
       icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
     }
-    if(social.phase==VisitPhase::Visiting) controls(c,nullptr,"そのた","もどる",1);
-    else controls(c,"おせわ","そのた","へや",ui.menu==MenuTab::Care ? 0 : 1);
+    const char* section=ui.menu==MenuTab::Care ? "おせわ" : "そのた";
+    if(social.phase==VisitPhase::Visiting) snprintf(buf,sizeof(buf),"%s",section);
+    else snprintf(buf,sizeof(buf),"%s  %u/2",section,ui.menu==MenuTab::Care ? 1 : 2);
+    text(c,buf,(320-textWidth(buf))/2,197);
+    controls(c,"もどる","きめる",nullptr);
   } else if(ui.page==Page::Souvenirs) {
     souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem);
   } else if(ui.page==Page::SouvenirSlot) {
-    Souvenirs preview=m.souvenirs; preview.place(ui.souvenirSlot,ui.souvenirItem);
+    Souvenirs preview=m.souvenirs; preview.place(ui.souvenirSlot,ui.souvenirRemove ? NoSouvenir : ui.souvenirItem);
     home(c,m,ui,social,activity,ms,&preview,ui.souvenirSlot);
-    souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirSlot);
+    souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirSlot,ui.souvenirRemove);
   } else if(ui.page==Page::Admin) {
     if(adminEnabled(m)) adminScreen(c,m,ui.admin);
-    else { home(c,m,ui,social,activity,ms); controls(c,"おせわ","そのた","ようす"); }
+    else { home(c,m,ui,social,activity,ms); controls(c,nullptr,"ようす","メニュー"); }
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity,ms);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);
@@ -389,11 +392,12 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(!editor.replace) c.fillRect(20+int(editor.position)*13,70,10,2,Blue);
     snprintf(buf,sizeof(buf),"%u/16",unsigned(strlen(editor.value))); text(c,buf,260,49);
-    unsigned tabs=m.settings.configured ? 5 : 4;
+    unsigned tabs=5;
     for(unsigned i=0;i<tabs;++i) {
       int x=10+int(i)*300/int(tabs),width=300/int(tabs)-3;
       c.fillRoundRect(x,90,width,20,3,editor.group==i ? Blue : Panel);
-      text(c,NameEditor::tab(i),x+8,92,editor.group==i ? White : Ink);
+      const char* label=NameEditor::tab(i);
+      text(c,label,x+(width-textWidth(label))/2,92,editor.group==i ? White : Ink);
       if(editor.focus==NameFocus::Tabs && editor.group==i) c.fillRect(x,111,width,2,Ink);
     }
     const char* letters=NameEditor::letters(editor.group);
@@ -403,8 +407,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       c.fillRoundRect(x,y,33,20,3,selected ? Blue : Panel);
       char letter[]={letters[i],0}; text(c,letter,x+12,y+3,selected ? White : Ink);
     }
-    if(editor.group==4) text(c,"へんこうせず もどる",30,149);
-    controls(c,"けす",editor.focus==NameFocus::Keys ? "いれる" : "えらぶ","きめる");
+    controls(c,m.settings.configured ? "やめる" : "もどる",
+      editor.focus==NameFocus::Tabs && editor.group==4 ? "きめる" : editor.focus==NameFocus::Keys ? "いれる" : "えらぶ",
+      *editor.value ? "けす" : nullptr);
   } else if(ui.page==Page::Sleep) {
     title(c,"ねるじかんの やくそく");
     const char* labels[]={"ねる","おきる"};

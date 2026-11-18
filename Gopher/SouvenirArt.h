@@ -43,11 +43,14 @@ template<class C> void found(C& c,unsigned kind,int center,int top) {
   text(c,message,x,y,White);
   item(c,kind,itemX,itemY,30);
 }
-template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,int selected) {
+template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,int selected,bool remove=false) {
   c.fillRoundRect(105,40,202,61,6,Panel);
   item(c,kind,115,50,36);
-  text(c,souvenirName(kind),164,48); text(c,"←→ ばしょ",164,72);
+  text(c,souvenirName(kind),164,48);
+  c.fillRoundRect(159,70,53,23,3,remove ? Paper : Selected); text(c,"おく",171,73);
+  bool occupied=collection.displayed[selected]!=NoSouvenir;
+  if(occupied) { c.fillRoundRect(218,70,81,23,3,remove ? Selected : Paper); text(c,"はずす",237,73); }
   bool available=collection.counts[kind]>0;
-  controls(c,"もどる",available ? "おく" : nullptr,collection.displayed[selected]!=NoSouvenir ? "はずす" : nullptr);
+  controls(c,"もどる",available ? remove ? "はずす" : "おく" : nullptr,nullptr);
 }
 } }

@@ -142,7 +142,10 @@ void updateSocial(uint32_t ms) {
 }
 void input(uint32_t ms) {
   bool presses[8], down=false;
-  for(unsigned i=0;i<8;++i) { presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms); down|=keys[i].stable; }
+  for(unsigned i=0;i<8;++i) {
+    presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms,ui.page==Page::Clock && i<4);
+    down|=keys[i].stable;
+  }
   bool wasAsleep=idle.asleep;
   if(activity.catchActive()) idle.notify(ms);
   bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured && !ui.clockRequired && !activity.catchActive());

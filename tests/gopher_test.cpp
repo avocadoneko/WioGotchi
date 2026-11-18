@@ -124,13 +124,44 @@ int main() {
     assert(ui.page==Page::Clock && !ui.clockApply && ui.clock.timestamp()==entered && ui.clock.field==4);
     ui.key(Key::Middle,m,social,activity,2); assert(ui.clockApply && ui.page==Page::Home);
     ui=Ui(); ui.page=Page::Settings; ui.cursor=ClockSetting;
-    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && ui.clock.field==3);
+    ui.key(Key::Middle,m,social,activity,3); assert(ui.page==Page::Clock && ui.clock.field==3);
     ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && !ui.clockApply);
     ui.key(Key::Back,m,social,activity,4); assert(ui.page==Page::Settings && !ui.clockApply);
     m.settings.configured=0; ui.boot(m,true,m.now); ui.openName(m);
-    ui.key(Key::Menu,m,social,activity,5); assert(ui.page==Page::Clock && ui.clock.field==3);
+    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.key(Key::Middle,m,social,activity,5); assert(ui.page==Page::Clock && ui.clock.field==3);
     ui.key(Key::Confirm,m,social,activity,5); assert(ui.page==Page::Clock && !ui.clockApply);
     ui.key(Key::Middle,m,social,activity,6); assert(ui.page==Page::SleepPromise && ui.clockApply);
+  }
+  {
+    Model m=baby(); Ui ui; Social social; Activity activity;
+    ui.openClock(m); ui.clock.field=4;
+    unsigned minute=ui.clock.minute,presses=0,slow=0,fast=0;
+    uint32_t original=m.now; Button up;
+    for(uint32_t ms=0;ms<3000;ms+=10) {
+      if(up.update(true,ms,ui.page==Page::Clock)) {
+        ++presses;
+        if(ms>=1000 && ms<2000) ++slow;
+        if(ms>=2000) ++fast;
+        ui.key(Key::Up,m,social,activity,ms);
+      }
+      if(ms<480) assert(presses==unsigned(ms>=30)); // tap first, then a deliberate hold
+      assert(ui.page==Page::Clock && !ui.clockApply && m.now==original);
+    }
+    assert(slow>=5 && fast>slow && ui.clock.minute==(minute+presses)%60);
+    assert(!up.update(false,3000,true) && !up.update(false,3030,true));
+    assert(!up.update(true,3100,true) && up.update(true,3130,true));
+    ui.key(Key::Confirm,m,social,activity,3130); assert(!ui.clockApply);
+    ui.key(Key::Back,m,social,activity,3140); assert(ui.page==Page::Settings);
+    assert(!up.update(true,4000,false)); // leaving the clock cancels a held repeat
+    ui.openClock(m);
+    assert(!up.update(true,5000,true)); // entering while held must wait for a fresh press
+    assert(!up.update(false,5010,true) && !up.update(false,5040,true));
+    assert(!up.update(true,5100,true) && up.update(true,5130,true));
+    Button wrap; uint32_t start=0xffffff00u;
+    assert(!wrap.update(true,start,true) && wrap.update(true,start+30,true));
+    assert(!wrap.update(true,start+479,true) && wrap.update(true,start+480,true));
+    assert(!wrap.update(true,start+481,true)); // no burst after time wraps
   }
   {
     Model m=baby(); m.pet.food=9000; m.pet.joy=1000;
@@ -153,7 +184,7 @@ int main() {
     assert(!a.balanceCleared && m.pet.joy==6000);
     a.start(Round::BalanceCountdown,44000); assert(!a.balanceResult && !a.balanceCleared);
     Ui ui; Social social; ui.page=Page::Activity; a.start(Round::Balance,45000); a.balance.seconds=14.9f;
-    ui.key(Key::Back,m,social,a,60000); assert(ui.page==Page::Home && m.pet.joy==6000);
+    ui.key(Key::Back,m,social,a,60000); assert(ui.page==Page::Games && ui.cursor==0 && m.pet.joy==6000);
     Balance edge; assert(edge.remaining()==15); edge.seconds=14.99f; edge.angle=.999f; edge.velocity=1;
     assert(edge.remaining()==1); edge.update(1,.01f); assert(edge.cleared() && !edge.remaining());
   }
@@ -258,11 +289,11 @@ int main() {
     m.recordActivity(1); assert(m.pet.traits.movement[day]==1);
     Ui ui; Social social; Activity activity;
     ui.page=Page::Settings; ui.cursor=SensorsSetting;
-    ui.key(Key::Confirm,m,social,activity,0); assert(ui.page==Page::Sensors && !ui.field && !ui.dirty);
+    ui.key(Key::Middle,m,social,activity,0); assert(ui.page==Page::Sensors && !ui.field && !ui.dirty);
     ui.key(Key::Middle,m,social,activity,1); assert(ui.field==1 && !ui.dirty);
     ui.key(Key::Left,m,social,activity,2); assert(!ui.field);
     ui.key(Key::Back,m,social,activity,3); assert(ui.page==Page::Settings && ui.cursor==SensorsSetting);
-    ui.key(Key::Confirm,m,social,activity,4); ui.key(Key::Menu,m,social,activity,5);
+    ui.key(Key::Middle,m,social,activity,4); ui.key(Key::Menu,m,social,activity,5);
     assert(ui.page==Page::Home && activity.round==Round::None && !ui.dirty);
   }
   {
@@ -330,7 +361,7 @@ int main() {
     }
     Ui ui; Social social; Activity activity; m.now=m.now/Day*Day+8*Hour;
     ui.roomMotion=room; RoomPose before=ui.roomMotion.pose(Stage::Baby,0);
-    ui.key(Key::Menu,m,social,activity,120000); RoomPose after=ui.roomMotion.pose(Stage::Baby,0);
+    ui.key(Key::Middle,m,social,activity,120000); RoomPose after=ui.roomMotion.pose(Stage::Baby,0);
     assert(ui.page==Page::Status && before.x==after.x && before.y==after.y && before.scale==after.scale);
   }
   {
@@ -384,7 +415,7 @@ int main() {
     ui.key(Key::Up,m,s,a,4); assert(ui.cursor==2);
     m.pet.stage=Stage::Baby; ui.openMenu(MenuTab::Care);
     ui.key(Key::Down,m,s,a,5); assert(ui.cursor==3);
-    ui.key(Key::Confirm,m,s,a,6);
+    ui.key(Key::Middle,m,s,a,6);
     assert(a.round==Round::Pet && ui.page==Page::Activity && m.pet.bond>0);
   }
   {
@@ -448,7 +479,7 @@ int main() {
     NameEditor editor; editor.begin("gopher"); editor.cell=13;
     assert(editor.insert() && !strcmp(editor.value,"n")); // first input replaces the default
     editor.cell=0; editor.insert(); assert(!strcmp(editor.value,"na"));
-    editor.focus=NameFocus::Text; editor.move(-1,0,false); editor.cell=1; editor.focus=NameFocus::Keys;
+    editor.focus=NameFocus::Text; editor.move(-1,0); editor.cell=1; editor.focus=NameFocus::Keys;
     assert(editor.insert() && !strcmp(editor.value,"nba"));
     editor.erase(); assert(!strcmp(editor.value,"na"));
     editor.begin("abcdefghijklmnop"); editor.replace=false;
@@ -458,20 +489,31 @@ int main() {
     Model m; m.begin(20000*Day+8*Hour,1,1); Ui ui; Social s; Activity a; ui.boot(m);
     assert(ui.page==Page::Prologue); ui.key(Key::Middle,m,s,a,0); assert(ui.prologue==1);
     ui.key(Key::Back,m,s,a,0); assert(ui.prologue==0);
-    ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::Name);
-    ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::SleepPromise && !strcmp(m.settings.username,"gopher"));
-    ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Sleep);
+    ui.key(Key::Menu,m,s,a,0); assert(ui.page==Page::Prologue && !ui.prologue);
+    for(int step=0;step<3;++step) ui.key(Key::Middle,m,s,a,0);
+    assert(ui.page==Page::Name);
+    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.key(Key::Middle,m,s,a,0); assert(ui.page==Page::SleepPromise && !strcmp(m.settings.username,"gopher"));
+    ui.key(Key::Middle,m,s,a,0); assert(ui.page==Page::Sleep);
     ui.key(Key::Back,m,s,a,0); assert(ui.page==Page::SleepPromise);
-    m.settings.configured=1; ui.openName(m); ui.name.focus=NameFocus::Tabs; ui.name.group=4;
-    ui.key(Key::Confirm,m,s,a,1); assert(ui.page==Page::Settings);
-    ui.openName(m); ui.name.erase(); ui.key(Key::Menu,m,s,a,2); assert(ui.page==Page::Name);
-    ui.home(); ui.key(Key::Menu,m,s,a,3); assert(ui.page==Page::Status);
+    m.settings.configured=1; ui.openName(m); ui.name.cell=13; ui.key(Key::Middle,m,s,a,1);
+    assert(!strcmp(ui.name.value,"n") && !strcmp(m.settings.username,"gopher"));
+    ui.key(Key::Back,m,s,a,1); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"gopher"));
+    ui.openName(m); ui.key(Key::Menu,m,s,a,2); assert(ui.page==Page::Name && !*ui.name.value);
+    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.key(Key::Middle,m,s,a,2); assert(ui.page==Page::Name && !strcmp(m.settings.username,"gopher"));
+    ui.openName(m); ui.key(Key::Middle,m,s,a,2); // enter a letter, then choose the on-screen confirm tab
+    ui.key(Key::Up,m,s,a,2); ui.key(Key::Left,m,s,a,2);
+    assert(ui.name.focus==NameFocus::Tabs && ui.name.group==4 && !strcmp(ui.name.value,"a"));
+    ui.key(Key::Middle,m,s,a,2); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"a"));
+    ui.home(); ui.key(Key::Middle,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Menu,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Middle,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
-    ui.key(Key::Middle,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+    ui.key(Key::Menu,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Care);
+    ui.key(Key::Left,m,s,a,5); assert(ui.menu==MenuTab::Other && ui.cursor==2);
     assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
-    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Confirm,m,s,a,6);
+    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Middle,m,s,a,6);
     assert(ui.page==Page::Credits && ui.cursor==0);
     ui.key(Key::Left,m,s,a,7); assert(ui.cursor==int(CreditsPages)-1);
     ui.key(Key::Middle,m,s,a,8); assert(ui.cursor==0);
@@ -483,32 +525,67 @@ int main() {
     ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
     ui.key(Key::Middle,m,s,a,10);
     assert(ui.page==Page::Sleep && ui.newGeneration);
-    ui.key(Key::Confirm,m,s,a,11);
+    ui.key(Key::Middle,m,s,a,11);
     assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound && m.generation==2);
     if(QuickLifecycle) {
-      ui.page=Page::Settings; ui.cursor=SpritesSetting; ui.key(Key::Confirm,m,s,a,10);
+      ui.page=Page::Settings; ui.cursor=SpritesSetting; ui.key(Key::Middle,m,s,a,10);
       assert(ui.page==Page::Sprites && ui.cursor==0 && ui.field==0);
       ui.key(Key::Left,m,s,a,11); assert(ui.cursor==int(PreviewForms)-1);
-      ui.key(Key::Confirm,m,s,a,12); assert(ui.field==1);
+      ui.key(Key::Middle,m,s,a,12); assert(ui.field==1);
       ui.key(Key::Back,m,s,a,13); assert(ui.page==Page::Settings && ui.cursor==SpritesSetting);
     }
   }
   {
+    Model m=baby(); Ui ui; Social social; Activity activity;
+    for(unsigned page=0;page<=unsigned(Page::Games);++page) {
+      ui=Ui(); ui.page=Page(page);
+      assert(!ui.keyEnabled(Key::Confirm,social));
+      ui.key(Key::Confirm,m,social,activity,0);
+      assert(ui.page==Page(page) && !ui.dirty && !ui.clockApply && ui.intent==Intent::None && activity.round==Round::None);
+    }
+    const Page children[]={Page::Settings,Page::Memories,Page::Friends,Page::Peers};
+    const int positions[]={3,1,2,0};
+    for(unsigned i=0;i<4;++i) {
+      ui.page=children[i]; ui.key(Key::Back,m,social,activity,0);
+      assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.cursor==positions[i]);
+    }
+    ui.page=Page::Target; ui.chosenPeer=2; ui.key(Key::Back,m,social,activity,0);
+    assert(ui.page==Page::Peers && ui.cursor==2 && ui.intent==Intent::None);
+    for(Key key:{Key::Back,Key::Menu}) {
+      ui.page=Page::MemoryFriends; ui.memory=3; ui.key(key,m,social,activity,0);
+      assert(ui.page==Page::Memories && ui.memory==3);
+    }
+  }
+  {
     Model m=baby(); m.pet.poop=2; Ui ui; Social s; Activity a;
-    ui.key(Key::Back,m,s,a,0);
+    for(Key key:{Key::Back,Key::Confirm,Key::Left,Key::Right,Key::Up,Key::Down}) {
+      assert(!ui.keyEnabled(key,s)); ui.key(key,m,s,a,0); assert(ui.page==Page::Home);
+    }
+    ui.key(Key::Menu,m,s,a,0);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && menuCount(m,ui.menu)==6);
-    ui.cursor=0; ui.key(Key::Middle,m,s,a,1);
-    assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.cursor==0);
-    assert(m.pet.poop==2 && a.round==Round::None); // middle switches tabs, never selects clean
-    ui.cursor=3; ui.key(Key::Middle,m,s,a,2);
-    assert(ui.menu==MenuTab::Other && ui.cursor==3); // pressing the active tab is harmless
-    ui.key(Key::Back,m,s,a,3);
-    assert(ui.page==Page::Menu && ui.menu==MenuTab::Care && ui.cursor==0);
-    ui.key(Key::Left,m,s,a,4); assert(ui.cursor==5);
-    ui.key(Key::Right,m,s,a,5); assert(ui.cursor==0);
-    ui.cursor=0; ui.key(Key::Confirm,m,s,a,6);
+    for(Key key:{Key::Confirm,Key::Menu}) {
+      assert(!ui.keyEnabled(key,s)); ui.key(key,m,s,a,1);
+      assert(ui.page==Page::Menu && ui.cursor==0 && m.pet.poop==2 && a.round==Round::None);
+    }
+    // Crossing a row edge changes pages at the same row; moving back is reversible.
+    for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) for(int row=0;row<2;++row) {
+      ui.openMenu(tab); ui.cursor=row*3;
+      bool reachable[2][6]={};
+      for(int step=0;step<6;++step) {
+        reachable[unsigned(ui.menu)][ui.cursor]=true;
+        MenuTab was=ui.menu; int at=ui.cursor;
+        ui.key(Key::Right,m,s,a,2); ui.key(Key::Left,m,s,a,3);
+        assert(ui.menu==was && ui.cursor==at);
+        ui.key(Key::Right,m,s,a,4);
+      }
+      assert(ui.menu==tab && ui.cursor==row*3);
+      for(unsigned page=0;page<2;++page) for(int col=0;col<3;++col) assert(reachable[page][row*3+col]);
+    }
+    ui.key(Key::Back,m,s,a,5); assert(ui.page==Page::Home);
+    ui.key(Key::Menu,m,s,a,5);
+    ui.cursor=0; ui.key(Key::Middle,m,s,a,6);
     assert(ui.page==Page::Activity && a.round==Round::Clean && !m.pet.poop);
-    ui.key(Key::Menu,m,s,a,7); ui.key(Key::Middle,m,s,a,8);
+    ui.key(Key::Menu,m,s,a,7); ui.key(Key::Menu,m,s,a,8); ui.key(Key::Left,m,s,a,8);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
     bool seen[MenuCount]={};
     for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
@@ -519,9 +596,10 @@ int main() {
       }
     }
     for(unsigned i=0;i<MenuCount;++i) assert(seen[i]==(i!=7 && i!=11 && i!=AdminItem));
-    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9); assert(ui.cursor==0);
-    ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Home);
-    ui.key(Key::Menu,m,s,a,10); assert(ui.page==Page::Status);
+    ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9);
+    assert(ui.cursor==3 && ui.menu==MenuTab::Care);
+    ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
+    ui.key(Key::Middle,m,s,a,10); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
     m.pet.stage=Stage::Angel; ui.openMenu(MenuTab::Other);
     assert(menuCount(m,ui.menu)==6);
@@ -661,7 +739,7 @@ int main() {
     for(bool guest:{false,true}) {
       Model m=baby(); Social visiting; visiting.enabled=true; visiting.phase=VisitPhase::Visiting; visiting.guest=guest;
       Activity none; Ui ui; ui.page=Page::Visit;
-      for(Key key:{Key::Menu,Key::Confirm,Key::Up,Key::Down,Key::Left,Key::Right}) {
+      for(Key key:{Key::Middle,Key::Confirm,Key::Up,Key::Down,Key::Left,Key::Right}) {
         assert(!ui.keyEnabled(key,visiting));
         ui.key(key,m,visiting,none,0); assert(ui.page==Page::Visit && ui.intent==Intent::None);
       }
@@ -672,24 +750,29 @@ int main() {
         ui.key(Key::Menu,m,visiting,none,2); assert(ui.page==Page::VisitFarewell && ui.intent==Intent::None);
         ui.key(Key::Back,m,visiting,none,3); assert(ui.page==Page::Visit && ui.intent==Intent::None);
       }
-      ui.key(Key::Middle,m,visiting,none,4);
+      ui.key(Key::Menu,m,visiting,none,4);
       assert(ui.page==Page::Menu && ui.menu==MenuTab::Other);
+      for(Key direction:{Key::Left,Key::Right,Key::Up,Key::Down}) {
+        ui.key(direction,m,visiting,none,4);
+        assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.intent==Intent::None);
+      }
       ui.key(Key::Back,m,visiting,none,5); ui.syncVisit(visiting);
-      assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && ui.intent==Intent::None);
-      ui.cursor=1; ui.key(Key::Confirm,m,visiting,none,6); ui.syncVisit(visiting);
+      assert(ui.page==Page::Visit && ui.intent==Intent::None);
+      ui.key(Key::Menu,m,visiting,none,5);
+      ui.cursor=1; ui.key(Key::Middle,m,visiting,none,6); ui.syncVisit(visiting);
       assert(ui.page==Page::Memories);
       ui.key(Key::Menu,m,visiting,none,7); ui.syncVisit(visiting);
       assert(ui.page==Page::Visit && ui.intent==Intent::None);
-      ui.key(Key::Middle,m,visiting,none,8); ui.cursor=0;
+      ui.key(Key::Menu,m,visiting,none,8); ui.cursor=0;
       assert(!strcmp(menuName(6,visiting),guest ? "かえる" : "またね"));
-      ui.key(Key::Confirm,m,visiting,none,9);
+      ui.key(Key::Middle,m,visiting,none,9);
       if(guest) assert(ui.intent==Intent::Leave);
       else {
         assert(ui.page==Page::VisitFarewell && ui.intent==Intent::None);
         ui.key(Key::Middle,m,visiting,none,10); assert(ui.intent==Intent::Leave);
       }
       ui.intent=Intent::None; ui.page=Page::Settings; ui.cursor=ClockSetting;
-      ui.key(Key::Confirm,m,visiting,none,11); assert(ui.page==Page::Settings && !ui.clockApply);
+      ui.key(Key::Middle,m,visiting,none,11); assert(ui.page==Page::Settings && !ui.clockApply);
       ui.page=Page::VisitFarewell; visiting.phase=VisitPhase::Idle; ui.syncVisit(visiting); assert(ui.page==Page::Home);
     }
     Model a=baby(),b=baby(); b.id=2; strcpy(b.settings.username,"friend");
@@ -866,14 +949,14 @@ int main() {
     assert(!button.update(true,20)); assert(button.update(true,50)); assert(!button.update(true,51));
     Ui ui; Model m=baby(); Social s; Activity activity;
     ui.page=Page::Menu; ui.cursor=5; m.pet.bugs=3;
-    ui.key(Key::Confirm,m,s,activity,1); assert(activity.round==Round::DebugCountdown);
+    ui.key(Key::Middle,m,s,activity,1); assert(activity.round==Round::DebugCountdown);
     ui.key(Key::Back,m,s,activity,2); assert(m.pet.nextDebug==0);
     activity.round=Round::Debug; ui.page=Page::Activity;
     ui.key(Key::Back,m,s,activity,3); // interrupted attempts consume the cooldown
     assert(m.pet.nextDebug==m.now+DebugCooldown);
     m.pet.bugs=0; m.pet.poop=2; ui.page=Page::Menu; ui.cursor=0;
     uint32_t cleanedAfter=m.pet.lastCare[unsigned(Care::Clean)];
-    ui.key(Key::Confirm,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
+    ui.key(Key::Middle,m,s,activity,4); assert(activity.round==Round::Clean && !m.pet.poop);
     assert(activity.cleanedPoop==2 && activity.cleanedAfter==cleanedAfter && activity.started==4);
     assert(activity.duration()==CleanDuration+CleanCheerDuration && cleaningMopX(0)+42<0 && cleaningMopX(CleanDuration)>320);
     assert(!activity.cleanCelebrating(activity.started+CleanDuration-1));
@@ -957,7 +1040,7 @@ int main() {
     assert(menuItem(4,MenuTab::Other,false,true)==SouvenirItem && menuItem(5,MenuTab::Other,false,true)==CreditsItem);
     Ui ui; Social social; Activity activity; ui.page=Page::Settings; ui.cursor=SettingsCount;
     uint32_t random=owner.randomState; Pet original=owner.pet;
-    ui.key(Key::Confirm,owner,social,activity,0); assert(ui.page==Page::Admin && ui.admin.view==AdminView::Scores);
+    ui.key(Key::Middle,owner,social,activity,0); assert(ui.page==Page::Admin && ui.admin.view==AdminView::Scores);
     ui.key(Key::Menu,owner,social,activity,1); assert(ui.admin.view==AdminView::Forecast);
     for(unsigned i=0;i<ForecastActions;++i) { ui.key(Key::Middle,owner,social,activity,2+i); }
     ui.key(Key::Menu,owner,social,activity,20); assert(ui.admin.view==AdminView::Records);
@@ -1087,8 +1170,8 @@ int main() {
   }
   {
     Model m=baby(); Ui ui; Social social; Activity activity;
-    ui.openMenu(MenuTab::Other); ui.cursor=4; ui.key(Key::Confirm,m,social,activity,0);
-    assert(ui.page==Page::Souvenirs); ui.key(Key::Confirm,m,social,activity,1);
+    ui.openMenu(MenuTab::Other); ui.cursor=4; ui.key(Key::Middle,m,social,activity,0);
+    assert(ui.page==Page::Souvenirs); ui.key(Key::Middle,m,social,activity,1);
     assert(ui.page==Page::Souvenirs && !ui.dirty);
     m.souvenirs.counts[0]=1; ui.key(Key::Middle,m,social,activity,2);
     assert(ui.page==Page::SouvenirSlot); ui.key(Key::Right,m,social,activity,3); ui.key(Key::Middle,m,social,activity,4);
@@ -1096,6 +1179,9 @@ int main() {
     ui.dirty=false; ui.key(Key::Middle,m,social,activity,5); ui.key(Key::Middle,m,social,activity,6);
     assert(ui.page==Page::Souvenirs && ui.dirty && m.souvenirs.displayed[0]==0 && m.souvenirs.displayed[1]==NoSouvenir);
     ui.key(Key::Middle,m,social,activity,7); ui.key(Key::Menu,m,social,activity,8);
+    assert(ui.page==Page::SouvenirSlot && m.souvenirs.displayed[0]==0);
+    ui.key(Key::Down,m,social,activity,8); assert(ui.souvenirRemove);
+    ui.key(Key::Middle,m,social,activity,8);
     assert(ui.page==Page::Souvenirs && m.souvenirs.displayed[0]==NoSouvenir && m.souvenirs.counts[0]==1);
     ui.souvenirItem=0; ui.key(Key::Down,m,social,activity,9); assert(ui.souvenirItem==5);
     ui.key(Key::Right,m,social,activity,10); assert(ui.souvenirItem==7);
@@ -1173,7 +1259,7 @@ int main() {
     activity.finishCatch(m,4000); assert(m.catchBest==13 && !activity.catchRecord);
     m.die(Cause::Age); m.nextGeneration(); assert(m.catchBest==13);
     m=baby(); Ui ui; Social social;
-    ui.openMenu(MenuTab::Care); ui.cursor=4; ui.key(Key::Confirm,m,social,activity,100);
+    ui.openMenu(MenuTab::Care); ui.cursor=4; ui.key(Key::Middle,m,social,activity,100);
     assert(ui.page==Page::Games && ui.cursor==0);
     ui.key(Key::Right,m,social,activity,101); assert(ui.cursor==1);
     ui.key(Key::Middle,m,social,activity,102); assert(ui.page==Page::Activity && activity.round==Round::CatchCountdown);
@@ -1181,11 +1267,11 @@ int main() {
     ui.key(Key::Middle,m,social,activity,4000);
     assert(activity.round==Round::CatchCountdown && activity.counting() && !activity.letters.score && activity.catchPreviousBest==18);
     ui.key(Key::Back,m,social,activity,4001); assert(ui.page==Page::Games && activity.round==Round::None && ui.cursor==1);
-    ui.key(Key::Left,m,social,activity,4002); ui.key(Key::Confirm,m,social,activity,4003);
+    ui.key(Key::Left,m,social,activity,4002); ui.key(Key::Middle,m,social,activity,4003);
     assert(activity.round==Round::BalanceCountdown);
-    ui.page=Page::Games; m.pet.bugs=1; ui.key(Key::Confirm,m,social,activity,4004);
+    ui.page=Page::Games; m.pet.bugs=1; ui.key(Key::Middle,m,social,activity,4004);
     assert(ui.page==Page::Games); m.pet.bugs=0; ui.sensorOk=false;
-    ui.key(Key::Confirm,m,social,activity,4005); assert(ui.page==Page::Games);
+    ui.key(Key::Middle,m,social,activity,4005); assert(ui.page==Page::Games);
   }
   {
     Model original=baby(); original.schema=6; original.catchBest=0xdeadbeefu;

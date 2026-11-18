@@ -12,20 +12,20 @@ struct NameEditor {
     return group<4 ? groups[group] : "";
   }
   static const char* tab(unsigned group) {
-    static const char* labels[]={"abc","ABC","123","!?","やめる"};
+    static const char* labels[]={"abc","ABC","123","!?","きめる"};
     return labels[group<5 ? group : 0];
   }
   void begin(const char* current) {
     *this=NameEditor(); strncpy(value,current,16); value[16]=0; position=strlen(value);
   }
-  void move(int dx,int dy,bool cancellable) {
+  void move(int dx,int dy) {
     if(focus==NameFocus::Text) {
       if(dx) { replace=false; position=unsigned(clamp(int(position)+dx,0,int(strlen(value)))); }
       if(dy>0) focus=NameFocus::Tabs;
       return;
     }
     if(focus==NameFocus::Tabs) {
-      unsigned count=cancellable ? 5 : 4;
+      unsigned count=5;
       if(dx) { group=unsigned((int(group)+dx+int(count))%int(count)); cell=0; }
       if(dy<0) focus=NameFocus::Text;
       if(dy>0 && group<4) focus=NameFocus::Keys;
