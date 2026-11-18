@@ -162,7 +162,7 @@ template<class C> void result(C& c,unsigned score,float age) {
   for(int dy=-1;dy<=1;++dy) for(int dx=-1;dx<=1;++dx)
     if(dx || dy) number(c,shown,x+dx,y+dy,3,Ink);
   number(c,shown,x,y,3,Gold);
-  const char* sub=record ? "しんきろく！" : "BEST";
+  const char* sub=record ? "しんきろく" : "BEST";
   text(c,sub,(320-textWidth(sub))/2,119,record ? rgb(222,107,132) : Blue);
   if(record) {
     star(c,88,100,Gold,2); star(c,221,100,Pink,2);

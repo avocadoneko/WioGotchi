@@ -30,8 +30,8 @@ for row in rows:
 
 overview = Image.new("RGB", (1280, 1572), "#eefaff")
 draw = ImageDraw.Draw(overview)
-panels = [(30, "GOPHERもじあつめ"), (game_at+24, "キーボードから もじが あふれる"),
-          (duplicate_at+5, "おなじ もじは セーフ"), (first_set+5, "そろうと すこし おちつく"),
+panels = [(30, "GOPHERもじあつめ"), (game_at+24, "もじは しろぬりと ふちどり"),
+          (duplicate_at+5, "おなじ もじは セーフ"), (first_set+5, "GOPHER が そろった"),
           (ended_at+5, "クラッカーが パン！"), (ended_at+28, "しんきろくを おいわい")]
 for position, (index, label) in enumerate(panels):
     x, y = (position % 2)*640, (position // 2)*524

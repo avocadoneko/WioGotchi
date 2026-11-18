@@ -39,6 +39,11 @@ template<class C> void letter(C& c,char value,int x,int y,uint16_t color,int sca
   for(int yy=0;yy<7;++yy) for(int xx=0;xx<5;++xx)
     if(rows[yy]&(1u<<(4-xx))) c.fillRect(x+xx*scale,y+yy*scale,scale,scale,color);
 }
+template<class C> void fallingLetter(C& c,char value,int x,int y) {
+  for(int dy=-1;dy<=1;++dy) for(int dx=-1;dx<=1;++dx)
+    if(dx || dy) letter(c,value,x+dx,y+dy,Ink);
+  letter(c,value,x,y,White);
+}
 unsigned bit(char value) {
   const char* at=strchr(Word,value);
   return at ? 1u<<unsigned(at-Word) : 0;
@@ -107,7 +112,6 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
   c.fillRect(0,0,320,64,Paper);
   catch_concept::scoreHud(c,state.score,state.best,state.time-state.lastPoint,frame);
   bool completed=!state.over && state.time-state.completedAt<.65f;
-  if(!intro) catch_concept::keyboard(c,12,66,296,27,frame,counting || completed || state.over,state.time);
   for(unsigned i=0;i<6;++i) {
     int x=50+int(i)*38;
     bool filled=completed || (state.mask&(1u<<i));
@@ -118,8 +122,7 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
   if(!counting && !intro) for(const Drop& drop:state.drops) if(drop.active) {
     int x=int(lroundf(drop.x))-5,y=int(lroundf(drop.y))-14;
     if(y<65) continue;
-    letter(c,drop.letter,x+1,y+1,White);
-    letter(c,drop.letter,x,y,rgb(39,102,153));
+    fallingLetter(c,drop.letter,x,y);
   }
   catch_concept::character(c,state.player,state.stage,state.form,frame,
     (!state.over && state.time-state.lastCatch<.28f) || (state.over && state.score>9),state.over && state.score<=9);
@@ -146,7 +149,7 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
       float age=seconds-.75f-float(i)*.32f;
       if(age<0 || age>1.6f) continue;
       int x=73+int(i)*51,y=int(90-27*sinf(fminf(age,1.1f)*2.85f)+20*age*age);
-      letter(c,Word[(i*3+1)%6],x,y,Ink);
+      fallingLetter(c,Word[(i*3+1)%6],x,y);
     }
   }
   if(state.over) {
