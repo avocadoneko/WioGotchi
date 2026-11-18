@@ -56,16 +56,34 @@ void finishBalance(uint32_t ms,bool eligible) {
 }
 void runActivity(uint32_t ms) {
   if(activity.round==Round::None) return;
+  if(activity.round==Round::CatchResult) {
+    if(!model.canSocialize()) { activity=Activity(); ui.home(); }
+    return;
+  }
   if(activity.counting()) {
-    if(activity.round==Round::BalanceCountdown && ui.sensorOk && elapsed(ms,activity.started,2500)) { activity.center+=balanceTilt(ui.sensors.motion); ++activity.samples; }
+    if((activity.round==Round::BalanceCountdown || activity.round==Round::CatchCountdown) && ui.sensorOk && elapsed(ms,activity.started,2500)) { activity.center+=balanceTilt(ui.sensors.motion); ++activity.samples; }
     if(activity.round==Round::DebugCountdown) activity.breath.calibrate(microphoneEnvelope());
     if(elapsed(ms,activity.started,3000)) {
       bool debugging=activity.round==Round::DebugCountdown;
+      bool catching=activity.round==Round::CatchCountdown;
       if(debugging && model.startDebug()!=Result::Ok) { activity=Activity(); ui.home(); return; }
       // Reserve the retry time before the attempt so a reboot cannot retry it.
       if(debugging) { saveGame(); ms=millis(); }
       if(!debugging && activity.samples) activity.center/=activity.samples;
-      activity.round=debugging ? Round::Debug : Round::Balance; activity.started=activity.updated=ms;
+      activity.round=debugging ? Round::Debug : catching ? Round::Catch : Round::Balance; activity.started=activity.updated=ms;
+    }
+  } else if(activity.round==Round::Catch) {
+    if(!ui.sensorOk || !model.canSocialize() || social.phase!=VisitPhase::Idle) {
+      activity.finishCatch(model,ms); ui.dirty=true; saveGame(); activity=Activity(); ui.home(); return;
+    }
+    float dt=float(uint32_t(ms-activity.updated))/1000; activity.updated=ms;
+    uint32_t previous=activity.letters.score;
+    activity.letters.update((balanceTilt(ui.sensors.motion)-activity.center)*1.8f,dt);
+    if(activity.letters.failed) {
+      activity.finishCatch(model,ms); ui.dirty=true; saveGame();
+      if(model.settings.sound) audio.play(activity.catchRecord ? Sound::Clear : Sound::Miss,millis());
+    } else if(previous!=activity.letters.score && model.settings.sound) {
+      audio.play(activity.letters.mask ? Sound::Catch : Sound::Finish,ms);
     }
   } else if(activity.round==Round::Balance) {
     if(!ui.sensorOk || !model.canSocialize()) { finishBalance(ms,false); return; }
@@ -126,8 +144,10 @@ void input(uint32_t ms) {
   bool presses[8], down=false;
   for(unsigned i=0;i<8;++i) { presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms); down|=keys[i].stable; }
   bool wasAsleep=idle.asleep;
-  bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured && !ui.clockRequired);
+  if(activity.catchActive()) idle.notify(ms);
+  bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured && !ui.clockRequired && !activity.catchActive());
   if(wasAsleep && !idle.asleep) {
+    if(activity.round==Round::CatchResult) activity=Activity();
     if(ui.clockRequired) ui.openClock(model,ui.clock.timestamp());
     else { ui.home(); model.discoverEgg(); }
   }
@@ -195,6 +215,11 @@ void diagnostics() {
     Serial.print(",\"joy\":"); Serial.print(model.pet.joy);
     Serial.print(",\"poop\":"); Serial.print(model.pet.poop);
     Serial.print(",\"schema\":"); Serial.print(model.schema);
+    Serial.print(",\"catchBest\":"); Serial.print(model.catchBest);
+    Serial.print(",\"page\":"); Serial.print(unsigned(ui.page));
+    Serial.print(",\"round\":"); Serial.print(unsigned(activity.round));
+    Serial.print(",\"catchScore\":"); Serial.print(activity.letters.score);
+    Serial.print(",\"catchPlayer\":"); Serial.print(activity.letters.player,2);
     Serial.print(",\"bugs\":"); Serial.print(model.pet.bugs);
     Serial.print(",\"illnessRiskMinutes\":"); Serial.print(model.pet.risk);
     Serial.print(",\"bugGrowthMinutes\":"); Serial.print(model.pet.bugMinutes);
@@ -340,7 +365,8 @@ void loop() {
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
   sdBackup.poll(ms,activity.round==Round::None); backupStatus(); ms=millis();
-  if(!ui.clockRequired && (ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && activity.round==Round::None && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
+  bool canSave=activity.round==Round::None || activity.round==Round::CatchCountdown || activity.round==Round::CatchResult;
+  if(!ui.clockRequired && (ui.dirty || sdBackup.needed() || elapsed(ms,saveAt,300000)) && canSave && elapsed(ms,saveAt,ui.saveError ? 30000 : 1000)) saveGame();
   if(elapsed(ms,frameAt,80)) { frameAt=ms; ++ui.frame; updateRoomMotion(ms); if(!idle.asleep) { render(screen,model,ui,social,activity,ms); screen.pushSprite(0,0); } }
   diagnostics(); delay(2);
 }

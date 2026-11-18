@@ -2,6 +2,7 @@
 #include "Model.h"
 #include "Sensors.h"
 #include "FlyMotion.h"
+#include "LetterCatch.h"
 #include <math.h>
 namespace gopher {
 // Wio Terminal held with its screen up: lowering the right edge makes Y negative.
@@ -45,7 +46,7 @@ struct Breath {
     return elapsed(now,loudSince,120);
   }
 };
-enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution };
+enum class Round : uint8_t { None, BalanceCountdown, Balance, DebugCountdown, Debug, Result, Pet, Feed, Snack, Clean, Refuse, Evolution, CatchCountdown=13, Catch, CatchResult };
 constexpr uint32_t CleanDuration=3200;
 constexpr uint32_t CleanHopDuration=480,CleanHopCount=3,CleanCheerDuration=CleanHopDuration*CleanHopCount+160;
 constexpr uint32_t BalanceClearDuration=4000;
@@ -56,6 +57,9 @@ struct Activity {
   Balance balance;
   Breath breath;
   FlySwarm flies;
+  LetterCatch letters;
+  uint32_t catchPreviousBest=0;
+  bool catchRecord=false;
   float center=0;
   uint16_t samples=0;
   uint16_t cleanedPoop=0;
@@ -63,6 +67,18 @@ struct Activity {
   unsigned result=0;
   bool balanceResult=false,balanceCleared=false,debugTimedOut=false;
   void start(Round kind,uint32_t now) { *this=Activity(); round=kind; started=updated=now; flies.begin(now); }
+  void startCatch(const Model& m,uint32_t now) {
+    start(Round::CatchCountdown,now);
+    letters.begin(uint32_t(m.id)^uint32_t(m.id>>32)^m.now^now^0xa2b7d143u);
+    catchPreviousBest=m.catchBest;
+  }
+  void finishCatch(Model& m,uint32_t now) {
+    if(round!=Round::Catch) return;
+    catchRecord=letters.score>m.catchBest;
+    if(catchRecord) m.catchBest=letters.score;
+    m.playedCatch(letters.score);
+    round=Round::CatchResult; started=updated=now;
+  }
   uint32_t duration() const { return round==Round::Result && balanceCleared ? BalanceClearDuration : round==Round::Result && !balanceResult ? 2800 : round==Round::Clean ? CleanDuration+(cleanedPoop ? CleanCheerDuration : 0) : round==Round::Evolution ? 3500 : 2200; }
   void finishDebug(Model& m,float accuracy,uint32_t now,bool timedOut=false) {
     if(round!=Round::Debug) return;
@@ -91,8 +107,10 @@ struct Activity {
     uint32_t phase=(passed-CleanDuration)%CleanHopDuration;
     return int(4*phase*(CleanHopDuration-phase)*unsigned(10+5*scale)/(CleanHopDuration*CleanHopDuration));
   }
-  bool game() const { return round==Round::Balance || round==Round::BalanceCountdown; }
+  bool catching() const { return round==Round::CatchCountdown || round==Round::Catch || round==Round::CatchResult; }
+  bool catchActive() const { return catching() && round!=Round::CatchResult; }
+  bool game() const { return round==Round::Balance || round==Round::BalanceCountdown || catching(); }
   bool debugging() const { return round==Round::Debug || round==Round::DebugCountdown; }
-  bool counting() const { return round==Round::BalanceCountdown || round==Round::DebugCountdown; }
+  bool counting() const { return round==Round::BalanceCountdown || round==Round::DebugCountdown || round==Round::CatchCountdown; }
 };
 }

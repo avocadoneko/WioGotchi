@@ -118,7 +118,7 @@ struct Memory {
   uint16_t visits[FriendLimit]={};
 };
 struct Model {
-  uint32_t schema=6, now=0, generation=1, randomState=1, lastMinute=0;
+  uint32_t schema=7, now=0, generation=1, randomState=1, lastMinute=0;
   uint64_t id=0;
   Settings settings;
   Pet pet;
@@ -127,6 +127,7 @@ struct Model {
   uint16_t memoryCount=0, friendCount=0;
   uint8_t pendingEvents=0, needNotified=0, dangerNotified=0, wasSleeping=0;
   alignas(8) Souvenirs souvenirs;
+  uint32_t catchBest=0; // Reuse the four tail-padding bytes in schema 6.
   // Construct in place: a temporary Model exceeds rpcUnified's 20 KB task stack.
   void reset() { this->~Model(); new (this) Model(); }
   uint32_t random() { uint32_t x=randomState; x^=x<<13; x^=x>>17; x^=x<<5; return randomState=x ? x : 1; }
@@ -187,6 +188,17 @@ struct Model {
     unsigned power=potency(pet.lastPlay);
     pet.joy=clamp(pet.joy+int(5000*power/100),0,10000);
     pet.bond=clamp(pet.bond+int(250*power/100),0,10000);
+    if(power>=50) ++pet.traits.plays;
+    pet.lastPlay=now; return Result::Ok;
+  }
+  Result playedCatch(uint32_t score) {
+    if(!canSocialize()) return pet.bugs ? Result::Ill : Result::Unavailable;
+    pet.food=clamp(pet.food-300,0,10000);
+    unsigned sets=score/6>4 ? 4 : unsigned(score/6);
+    if(!sets) return Result::Ok;
+    unsigned power=potency(pet.lastPlay);
+    pet.joy=clamp(pet.joy+int(sets*1250*power/100),0,10000);
+    pet.bond=clamp(pet.bond+int(sets*60*power/100),0,10000);
     if(power>=50) ++pet.traits.plays;
     pet.lastPlay=now; return Result::Ok;
   }
@@ -383,11 +395,12 @@ struct Model {
       schema=5;
     }
     if(schema==5) { souvenirs=Souvenirs(); souvenirs.seed(id,randomState); schema=6; }
+    if(schema==6) { catchBest=0; schema=7; }
     if(souvenirs.unannounced) pendingEvents|=Found;
     return valid();
   }
   bool valid() const {
-    if(!(schema==6 && souvenirs.valid() && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
+    if(!(schema==7 && souvenirs.valid() && randomState && unsigned(pet.stage)<=4 && unsigned(pet.form)<8 && pet.color<6
       && pet.bugs<=3 && pet.bugMinutes<BugGrowthMinutes && pet.eggFound<=1 && pet.food>=0 && pet.food<=10000 && pet.health>=0 && pet.health<=10000
       && pet.bond>=0 && pet.bond<=10000 && pet.joy>=0 && pet.joy<=10000 && memoryCount<=HistoryLimit
       && friendCount<=FriendLimit && validName(settings.username) && sleepError(settings.bed,settings.wake)==SleepError::None
@@ -405,5 +418,6 @@ struct Model {
 static_assert(offsetof(Pet,poop)==4 && offsetof(Pet,eggFound)==6 && offsetof(Pet,since)==8
   && offsetof(Pet,bugMinutes)==62 && offsetof(Pet,lastCare)==64
   && sizeof(Pet)==256 && offsetof(Model,souvenirs)==LegacyModelSize,"Keep the v2-v5 save prefix for migration");
+static_assert(offsetof(Model,catchBest)==20852 && sizeof(Model)==20856,"Keep schema 6 layout and reuse its tail padding");
 inline bool supportedSaveSize(uint32_t size) { return size==sizeof(Model) || size==LegacyModelSize; }
 }

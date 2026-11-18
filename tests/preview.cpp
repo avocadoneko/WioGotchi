@@ -13,6 +13,43 @@ struct FloorCanvas:Canvas {
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
   Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
+  {
+    Model player; player.begin(clockTimestamp(2026,11,18,12),1234,1); player.settings.configured=1;
+    player.pet.stage=Stage::Adult; player.pet.form=Form::Happy; player.catchBest=9;
+    Ui games; games.page=Page::Games; Social social; Activity round;
+    for(unsigned selected=0;selected<2;++selected) {
+      games.cursor=int(selected); render(canvas,player,games,social,round,0);
+      canvas.save((root+"-catch-menu-"+std::to_string(selected)+".ppm").c_str());
+    }
+    games.page=Page::Activity; round.startCatch(player,0);
+    render(canvas,player,games,social,round,0); canvas.save((root+"-catch-start.ppm").c_str());
+    round.round=Round::CatchCountdown; round.started=3000;
+    render(canvas,player,games,social,round,3000); canvas.save((root+"-catch-countdown.ppm").c_str());
+    round.round=Round::Catch; round.letters.score=8; round.letters.mask=5;
+    for(unsigned i=0;i<CatchDropCount;++i) {
+      auto& drop=round.letters.drops[i]; drop.active=true; drop.x=32+float(i)*36;
+      drop.y=95+float(i%3)*15; drop.letter="GOPHERXQ"[i];
+    }
+    for(unsigned row=0;row<9;++row) {
+      player.pet.stage=row ? Stage::Adult : Stage::Baby; player.pet.form=row ? Form(row-1) : Form::Maru;
+      for(unsigned side=0;side<3;++side) {
+        round.letters.player=side==0 ? 50 : side==1 ? 160 : 270;
+        FloorCanvas checked; SceneCanvas<FloorCanvas> scene(checked);
+        catch_art::game(scene,player,round,20,4000);
+      }
+      render(canvas,player,games,social,round,4000);
+      canvas.save((root+"-catch-playing-"+std::to_string(row)+".ppm").c_str());
+    }
+    round.letters.score=16; round.finishCatch(player,5000);
+    for(unsigned frame=0;frame<105;++frame) {
+      FloorCanvas checked; SceneCanvas<FloorCanvas> scene(checked);
+      catch_art::game(scene,player,round,frame,5000+frame*50);
+    }
+    render(canvas,player,games,social,round,6400); canvas.save((root+"-catch-record.ppm").c_str());
+    Canvas ordinary; catch_art::result(ordinary,4,.8f,false);
+    for(int y=119;y<134;++y) for(int x=100;x<220;++x)
+      assert(ordinary.pixels[y][x]==Canvas::displayColor(White));
+  }
   assert(Canvas::displayColor(Paper)!=White && Canvas::displayColor(Panel)!=White);
   assert(Canvas::displayColor(Panel)!=Canvas::displayColor(Paper));
   assert(Canvas::displayColor(Selected)!=Canvas::displayColor(Panel));

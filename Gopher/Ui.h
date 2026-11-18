@@ -8,7 +8,7 @@
 #include "ClockEditor.h"
 #include "Admin.h"
 namespace gopher {
-enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell, Admin, Souvenirs, SouvenirSlot };
+enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell, Admin, Souvenirs, SouvenirSlot, Games };
 enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
@@ -90,6 +90,7 @@ struct Ui {
     else if(r!=Result::Ok && r!=Result::Full) say("いまは できないよ",now);
   }
   bool keyEnabled(Key key,const Social& social) const {
+    if(page==Page::Games && key==Key::Menu) return false;
     if(page==Page::Visit && social.phase==VisitPhase::Visiting)
       return key==Key::Middle || (key==Key::Back && !social.guest);
     if(page==Page::VisitFarewell) return key==Key::Back || key==Key::Middle || key==Key::Confirm;
@@ -246,10 +247,32 @@ struct Ui {
       return;
     }
     if(page==Page::Activity) {
+      if(activity.catching()) {
+        if(key==Key::Back) {
+          activity.finishCatch(m,ms); activity=Activity(); page=Page::Games; cursor=1; dirty=true;
+        } else if(confirm && activity.round==Round::CatchResult) {
+          if(!m.canSocialize()) result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms);
+          else if(!sensorOk) say("センサーを たしかめてね",ms);
+          else activity.startCatch(m,ms);
+        }
+        return;
+      }
       if(key==Key::Back || key==Key::Menu) {
         if(activity.round==Round::Debug) m.debugHit(0);
         if(activity.round==Round::Balance) m.played(0);
         activity=Activity(); home(); dirty=true;
+      }
+      return;
+    }
+    if(page==Page::Games) {
+      if(key==Key::Back) { openMenu(MenuTab::Care); cursor=4; }
+      else if(direction) cursor=1-cursor;
+      else if(confirm) {
+        if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
+        if(!sensorOk) { say("センサーを たしかめてね",ms); return; }
+        if(cursor) activity.startCatch(m,ms);
+        else activity.start(Round::BalanceCountdown,ms);
+        page=Page::Activity;
       }
       return;
     }
@@ -306,7 +329,7 @@ struct Ui {
       } else if(item==4) {
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
         if(!sensorOk) { say("センサーを たしかめてね",ms); return; }
-        activity.start(Round::BalanceCountdown,ms); page=Page::Activity;
+        page=Page::Games; cursor=0;
       } else if(item==5) {
         if(!m.alive() || !m.pet.bugs) { say("バグは いないよ",ms); return; }
         if(m.sleeping()) { result(Result::Sleeping,ms); return; }

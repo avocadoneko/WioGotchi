@@ -3,6 +3,7 @@
 #include "SeasonalRoom.h"
 #include "SouvenirArt.h"
 #include "BalanceArt.h"
+#include "CatchArt.h"
 #include "AdminArt.h"
 #include "CreatorIcon.generated.h"
 #include <stdio.h>
@@ -179,6 +180,10 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     text(c,"いっしょに おきよう",24,158);
     text(c,"げんきな まいにちに しよう",24,183);
     controls(c,"もどる","つぎへ",nullptr);
+  } else if(ui.page==Page::Games) {
+    catch_art::playMenu(c.canvas,m,unsigned(ui.cursor));
+  } else if(ui.page==Page::Activity && activity.catching()) {
+    catch_art::game(c,m,activity,ui.frame,ms);
   } else if(ui.page==Page::Activity && activity.game()) {
     SkyPeriod period=skyPeriod((m.now/Hour)%24);
     balanceSky(c,period,ui.frame);

@@ -270,7 +270,7 @@ int main() {
       Model saved=baby(); uint32_t attempted=saved.now;
       saved.schema=3; saved.pet.nextDebug=attempted+30*Minute; saved.now+=minutes*Minute;
       uint32_t born=saved.pet.born;
-      assert(saved.restoreSave() && saved.schema==6 && saved.pet.nextDebug==attempted+DebugCooldown);
+      assert(saved.restoreSave() && saved.schema==7 && saved.pet.nextDebug==attempted+DebugCooldown);
       assert(saved.pet.born==born && saved.generation==1 && saved.restoreSave() && saved.pet.nextDebug==attempted+DebugCooldown);
       saved.pet.bugs=3;
       assert(saved.startDebug()==(minutes<10 ? Result::Cooldown : Result::Ok));
@@ -637,7 +637,7 @@ int main() {
       Model saved=baby(); saved.schema=4; saved.pet.bugs=uint8_t(bugs); saved.pet.bugMinutes=65535;
       saved.pet.risk=119; saved.pet.poop=17; saved.pet.traits.movement[0]=97;
       uint32_t born=saved.pet.born;
-      assert(saved.restoreSave() && saved.schema==6 && saved.pet.bugs==bugs && !saved.pet.bugMinutes);
+      assert(saved.restoreSave() && saved.schema==7 && saved.pet.bugs==bugs && !saved.pet.bugMinutes);
       assert(saved.pet.risk==(bugs ? 0 : 119) && saved.pet.poop==17 && saved.pet.born==born && saved.pet.traits.movement[0]==97);
       if(bugs) saved.pet.bugMinutes=59;
       assert(saved.restoreSave() && saved.pet.bugMinutes==(bugs ? 59 : 0));
@@ -651,7 +651,7 @@ int main() {
     memcpy(flash.bytes.data()+sizeof(header),&old,sizeof(old));
     uint32_t committed=JournalCommit; memcpy(flash.bytes.data()+sizeof(header)+sizeof(old),&committed,4);
     Journal<MemoryFlash> journal(flash,0); Model loaded;
-    assert(journal.load(loaded) && loaded.schema==6 && loaded.pet.bugs==2 && !loaded.pet.bugMinutes);
+    assert(journal.load(loaded) && loaded.schema==7 && loaded.pet.bugs==2 && !loaded.pet.bugMinutes);
     loaded.pet.bugMinutes=59; assert(journal.save(loaded));
     Journal<MemoryFlash> reopened(flash,0); Model resumed;
     assert(reopened.load(resumed) && resumed.pet.bugMinutes==59 && resumed.pet.bugs==2);
@@ -758,7 +758,7 @@ int main() {
       assert(flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
       auto previous=flash.bytes;
       Model restored; Journal<MemoryFlash> journal(flash,0);
-      assert(journal.load(restored) && restored.schema==6 && restored.pet.poop==3 && restored.pet.eggFound==found);
+      assert(journal.load(restored) && restored.schema==7 && restored.pet.poop==3 && restored.pet.eggFound==found);
       assert(restored.generation==14 && !strcmp(restored.settings.username,"saved-player"));
       assert(restored.pet.bond==4321 && restored.pet.food==6789 && restored.pet.joy==7654);
       assert(restored.friendCount==1 && restored.friends[0].total==1 && restored.pet.visits[0]==1);
@@ -1065,7 +1065,7 @@ int main() {
       && flash.write(sizeof(header)+payload.size(),&commit,sizeof(commit)));
     auto old=flash.bytes;
     Journal<MemoryFlash> journal(flash,0); Model restored;
-    assert(journal.load(restored) && restored.schema==6 && restored.generation==15 && restored.pet.traits.movement[1]==2);
+    assert(journal.load(restored) && restored.schema==7 && restored.generation==15 && restored.pet.traits.movement[1]==2);
     assert(!restored.souvenirs.total() && restored.souvenirs.valid());
     restored.collectSouvenirs(10); flash.writesLeft=2; assert(!journal.save(restored));
     Journal<MemoryFlash> interrupted(flash,0); Model fallback;
@@ -1076,7 +1076,7 @@ int main() {
     MemoryFiles card; FileSlots<MemoryFiles> slots(card); assert(slots.begin(original.id,false));
     card.files[std::string(slots.directory())+"/N0.SAV"]=std::vector<uint8_t>(old.begin(),old.begin()+sizeof(header)+payload.size()+4);
     Journal<FileSlots<MemoryFiles>> sd(slots,0);
-    assert(sd.load(fallback) && fallback.schema==6 && fallback.generation==15 && !fallback.souvenirs.total());
+    assert(sd.load(fallback) && fallback.schema==7 && fallback.generation==15 && !fallback.souvenirs.total());
     assert(sd.save(restored) && sd.load(fallback) && fallback.souvenirs.total()==1);
     // A new-schema payload truncated to the old length must not be migrated.
     MemoryFlash truncated; legacySchema=6; memcpy(payload.data(),&legacySchema,sizeof(legacySchema));
@@ -1104,5 +1104,107 @@ int main() {
     ui.key(Key::Up,m,social,activity,13); assert(ui.souvenirItem==5);
     ui.souvenirItem=0; ui.key(Key::Left,m,social,activity,14); assert(ui.souvenirItem==11);
   }
-  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin, souvenirs and legacy migration");
+  {
+    LetterCatch game; game.begin(123);
+    assert(catchContact(160,150,153,100,170));
+    assert(catchContact(160,150,153,220,150));
+    assert(catchContact(160,130,200,160,160));
+    assert(!catchContact(160,143,240,100,160));
+    assert(!catchContact(160,170,175,150,160));
+    assert(!catchContact(160,120,130,150,160));
+    game.collect('O'); game.collect('G'); game.collect('O');
+    assert(game.score==2 && game.mask==3 && !game.failed);
+    for(char letter:{'P','H','E','R'}) game.collect(letter);
+    assert(game.score==6 && !game.mask && !game.failed);
+    for(char letter:{'R','H','P','G','E','O'}) game.collect(letter);
+    assert(game.score==12 && !game.mask);
+    game.collect('P'); game.collect('X'); game.collect('G');
+    assert(game.failed && game.score==13 && game.mask==4);
+    game.begin(5); game.nextDrop=10000;
+    for(unsigned i=0;i<100;++i) game.update(.04f,.02f);
+    assert(game.player==160);
+    for(unsigned i=0;i<100;++i) game.update(1,.02f);
+    assert(game.player==270);
+    for(unsigned i=0;i<200;++i) game.update(-1,.02f);
+    assert(game.player==50 && game.speed()>43 && game.interval()<1.12f);
+    for(char letter:{'G','Q'}) {
+      game.begin(7); game.nextDrop=10000; game.seconds=1000;
+      game.drops[0].x=160; game.drops[0].y=142; game.drops[0].letter=letter; game.drops[0].active=true;
+      game.update(0,.25f); assert(!game.drops[0].active);
+      assert(game.failed==(letter=='Q') && game.score==unsigned(letter=='G'));
+    }
+    game.begin(8); game.nextDrop=10000; game.drops[0].x=32; game.drops[0].y=142;
+    game.drops[0].letter='X'; game.drops[0].active=true;
+    for(unsigned i=0;i<150;++i) game.update(0,.02f);
+    assert(!game.failed && !game.score && !game.drops[0].active);
+    for(bool right:{false,true}) {
+      game.begin(9); game.nextDrop=10000; game.player=right ? 100 : 220;
+      game.drops[0].x=160; game.drops[0].y=148; game.drops[0].letter='G'; game.drops[0].active=true;
+      for(unsigned i=0;i<20 && !game.score;++i) game.update(right ? 1 : -1,.02f);
+      assert(game.score==1 && !game.failed && !game.drops[0].active);
+    }
+    unsigned valid=0,decoy=0;
+    for(unsigned seed=1;seed<=200;++seed) {
+      game.begin(seed);
+      for(unsigned i=0;i<CatchDropCount;++i) game.spawn();
+      for(const CatchDrop& drop:game.drops) {
+        assert(drop.active && drop.x>=32 && drop.x<=288 && drop.letter>='A' && drop.letter<='Z');
+        if(catchLetterBit(drop.letter)) ++valid; else ++decoy;
+      }
+    }
+    assert(valid>900 && decoy>200);
+  }
+  {
+    Model m=baby(); m.pet.joy=1000; m.pet.food=10000;
+    assert(m.playedCatch(5)==Result::Ok && m.pet.joy==1000 && !m.pet.traits.plays);
+    m.playedCatch(6); assert(m.pet.joy==2250 && m.pet.traits.plays==1);
+    m.playedCatch(6); assert(m.pet.joy==2500 && m.pet.traits.plays==1);
+    m.now+=1800; m.playedCatch(0xffffffffu); assert(m.pet.joy==7500 && m.pet.traits.plays==2);
+    int food=m.pet.food; m.pet.bugs=1;
+    assert(m.playedCatch(12)==Result::Ill && m.pet.food==food);
+    m.pet.bugs=0;
+    Activity activity; uint32_t random=m.randomState;
+    activity.startCatch(m,1000); assert(activity.round==Round::CatchCountdown && activity.game() && activity.counting());
+    activity.round=Round::Catch; activity.letters.score=13;
+    activity.finishCatch(m,2000); int joy=m.pet.joy;
+    assert(m.catchBest==13 && activity.catchRecord && activity.round==Round::CatchResult);
+    activity.finishCatch(m,2001); assert(m.pet.joy==joy && m.catchBest==13 && m.randomState==random);
+    activity.startCatch(m,3000); activity.round=Round::Catch; activity.letters.score=12;
+    activity.finishCatch(m,4000); assert(m.catchBest==13 && !activity.catchRecord);
+    m.die(Cause::Age); m.nextGeneration(); assert(m.catchBest==13);
+    m=baby(); Ui ui; Social social;
+    ui.openMenu(MenuTab::Care); ui.cursor=4; ui.key(Key::Confirm,m,social,activity,100);
+    assert(ui.page==Page::Games && ui.cursor==0);
+    ui.key(Key::Right,m,social,activity,101); assert(ui.cursor==1);
+    ui.key(Key::Middle,m,social,activity,102); assert(ui.page==Page::Activity && activity.round==Round::CatchCountdown);
+    activity.round=Round::Catch; activity.letters.score=18; activity.finishCatch(m,3000);
+    ui.key(Key::Middle,m,social,activity,4000);
+    assert(activity.round==Round::CatchCountdown && activity.counting() && !activity.letters.score && activity.catchPreviousBest==18);
+    ui.key(Key::Back,m,social,activity,4001); assert(ui.page==Page::Games && activity.round==Round::None && ui.cursor==1);
+    ui.key(Key::Left,m,social,activity,4002); ui.key(Key::Confirm,m,social,activity,4003);
+    assert(activity.round==Round::BalanceCountdown);
+    ui.page=Page::Games; m.pet.bugs=1; ui.key(Key::Confirm,m,social,activity,4004);
+    assert(ui.page==Page::Games); m.pet.bugs=0; ui.sensorOk=false;
+    ui.key(Key::Confirm,m,social,activity,4005); assert(ui.page==Page::Games);
+  }
+  {
+    Model original=baby(); original.schema=6; original.catchBest=0xdeadbeefu;
+    original.generation=15; original.souvenirs.counts[0]=2; original.souvenirs.displayed[0]=0;
+    MemoryFlash flash; SaveHeader header={JournalMagic,2,42,uint32_t(sizeof(Model)),~crcUpdate(0xffffffff,&original,sizeof(original))};
+    uint32_t commit=JournalCommit;
+    assert(flash.write(0,&header,sizeof(header)) && flash.write(sizeof(header),&original,sizeof(original))
+      && flash.write(sizeof(header)+sizeof(original),&commit,4));
+    Journal<MemoryFlash> journal(flash,0); Model restored;
+    assert(journal.load(restored) && restored.schema==7 && !restored.catchBest && restored.generation==15 && restored.souvenirs.counts[0]==2);
+    auto old=flash.bytes; restored.catchBest=24; flash.writesLeft=2; assert(!journal.save(restored));
+    Journal<MemoryFlash> interrupted(flash,0); Model fallback;
+    assert(interrupted.load(fallback) && !fallback.catchBest && fallback.souvenirs.counts[0]==2);
+    flash.writesLeft=-1; assert(interrupted.save(restored) && interrupted.load(fallback) && fallback.catchBest==24);
+    MemoryFiles card; FileSlots<MemoryFiles> slots(card); assert(slots.begin(original.id,false));
+    card.files[std::string(slots.directory())+"/N0.SAV"]=std::vector<uint8_t>(old.begin(),old.begin()+sizeof(header)+sizeof(Model)+4);
+    Journal<FileSlots<MemoryFiles>> sd(slots,0);
+    assert(sd.load(fallback) && fallback.schema==7 && !fallback.catchBest && fallback.souvenirs.counts[0]==2);
+    assert(sd.save(restored) && sd.load(fallback) && fallback.catchBest==24);
+  }
+  puts("PASS: lifecycle, care, sleep, disease, evolution, visits, atomic saves, SD backup, input, sensors, probability targets, read-only admin, souvenirs, letter catch and legacy migration");
 }
