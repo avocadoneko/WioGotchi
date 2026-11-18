@@ -49,6 +49,10 @@ for index, name in enumerate(names):
         forms.paste(screen, (x, y+24))
 forms.save(OUTPUT / "forms.png")
 
+for selected, name in enumerate(["play-menu", "play-menu-catch"]):
+    with Image.open(BUILD / f"play-menu-{selected}.ppm") as screen:
+        screen.resize((960, 720), Image.Resampling.NEAREST).save(OUTPUT / f"{name}.png")
+
 encoder = ROOT / "build/encode-preview"
 encoder_source = ROOT / "tools/encode_preview.swift"
 if not encoder.exists() or encoder.stat().st_mtime < encoder_source.stat().st_mtime:

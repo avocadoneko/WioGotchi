@@ -144,7 +144,6 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
     const char* title="GOPHERもじあつめ";
     text(c,title,(320-textWidth(title)*2)/2,8,Ink,320,2);
     float seconds=float(index)/Fps;
-    catch_concept::keyboard(c,30,65,260,46,frame,seconds<.65f,seconds);
     for(unsigned i=0;i<4;++i) {
       float age=seconds-.75f-float(i)*.32f;
       if(age<0 || age>1.6f) continue;
@@ -157,6 +156,38 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
     catch_concept::result(c,state.score,state.time-state.overAt);
   }
   catch_concept::buttons(c,state.over);
+}
+template<class C> struct PortraitCanvas {
+  C& canvas;
+  explicit PortraitCanvas(C& target):canvas(target) {}
+  void drawPixel(int x,int y,uint16_t color) { canvas.drawPixel(x,y-48,color); }
+  void fillRect(int x,int y,int w,int h,uint16_t color) { canvas.fillRect(x,y-48,w,h,color); }
+};
+void renderPlayMenu(Canvas& canvas,unsigned selected) {
+  canvas.fillRect(0,0,320,240,Paper);
+  SceneCanvas<Canvas> c(canvas);
+  text(c,"あそぶ",118,4,Ink,320,2);
+  for(unsigned item=0;item<2;++item) {
+    int x=10+int(item)*155,center=x+72;
+    c.fillRoundRect(x,43,145,162,5,item==selected ? Selected : Panel);
+    if(item==0) {
+      c.fillTriangle(center-58,146,center+58,146,center,164,Ink);
+      c.fillTriangle(center-54,148,center+54,148,center,161,Gold);
+      gopherArt(c,center-50,48,2,Stage::Adult,Form::Happy,0,0,false,false,false,false,0);
+      text(c,"バランス",center-textWidth("バランス")/2,178);
+    } else {
+      PortraitCanvas<SceneCanvas<Canvas>> portrait(c);
+      catch_concept::character(portrait,float(center),Stage::Adult,Form::Happy,0,false,false);
+      c.fillRect(center-49,154,98,3,Gold);
+      c.fillRect(center-49,157,98,3,Blue);
+      fallingLetter(c,'G',center-36,75);
+      fallingLetter(c,'O',center+23,66);
+      fallingLetter(c,'P',center-5,55);
+      text(c,"GOPHER",center-textWidth("GOPHER")/2,168);
+      text(c,"もじあつめ",center-textWidth("もじあつめ")/2,186);
+    }
+  }
+  controls(c,"もどる","きめる",nullptr);
 }
 }
 
@@ -180,6 +211,10 @@ int main(int argc,char** argv) {
   assert(state.score>12 && state.best==state.score);
   printf("Rendered %u frames at %u fps: score=%u, completed=%u, duplicates=%u, avoided=%u\n",
     index,Fps,state.score,state.sets,state.duplicates,state.avoided);
+  for(unsigned selected=0;selected<2;++selected) {
+    Canvas menu; renderPlayMenu(menu,selected);
+    menu.save((folder+"/play-menu-"+std::to_string(selected)+".ppm").c_str());
+  }
   for(unsigned row=0;row<9;++row) {
     Preview head; head.stage=row ? Stage::Adult : Stage::Baby;
     head.form=row ? Form(row-1) : Form::Maru;

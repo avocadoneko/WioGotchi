@@ -31,26 +31,6 @@ template<class C> void backdrop(C& c,uint32_t frame) {
   c.fillRect(0,CounterY+3,320,2,White);
   for(int x=8;x<320;x+=39) c.fillRect(x,CounterY+7,23,2,Paper);
 }
-template<class C> void keyboard(C& c,int x,int y,int width,int height,uint32_t frame,bool quiet,float seconds) {
-  int shake=quiet ? 0 : int((frame/2)%3)-1;
-  x+=shake;
-  c.fillRoundRect(x,y+2,width,height,3,Trace);
-  c.fillRoundRect(x,y,width,height-2,3,Ink);
-  c.fillRoundRect(x+1,y+1,width-2,height-4,2,Gold);
-  int keyWidth=(width-12)/20,keyHeight=(height-10)/3;
-  unsigned pace=2+unsigned(seconds/6),pressed=quiet ? 100 : frame*pace%60;
-  for(unsigned row=0;row<3;++row) for(unsigned column=0;column<20;++column) {
-    unsigned index=row*20+column;
-    int left=x+5+int(column)*keyWidth,top=y+3+int(row)*(keyHeight+1);
-    bool down=index==pressed || (!quiet && index==(pressed+23)%60);
-    if(row==2 && column>=7 && column<=12) {
-      if(column==7) c.fillRect(left,top,keyWidth*6-1,keyHeight,down ? Pink : White);
-      continue;
-    }
-    c.fillRect(left,top+(down ? 1 : 0),keyWidth-1,keyHeight,down ? Pink : White);
-    if(keyWidth>9 && keyHeight>5) c.fillRect(left+2,top+2,2,2,Blue);
-  }
-}
 template<class C> void character(C& c,float center,Stage stage,Form form,uint32_t frame,bool pleased,bool weak) {
   BalanceSprite tile;
   unsigned pose=pleased ? 2 : 0;
