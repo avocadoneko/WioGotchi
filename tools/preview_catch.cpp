@@ -144,11 +144,9 @@ void renderPreview(Canvas& canvas,const Preview& state,unsigned index,bool count
     const char* title="GOPHERもじあつめ";
     text(c,title,(320-textWidth(title)*2)/2,8,Ink,320,2);
     float seconds=float(index)/Fps;
-    for(unsigned i=0;i<4;++i) {
-      float age=seconds-.75f-float(i)*.32f;
-      if(age<0 || age>1.6f) continue;
-      int x=73+int(i)*51,y=int(90-27*sinf(fminf(age,1.1f)*2.85f)+20*age*age);
-      fallingLetter(c,Word[(i*3+1)%6],x,y);
+    for(unsigned i=0;i<6;++i) {
+      int x=57+int(i)*39,y=87+int(sinf(seconds*2.6f+float(i)*.7f)*7);
+      fallingLetter(c,Word[i],x,y);
     }
   }
   if(state.over) {
