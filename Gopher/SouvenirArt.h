@@ -29,7 +29,7 @@ template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selec
   }
   text(c,souvenirName(collection.counts[selected] ? selected : NoSouvenir),12,184);
   snprintf(count,sizeof(count),"%uこ もってる",unsigned(collection.counts[selected])); text(c,count,183,184);
-  controls(c,"もどる",collection.counts[selected] ? "かざる" : nullptr,"へや");
+  controls(c,"もどる",collection.counts[selected] ? "かざる" : nullptr);
 }
 template<class C> void found(C& c,unsigned kind,int center,int top) {
   char message[48]; snprintf(message,sizeof(message),"%s GET！",souvenirName(kind));
@@ -51,6 +51,6 @@ template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,
   bool occupied=collection.displayed[selected]!=NoSouvenir;
   if(occupied) { c.fillRoundRect(218,70,81,23,3,remove ? Selected : Paper); text(c,"はずす",237,73); }
   bool available=collection.counts[kind]>0;
-  controls(c,"もどる",available ? remove ? "はずす" : "おく" : nullptr,nullptr);
+  controls(c,"もどる",available ? remove ? "はずす" : "おく" : nullptr);
 }
 } }

@@ -172,14 +172,14 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     static const char* lines[]={"あるひ いえに かえると","たまごが ひとつ","いっしょに げんきに くらそう"};
     c.fillRoundRect(10,172,300,35,5,Paper); text(c,lines[ui.prologue%3],22,182);
     for(unsigned i=0;i<3;++i) c.fillCircle(272+int(i)*13,14,3,i==ui.prologue ? Blue : Panel);
-    controls(c,ui.prologue ? "まえへ" : nullptr,ui.prologue==2 ? "はじめる" : "つぎへ",nullptr);
+    controls(c,ui.prologue ? "まえへ" : nullptr,ui.prologue==2 ? "はじめる" : "つぎへ");
   } else if(ui.page==Page::SleepPromise) {
     title(c,"いっしょに やくそく");
     picture(c,Illustration::Moon,64,45,52); picture(c,Illustration::Sun,201,45,52); egg(c,160,92,ui.frame);
     text(c,"やくそくの じかんに ねて",24,133);
     text(c,"いっしょに おきよう",24,158);
     text(c,"げんきな まいにちに しよう",24,183);
-    controls(c,"もどる","つぎへ",nullptr);
+    controls(c,"もどる","つぎへ");
   } else if(ui.page==Page::Games) {
     catch_art::playMenu(c.canvas,m,unsigned(ui.cursor));
   } else if(ui.page==Page::Activity && activity.catching()) {
@@ -192,7 +192,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     if(activity.round==Round::BalanceCountdown) snprintf(buf,sizeof(buf),"%d",clamp(3-int(uint32_t(ms-activity.started)/1000),1,3));
     else snprintf(buf,sizeof(buf),"あと %u",activity.balance.remaining());
     text(c,buf,(320-textWidth(buf)*2)/2,15,period==SkyPeriod::Night ? White : Ink,320,2);
-    controls(c,"やめる",nullptr,"へや");
+    controls(c,"やめる",nullptr);
   } else if(ui.page==Page::Activity && activity.round==Round::Result && activity.balanceResult) {
     SkyPeriod period=skyPeriod((m.now/Hour)%24);
     uint32_t passed=uint32_t(ms-activity.started);
@@ -212,7 +212,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       text(c,"ざんねん",104,10,labelColor,320,2);
       snprintf(buf,sizeof(buf),"あと %uびょう",activity.result); text(c,buf,(320-textWidth(buf))/2,50,labelColor);
     }
-    controls(c,"もどる",nullptr,"へや");
+    controls(c,"もどる",nullptr);
   } else if(ui.page==Page::Activity && activity.debugging()) {
     c.fillRect(0,0,320,212,Paper); title(c,"たいじ");
     c.fillCircle(160,100,44,White); c.fillCircle(160,100,42,Panel);
@@ -226,19 +226,19 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     else { snprintf(buf,sizeof(buf),"あと %d",clamp(10-int(seconds),0,10)); text(c,buf,240,6,White); }
     const char* instruction="まるに　はいったら　ふきとばせ！";
     text(c,instruction,(320-textWidth(instruction))/2,185);
-    controls(c,"やめる",nullptr,"へや");
+    controls(c,"やめる",nullptr);
   } else if(ui.page==Page::Activity && activity.round==Round::Result && !activity.balanceResult) {
     title(c,"たいじ");
     if(!activity.result) snprintf(buf,sizeof(buf),"%s",activity.debugTimedOut ? "じかんぎれ" : "ミス");
     else snprintf(buf,sizeof(buf),"%u%s たいじ！",activity.result,activity.result==1 ? "ぴき" : "ひき");
     text(c,buf,(320-textWidth(buf)*2)/2,104,Ink,320,2);
-    controls(c,"もどる",nullptr,"へや");
+    controls(c,"もどる",nullptr);
   } else if(ui.page==Page::VisitFarewell) {
     home(c,m,ui,social,activity,ms);
     c.fillRoundRect(16,64,288,64,6,Panel);
     const char* question="かえってもらいますか？";
     text(c,question,(320-textWidth(question))/2,87);
-    controls(c,"やめる","はい",nullptr);
+    controls(c,"やめる","はい");
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
     if(ui.page==Page::Visit && social.phase!=VisitPhase::Visiting) {
@@ -247,15 +247,14 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     if(ui.page==Page::Incoming) {
       c.fillRoundRect(14,66,292,100,7,Paper); text(c,social.peer.name,30,79);
       text(c,"いっしょに あそぶ？",30,107);
-      controls(c,"またね","いいよ",nullptr);
+      controls(c,"またね","いいよ");
     }
     if(ui.page==Page::Visit) {
-      if(social.phase==VisitPhase::Visiting) controls(c,social.guest ? nullptr : "またね",nullptr,"メニュー");
-      else controls(c,"やめる",nullptr,nullptr);
+      if(social.phase==VisitPhase::Visiting) controls(c,social.guest ? nullptr : "またね","メニュー");
+      else controls(c,"やめる",nullptr);
     }
     if(ui.page==Page::Home) {
-      if(hasFarewell(m)) controls(c,nullptr,"みおくる",nullptr);
-      else controls(c,nullptr,"ようす","メニュー");
+      roomControls(c,hasFarewell(m));
     }
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;
@@ -263,7 +262,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
         if(seconds<1.0f && (ms/160)%2==0) c.fillRect(72,38,180,177,Paper);
         else if(seconds>1.2f) { c.fillRoundRect(14,5,292,26,5,Paper); text(c,m.pet.stage==Stage::Baby ? "ベビゴーファー" : formName(m.pet.form),20,10); }
       }
-      controls(c,activity.game() || activity.debugging() ? "やめる" : "もどる",nullptr,"へや");
+      controls(c,activity.game() || activity.debugging() ? "やめる" : "もどる",nullptr);
     }
   } else if(ui.page==Page::Menu) {
     unsigned count=menuCount(m,ui.menu);
@@ -278,7 +277,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     if(social.phase==VisitPhase::Visiting) snprintf(buf,sizeof(buf),"%s",section);
     else snprintf(buf,sizeof(buf),"%s  %u/2",section,ui.menu==MenuTab::Care ? 1 : 2);
     text(c,buf,(320-textWidth(buf))/2,197);
-    controls(c,"もどる","きめる",nullptr);
+    controls(c,"もどる","きめる");
   } else if(ui.page==Page::Souvenirs) {
     souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem);
   } else if(ui.page==Page::SouvenirSlot) {
@@ -287,7 +286,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirSlot,ui.souvenirRemove);
   } else if(ui.page==Page::Admin) {
     if(adminEnabled(m)) adminScreen(c,m,ui.admin);
-    else { home(c,m,ui,social,activity,ms); controls(c,nullptr,"ようす","メニュー"); }
+    else { home(c,m,ui,social,activity,ms); roomControls(c,hasFarewell(m)); }
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity,ms);
     c.fillRect(0,0,320,90,Panel); c.fillRect(0,89,320,3,Blue);
@@ -301,7 +300,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
         statusIcon(c,i==0 ? Illustration::Meal : i==1 ? Illustration::Status : i==2 ? Illustration::Heart : Illustration::Play,x+int(j)*32,y+16,fill);
       }
     }
-    controls(c,"もどる",nullptr,nullptr);
+    controls(c,"もどる",nullptr);
   } else if(ui.page==Page::Credits) {
     unsigned page=unsigned(ui.cursor)%CreditsPages;
     title(c,creditTitle(page));
@@ -316,8 +315,8 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       const char* line=creditLine(page,i);
       text(c,line,(320-textWidth(line))/2,38+int(i)*21);
     }
-    controls(c,"もどる","つぎへ","へや");
-    snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c.canvas,buf,245,5);
+    controls(c,"もどる","つぎへ");
+    snprintf(buf,sizeof(buf),"%u/%u",unsigned(ui.cursor)+1,CreditsPages); text(c,buf,277,6,White);
   } else if(ui.page==Page::Clock) {
     title(c,"とけいあわせ"); text(c,"ひづけと じかんを あわせてね",14,36);
     const int xs[]={16,136,224,68,180},ys[]={63,63,63,137,137},widths[]={104,72,72,72,72};
@@ -329,7 +328,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       text(c,buf,xs[i]+(widths[i]-textWidth(buf)*2)/2,ys[i]+3,Ink,320,2);
       text(c,labels[i],xs[i]+(widths[i]-textWidth(labels[i]))/2,ys[i]+39);
     }
-    controls(c,ui.clockRequired ? m.settings.configured ? nullptr : "もどる" : "やめる","きめる",ui.clockRequired ? nullptr : "へや");
+    controls(c,ui.clockRequired ? m.settings.configured ? nullptr : "もどる" : "やめる","きめる");
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
     text(c,ui.sdBackupOk ? "SD OK" : ui.sdBackupError ? "SD !" : ui.sdAvailable ? "SD..." : "SD --",244,6,White);
@@ -373,7 +372,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       c.fillRect(14,165,292,2,Blue); text(c,"ごうけい",24,179);
       snprintf(buf,sizeof(buf),"%uふん",total); text(c,buf,303-textWidth(buf),179);
     }
-    controls(c,"もどる",ui.field ? "いま" : "きろく","へや");
+    controls(c,"もどる",ui.field ? "いま" : "きろく");
   } else if(ui.page==Page::Sprites) {
     static const char* poses[]={"じどう","ふだん","しぐさ","うれしい","おやすみ"};
     title(c,poses[ui.field%5]);
@@ -381,8 +380,8 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     gopherArt(c,85,32,3,previewStage(row),previewForm(row),0,ui.frame,false,false,false,false,ui.field-1);
     const char* name=previewName(row);
     text(c,name,(320-textWidth(name))/2,190);
-    controls(c,"もどる","しぐさ","へや");
-    snprintf(buf,sizeof(buf),"%u/%u",row+1,PreviewForms); text(c.canvas,buf,245,5);
+    controls(c,"もどる","しぐさ");
+    snprintf(buf,sizeof(buf),"%u/%u",row+1,PreviewForms); text(c,buf,277,6,White);
   } else if(ui.page==Page::Name) {
     title(c,"おなまえは？");
     const NameEditor& editor=ui.name;
@@ -392,7 +391,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(!editor.replace) c.fillRect(20+int(editor.position)*13,70,10,2,Blue);
     snprintf(buf,sizeof(buf),"%u/16",unsigned(strlen(editor.value))); text(c,buf,260,49);
-    unsigned tabs=5;
+    unsigned tabs=NameEditor::TabCount;
     for(unsigned i=0;i<tabs;++i) {
       int x=10+int(i)*300/int(tabs),width=300/int(tabs)-3;
       c.fillRoundRect(x,90,width,20,3,editor.group==i ? Blue : Panel);
@@ -408,8 +407,8 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       char letter[]={letters[i],0}; text(c,letter,x+12,y+3,selected ? White : Ink);
     }
     controls(c,m.settings.configured ? "やめる" : "もどる",
-      editor.focus==NameFocus::Tabs && editor.group==4 ? "きめる" : editor.focus==NameFocus::Keys ? "いれる" : "えらぶ",
-      *editor.value ? "けす" : nullptr);
+      editor.focus==NameFocus::Tabs && editor.group==NameEditor::ConfirmTab ? "きめる" :
+      editor.focus==NameFocus::Tabs && editor.group==NameEditor::EraseTab ? "けす" : editor.focus==NameFocus::Keys ? "いれる" : "えらぶ");
   } else if(ui.page==Page::Sleep) {
     title(c,"ねるじかんの やくそく");
     const char* labels[]={"ねる","おきる"};
@@ -420,7 +419,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       unsigned value=i ? ui.wake : ui.bed; snprintf(buf,sizeof(buf),"%02u:%02u",value/60,value%60); text(c,buf,196,y);
     }
     text(c,"↑↓ じかん  ←→ いどう",15,184);
-    controls(c,"もどる","やくそく",nullptr);
+    controls(c,"もどる","やくそく");
   } else if(ui.page==Page::Memories) {
     title(c,"おもいで");
     if(!m.memoryCount) text(c,"まだ きろくは ないよ",25,100);
@@ -433,7 +432,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       text(c,causeName(memory.cause),139,149);
     }
     text(c,"←→ えらぶ",12,190);
-    controls(c,"もどる",m.memoryCount ? "ともだち" : nullptr,"へや");
+    controls(c,"もどる",m.memoryCount ? "ともだち" : nullptr);
   } else if(ui.page==Page::Friends || ui.page==Page::MemoryFriends) {
     title(c,"ともだち");
     unsigned shown=0;
@@ -446,7 +445,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
     if(!shown) text(c,"まだ きろくは ないよ",25,100);
     text(c,"↑↓ えらぶ",12,190);
-    controls(c,"もどる",nullptr,ui.page==Page::MemoryFriends ? "もどる" : "へや");
+    controls(c,"もどる",nullptr);
   } else if(ui.page==Page::Peers) {
     title(c,"おでかけ");
     if(!ui.peerCount) text(c,ui.scanning ? "さがしてる" : "ちかくに いるかな？",34,96);
@@ -456,7 +455,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       if(ui.cursor==int(i)) c.fillRoundRect(12,y-3,296,28,4,Selected);
       text(c,ui.peers[i].name,28,y);
     }
-    controls(c,"もどる",ui.peerCount ? "きめる" : "さがす","へや");
+    controls(c,"もどる",ui.peerCount ? "きめる" : "さがす");
   } else if(ui.page==Page::Target) {
     title(c,ui.peers[ui.chosenPeer].name);
     c.fillRoundRect(ui.go ? 20 : 170,88,130,55,6,Selected);

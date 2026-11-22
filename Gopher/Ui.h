@@ -9,7 +9,7 @@
 #include "Admin.h"
 namespace gopher {
 enum class Page : uint8_t { Home, Menu, Status, Settings, Name, Sleep, Memories, MemoryFriends, Friends, Peers, Target, Incoming, Visit, Activity, Prologue, SleepPromise, Credits, Sprites, Sensors, Clock, VisitFarewell, Admin, Souvenirs, SouvenirSlot, Games };
-enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back, Menu, Middle };
+enum class Key : uint8_t { Left, Right, Up, Down, Confirm, Back };
 enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=15, CreditsItem=12, AdminItem=13, SouvenirItem=14, MenuColumns=3;
@@ -91,16 +91,11 @@ struct Ui {
     else if(r!=Result::Ok && r!=Result::Full) say("いまは できないよ",now);
   }
   bool keyEnabled(Key key,const Social& social) const {
-    if(key==Key::Confirm) return false;
-    if(page==Page::Home) return key==Key::Middle || key==Key::Menu;
+    if(page==Page::Home) return key==Key::Confirm || key==Key::Up;
     if(page==Page::Status) return key==Key::Back;
-    if(page==Page::Menu) return key!=Key::Menu;
-    if(page==Page::Prologue || page==Page::SleepPromise || page==Page::Incoming || page==Page::SouvenirSlot || page==Page::Sleep)
-      return key!=Key::Menu;
-    if(page==Page::Games && key==Key::Menu) return false;
     if(page==Page::Visit && social.phase==VisitPhase::Visiting)
-      return key==Key::Menu || (key==Key::Back && !social.guest);
-    if(page==Page::VisitFarewell) return key==Key::Back || key==Key::Middle;
+      return key==Key::Confirm || (key==Key::Back && !social.guest);
+    if(page==Page::VisitFarewell) return key==Key::Back || key==Key::Confirm;
     return true;
   }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
@@ -110,24 +105,21 @@ struct Ui {
       if(key==Key::Back) {
         if(admin.view==AdminView::Scores) { page=Page::Settings; cursor=SettingsCount; }
         else admin.view=AdminView::Scores;
-      } else if(key==Key::Menu) {
-        admin.view=admin.view==AdminView::Forecast ? AdminView::Records : AdminView::Forecast;
-      } else if(key==Key::Middle) {
+      } else if(key==Key::Up || key==Key::Down) {
+        admin.view=AdminView((int(admin.view)+(key==Key::Up ? 2 : 1))%3);
+      } else if(key==Key::Confirm) {
         if(admin.view==AdminView::Scores) admin.view=AdminView::Records;
         else if(admin.view==AdminView::Records) admin.recordPage=(admin.recordPage+1)%AdminRecordPages;
         else admin.action=(admin.action+1)%ForecastActions;
       } else {
-        int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
+        int direction=key==Key::Left ? -1 : 1;
         if(admin.view==AdminView::Records) admin.recordPage=unsigned((int(admin.recordPage)+direction+AdminRecordPages)%AdminRecordPages);
-        else if(admin.view==AdminView::Forecast && (key==Key::Left || key==Key::Right))
-          admin.action=unsigned((int(admin.action)+direction+ForecastActions)%ForecastActions);
         else admin.form=unsigned((int(admin.form)+direction+8)%8);
       }
       return;
     }
     if(page==Page::Souvenirs) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=4; }
-      else if(key==Key::Menu) { home(); syncVisit(social); }
       else if(key==Key::Left || key==Key::Right || key==Key::Up || key==Key::Down) {
         int position=int(souvenirPosition(souvenirItem));
         if(key==Key::Left || key==Key::Right) position=(position+(key==Key::Left ? -1 : 1)+SouvenirCount)%SouvenirCount;
@@ -135,7 +127,7 @@ struct Ui {
         if(key==Key::Down && position+4<int(SouvenirCount)) position+=4;
         souvenirItem=SouvenirOrder[position];
       }
-      else if(key==Key::Middle) {
+      else if(key==Key::Confirm) {
         if(!m.souvenirs.counts[souvenirItem]) say("まだ もってないよ",ms);
         else { souvenirSlot=0; souvenirRemove=false; page=Page::SouvenirSlot; }
       }
@@ -147,7 +139,7 @@ struct Ui {
         souvenirSlot=uint8_t((int(souvenirSlot)+(key==Key::Left ? -1 : 1)+SouvenirSlots)%SouvenirSlots);
         souvenirRemove=false;
       } else if((key==Key::Up || key==Key::Down) && m.souvenirs.displayed[souvenirSlot]!=NoSouvenir) souvenirRemove=!souvenirRemove;
-      else if(key==Key::Middle) {
+      else if(key==Key::Confirm) {
         unsigned kind=souvenirRemove ? NoSouvenir : souvenirItem;
         if(m.souvenirs.place(souvenirSlot,kind)) { dirty=true; page=Page::Souvenirs; }
         else say("かざるぶんが ないよ",ms);
@@ -156,11 +148,11 @@ struct Ui {
     }
     if(page==Page::Home) {
       if(hasFarewell(m)) {
-        if(key==Key::Middle) openSleep(m,true);
+        if(key==Key::Confirm) openSleep(m,true);
         return;
       }
-      if(key==Key::Middle) page=Page::Status;
-      else if(key==Key::Menu) openMenu(MenuTab::Care);
+      if(key==Key::Up) page=Page::Status;
+      else if(key==Key::Confirm) openMenu(MenuTab::Care);
       return;
     }
     if(page==Page::Status) {
@@ -171,18 +163,16 @@ struct Ui {
       if(key==Key::Back) { home(); syncVisit(social); return; }
     }
     if(page==Page::Visit && social.phase==VisitPhase::Visiting) {
-      if(key==Key::Menu) openMenu(MenuTab::Other);
+      if(key==Key::Confirm) openMenu(MenuTab::Other);
       else if(key==Key::Back && !social.guest) page=Page::VisitFarewell;
       return;
     }
     if(page==Page::VisitFarewell) {
       if(social.phase!=VisitPhase::Visiting) { home(); return; }
       if(key==Key::Back) page=Page::Visit;
-      else if(key==Key::Middle) intent=Intent::Leave;
+      else if(key==Key::Confirm) intent=Intent::Leave;
       return;
     }
-    // Only the labelled top middle button confirms; joystick presses are disabled.
-    if(key==Key::Middle) key=Key::Confirm;
     bool confirm=key==Key::Confirm;
     int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
     if(page==Page::Prologue) {
@@ -204,14 +194,14 @@ struct Ui {
         else { page=Page::Prologue; prologue=2; }
         return;
       }
-      if(key==Key::Menu) name.erase();
       if(confirm) {
-        if(name.focus==NameFocus::Text) name.focus=NameFocus::Keys;
+        if(name.focus==NameFocus::Text) name.focus=name.group<4 ? NameFocus::Keys : NameFocus::Tabs;
         else if(name.focus==NameFocus::Tabs) {
           if(name.group<4) name.focus=NameFocus::Keys;
+          else if(name.group==NameEditor::EraseTab) name.erase();
         } else if(!name.insert()) say("16もじまでだよ",ms);
       }
-      if(confirm && name.focus==NameFocus::Tabs && name.group==4) {
+      if(confirm && name.focus==NameFocus::Tabs && name.group==NameEditor::ConfirmTab) {
         if(!validName(name.value)) say("なまえを いれてね",ms);
         else {
           memcpy(m.settings.username,name.value,17); dirty=true;
@@ -231,7 +221,7 @@ struct Ui {
       else if(key==Key::Back && (!clockRequired || !m.settings.configured)) {
         if(!m.settings.configured) openName(m);
         else { page=Page::Settings; cursor=ClockSetting; }
-      } else if(key==Key::Menu && !clockRequired) home();
+      }
       return;
     }
     if(page==Page::Sleep) {
@@ -267,19 +257,17 @@ struct Ui {
         }
         return;
       }
-      if(key==Key::Back || key==Key::Menu) {
+      if(key==Key::Back) {
         if(activity.round==Round::Debug) m.debugHit(0);
         if(activity.round==Round::Balance) m.played(0);
         bool balance=activity.game() || activity.balanceResult;
         bool debugging=activity.debugging() || activity.round==Round::Result;
         Round previous=activity.round;
         activity=Activity(); home(); dirty=true;
-        if(key==Key::Back) {
-          if(balance) { page=Page::Games; cursor=0; }
-          else if(previous!=Round::Evolution) {
-            openMenu(MenuTab::Care);
-            cursor=debugging ? 5 : previous==Round::Pet ? 3 : previous==Round::Snack ? 2 : previous==Round::Feed ? 1 : 0;
-          }
+        if(balance) { page=Page::Games; cursor=0; }
+        else if(previous!=Round::Evolution) {
+          openMenu(MenuTab::Care);
+          cursor=debugging ? 5 : previous==Round::Pet ? 3 : previous==Round::Snack ? 2 : previous==Round::Feed ? 1 : 0;
         }
       }
       return;
@@ -298,32 +286,28 @@ struct Ui {
     }
     if(page==Page::Incoming) {
       if(confirm && social.accept(m)) { intent=Intent::Accept; page=Page::Visit; }
-      if(key==Key::Back || key==Key::Menu) { intent=Intent::Reject; home(); }
+      if(key==Key::Back) { intent=Intent::Reject; home(); }
       return;
     }
     if(page==Page::Visit) { if(key==Key::Back) intent=Intent::Leave; return; }
     if(page==Page::Credits) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=int(menuCount(m,menu))-1; }
-      else if(key==Key::Menu) home();
       else if(direction || confirm) cursor=(cursor+(direction ? direction : 1)+int(CreditsPages))%int(CreditsPages);
       return;
     }
     if(page==Page::Sprites) {
       if(key==Key::Back) { page=Page::Settings; cursor=SpritesSetting; }
-      else if(key==Key::Menu) home();
       else if(direction) cursor=(cursor+direction+int(PreviewForms))%int(PreviewForms);
       else if(confirm) field=(field+1)%5;
       return;
     }
     if(page==Page::Sensors) {
       if(key==Key::Back) { page=Page::Settings; cursor=SensorsSetting; }
-      else if(key==Key::Menu) home();
       else if(direction || confirm) field=1-field;
       return;
     }
-    if(key==Key::Back || key==Key::Menu) {
+    if(key==Key::Back) {
       if(page==Page::MemoryFriends) page=Page::Memories;
-      else if(key==Key::Menu) home();
       else if(page==Page::Target) { page=Page::Peers; cursor=int(chosenPeer); }
       else if(page==Page::Settings || page==Page::Memories || page==Page::Friends || page==Page::Peers) {
         Page previous=page; openMenu(MenuTab::Other);

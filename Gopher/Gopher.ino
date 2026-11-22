@@ -24,9 +24,10 @@ Accelerometer<MotionBus> accelerometer;
 Backlight backlight;
 Audio audio;
 DisplayIdle idle;
-Button keys[8];
-const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN,WIO_5S_PRESS,WIO_KEY_C,WIO_KEY_B,WIO_KEY_A};
-const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down,Key::Confirm,Key::Back,Key::Middle,Key::Menu};
+Button keys[4];
+PressButton stickPress;
+const uint8_t pins[]={WIO_5S_LEFT,WIO_5S_RIGHT,WIO_5S_UP,WIO_5S_DOWN};
+const Key actions[]={Key::Left,Key::Right,Key::Up,Key::Down};
 uint32_t frameAt=0,sensorAt=0,ambientAt=0,saveAt=0,beatAt=0;
 uint32_t sensorRetryAt=0;
 uint32_t observedGeneration=0;
@@ -141,11 +142,13 @@ void updateSocial(uint32_t ms) {
   }
 }
 void input(uint32_t ms) {
-  bool presses[8], down=false;
-  for(unsigned i=0;i<8;++i) {
-    presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms,ui.page==Page::Clock && i<4);
+  bool presses[4], down=false;
+  for(unsigned i=0;i<4;++i) {
+    presses[i]=keys[i].update(digitalRead(pins[i])==LOW,ms,ui.page==Page::Clock);
     down|=keys[i].stable;
   }
+  Press press=stickPress.update(digitalRead(WIO_5S_PRESS)==LOW,ms);
+  down|=stickPress.button.stable;
   bool wasAsleep=idle.asleep;
   if(activity.catchActive()) idle.notify(ms);
   bool allow=idle.update(ms,down,model.settings.autoOff && model.settings.configured && !ui.clockRequired && !activity.catchActive());
@@ -155,10 +158,15 @@ void input(uint32_t ms) {
     else { ui.home(); model.discoverEgg(); }
   }
   bool pressed=false;
-  for(unsigned i=0;i<8;++i) if(presses[i]) {
+  for(unsigned i=0;i<4;++i) if(presses[i]) {
     bool enabled=ui.keyEnabled(actions[i],social);
     pressed|=enabled;
     if(allow && enabled) ui.key(actions[i],model,social,activity,ms);
+  }
+  if(!allow) stickPress.cancel();
+  else if(press!=Press::None) {
+    Key action=press==Press::Hold ? Key::Back : Key::Confirm;
+    if(ui.keyEnabled(action,social)) { pressed=true; ui.key(action,model,social,activity,ms); }
   }
   audio.enabled=model.settings.sound;
   if(pressed) audio.play(Sound::Click,ms);
@@ -305,6 +313,7 @@ void diagnostics() {
 void setup() {
   Serial.begin(115200); analogReadResolution(12); pinMode(WIO_MIC,INPUT); pinMode(WIO_LIGHT,INPUT);
   for(auto pin:pins) pinMode(pin,INPUT_PULLUP);
+  pinMode(WIO_5S_PRESS,INPUT_PULLUP);
   lcd.begin(); lcd.setRotation(3); backlight.begin(); audio.begin();
   screen.setColorDepth(8); ready=screen.createSprite(320,240)!=nullptr;
   if(!ready) { lcd.fillScreen(TFT_BLACK); lcd.setTextColor(TFT_WHITE); lcd.drawString("Not enough memory",10,100,2); return; }

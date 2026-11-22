@@ -11,8 +11,8 @@ template<class C> void adminScores(C& c,const Model& model,const AdminState& sta
   title(c,model.pet.stage==Stage::Adult ? "かんり しんかずみの しさん" : "かんり いまのきろくで しんか");
   text(c,"すがた",8,33); text(c,"てん",199,33); text(c,"かくりつ",248,33);
   for(unsigned form=0;form<8;++form) {
-    int y=55+int(form)*18;
-    if(form==state.form) c.fillRoundRect(3,y-1,314,18,3,Selected);
+    int y=53+int(form)*17;
+    if(form==state.form) c.fillRoundRect(3,y-1,314,17,3,Selected);
     uint16_t color=form==state.form || form==7 || scores.weights[form] ? Ink : rgb(104,123,145);
     text(c,formName(Form(form)),8,y,color,171);
     char value[20];
@@ -21,14 +21,15 @@ template<class C> void adminScores(C& c,const Model& model,const AdminState& sta
     text(c,value,244-textWidth(value),y,color,251);
     adminChance(c,scores.chance(form),250,y,color);
   }
-  controls(c,"もどる","きろく","もしも");
+  text(c,"↑↓ きりかえ  ←→ すがた",8,194);
+  controls(c,"もどる","きろく");
 }
 template<class C> void adminRecords(C& c,const Model& model,const AdminState& state) {
   const Pet& p=model.pet; const Tendencies& t=p.traits;
   const EvolutionScores scores=evolutionScores(p,model.friendCount);
   title(c,"そだちの きろく");
   char value[80]; snprintf(value,sizeof(value),"%u/3",state.recordPage+1); text(c,value,280,6,White);
-  auto row=[&](unsigned line,const char* label) { text(c,label,10,35+int(line)*21,Ink,317); };
+  auto row=[&](unsigned line,const char* label) { text(c,label,10,33+int(line)*20,Ink,317); };
   if(state.recordPage==0) {
     snprintf(value,sizeof(value),"%luせだい  %s",(unsigned long)model.generation,p.stage==Stage::Baby ? "ベビー" : p.stage==Stage::Adult ? "おとな" : "そのほか"); row(0,value);
     uint32_t age=model.age(); snprintf(value,sizeof(value),"そだてた %luにち %luじかん",(unsigned long)(age/Day),(unsigned long)(age%Day/Hour)); row(1,value);
@@ -64,7 +65,8 @@ template<class C> void adminRecords(C& c,const Model& model,const AdminState& st
     snprintf(value,sizeof(value),"3にちめ %u  4にちめ %u",unsigned(t.movement[2]),unsigned(t.movement[3])); row(6,value);
     row(7,"ゆうこうな かいすうを きろく");
   }
-  controls(c,"もどる","つぎ","もしも");
+  text(c,"↑↓ きりかえ  ←→ きろく",8,194);
+  controls(c,"もどる","つぎ");
 }
 template<class C> void adminForecast(C& c,const Model& model,const AdminState& state) {
   title(c,"もしも きろくを ふやすと");
@@ -84,8 +86,8 @@ template<class C> void adminForecast(C& c,const Model& model,const AdminState& s
     else snprintf(value,sizeof(value),"%luてん",(unsigned long)projected.scores.points[state.form]);
     text(c,value,244-textWidth(value),y,Ink,251); adminChance(c,projected.scores.chance(state.form),250,y);
   }
-  text(c,"↑↓ すがた  ←→ おせわ",8,194);
-  controls(c,"もどる","おせわ","きろく");
+  text(c,"↑↓ きりかえ  ←→ すがた",8,194);
+  controls(c,"もどる","おせわ");
 }
 template<class C> void adminScreen(C& c,const Model& model,const AdminState& state) {
   if(state.view==AdminView::Scores) adminScores(c,model,state);

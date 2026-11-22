@@ -5,7 +5,7 @@
 #include "DotIcons.generated.h"
 #include "SouvenirSprites.h"
 namespace gopher {
-// Leave the upper 28 pixels for guides beneath the three physical buttons.
+// Reserve the upper 28 pixels for joystick operation guides.
 template<class C> struct SceneCanvas {
   C& canvas;
   explicit SceneCanvas(C& target):canvas(target) {}
@@ -44,20 +44,22 @@ template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=In
   }
 }
 template<class C> void title(C& c,const char* label) { c.fillRect(0,0,320,28,Blue); text(c,label,12,6,White); }
-// The three keycaps follow the actual top buttons, left to right.
-template<class C> void controls(SceneCanvas<C>& scene,const char* left="もどる",const char* middle="きめる",const char* right="へや",int selected=-1) {
+template<class C> void controls(SceneCanvas<C>& scene,const char* back="もどる",const char* confirm="きめる") {
   C& c=scene.canvas;
-  const char* labels[]={left,middle,right};
   c.fillRect(0,0,320,28,Paper);
-  for(unsigned i=0;i<3;++i) {
-    int x=3+int(i)*66;
-    bool active=labels[i] && *labels[i];
-    if(!active) continue;
-    c.fillRoundRect(x,2,63,23,4,Ink);
-    c.fillRoundRect(x+1,3,61,19,3,int(i)==selected ? Blue : Panel);
-    c.fillRect(x+6,4,51,1,White);
-    text(c,labels[i],x+(63-textWidth(labels[i]))/2,5,int(i)==selected ? White : Ink,x+62);
+  if(confirm && *confirm) {
+    c.fillCircle(15,14,8,Ink); c.fillCircle(15,14,6,Panel); c.fillCircle(15,14,3,Ink);
+    text(c,confirm,31,6);
   }
+  if(back && *back) {
+    c.fillCircle(170,14,8,Ink); c.fillCircle(170,14,6,Panel);
+    c.fillRect(169,9,2,6,Ink); c.fillRect(170,13,4,2,Ink);
+    text(c,"ながく",184,6); text(c,back,234,6);
+  }
+}
+template<class C> void roomControls(SceneCanvas<C>& scene,bool farewell=false) {
+  controls(scene,nullptr,farewell ? "みおくる" : "メニュー");
+  if(!farewell) text(scene.canvas,"↑ ようす",166,6);
 }
 template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int size,bool filled) {
   const DotIcon& image=dotIcons[unsigned(illustration)];

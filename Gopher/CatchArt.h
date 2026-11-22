@@ -102,23 +102,8 @@ template<class C> void scoreHud(C& c,unsigned score,unsigned best,float age,uint
   if(frame%70<20) c.fillRect(230,14,2,2,Gold);
 }
 
-template<class C> struct NarrowLabel {
-  C& canvas; int left;
-  NarrowLabel(C& target,int x):canvas(target),left(x) {}
-  void drawPixel(int x,int y,uint16_t color) { canvas.drawPixel(left+x*11/14,y,color); }
-  void fillRect(int x,int y,int w,int h,uint16_t color) {
-    for(int yy=y;yy<y+h;++yy) for(int xx=x;xx<x+w;++xx) drawPixel(xx,yy,color);
-  }
-};
 template<class C> void buttons(SceneCanvas<C>& c,bool again) {
-  controls(c,"もどる",nullptr,nullptr);
-  if(!again) return;
-  // Keep the guide under the physical button while fitting all five kana.
-  C& raw=c.canvas;
-  raw.fillRoundRect(69,2,63,23,4,Ink);
-  raw.fillRoundRect(70,3,61,19,3,Panel);
-  raw.fillRect(75,4,51,1,White);
-  NarrowLabel<C> label(raw,73); text(label,"もういちど",0,5,Ink);
+  controls(c,"もどる",again ? "もういちど" : nullptr);
 }
 
 template<class C> void popper(C& c,int x,int y,bool right,float age) {
@@ -194,7 +179,7 @@ template<class C> void playMenu(C& canvas,const Model& m,unsigned selected) {
       text(c,"もじあつめ",center-textWidth("もじあつめ")/2,186);
     }
   }
-  controls(c,"もどる","きめる",nullptr);
+  controls(c,"もどる","きめる");
 }
 template<class C> void game(C& c,const Model& m,const Activity& activity,uint32_t frame,uint32_t ms) {
   const LetterCatch& state=activity.letters;

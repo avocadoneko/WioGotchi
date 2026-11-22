@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--font")
+parser.add_argument("--controls-only", action="store_true", help="Render the overview and current controls only")
 args = parser.parse_args()
 font = ImageFont.truetype(args.font, 22) if args.font else ImageFont.load_default()
 
@@ -25,19 +26,25 @@ def sheet(items, columns, scale, path):
     result.save(ROOT / path)
 
 
-forms = ["まるゴーファー", "やるきゴーファー", "ハッピーゴーファー", "でれゴーファー",
-         "おしゃゴーファー", "うとゴーファー", "ぼさゴーファー", "ドラゴーファー"]
 sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ"), ("status", "じょうたい"),
        ("balance", "バランス"), ("debug", "たいじ"), ("visit", "こうりゅう")]]
       if args.font else [(name, name) for name in ["room", "menu", "status", "balance", "debug", "visit"]],
       3, 2, "preview.png")
+sheet([("room","へや"),("menu","おせわ"),("name-setup","なまえ"),
+       ("clock-setting","とけい"),("visit-host","こうりゅう"),("admin-forecast-0","かんり")]
+      if args.font else [(name,name) for name in ["room","menu","name-setup","clock-setting","visit-host","admin-forecast-0"]],
+      3, 2, "docs/gopher-controls.png")
+sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
+sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
+if args.controls_only:
+    print("Rendered overview and joystick controls")
+    raise SystemExit(0)
+
+forms = ["まるゴーファー", "やるきゴーファー", "ハッピーゴーファー", "でれゴーファー",
+         "おしゃゴーファー", "うとゴーファー", "ぼさゴーファー", "ドラゴーファー"]
 sheet([("form-" + str(i), forms[i] if args.font else "Form " + str(i + 1)) for i in range(8)],
       4, 1, "docs/gopher-forms.png")
 screenshot("room").resize((960, 720), Image.Resampling.NEAREST).save(ROOT / "docs/gopher-room.png")
-sheet([(name,label) for name,label in [("name-setup","なまえ"),("sleep-setting","ねるじかん"),
-       ("menu","おせわ"),("menu-more","そのた")]] if args.font else
-      [(name,name) for name in ["name-setup","sleep-setting","menu","menu-more"]],
-      2, 2, "docs/gopher-controls.png")
 sheet([(name,label) for name,label in [("room","へや"),("snack","おやつ"),
        ("petting","なでる"),("debug","たいじ")]] if args.font else
       [(name,name) for name in ["room","snack","petting","debug"]],
@@ -75,9 +82,7 @@ sick_frames[0].save(ROOT/"docs/gopher-sick-motion.gif",save_all=True,append_imag
 sheet([("room-light-8","朝の部屋"),("visit-guest","おでかけ中"),("visit-host","訪問先"),("bug-growth-1","はじめは1匹")],2,2,"docs/gopher-latest.png")
 fly_frames=[screenshot("fly-game-"+str(i)).resize((960,720),Image.Resampling.NEAREST) for i in range(100)]
 fly_frames[0].save(ROOT/"docs/gopher-fly-game.gif",save_all=True,append_images=fly_frames[1:],duration=80,loop=0)
-sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("angel","おわかれ")],1,2,"docs/gopher-angel.png")
-sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
 sheet([("angel","みおくる"),("next-egg","すぐに つぎのたまご")],2,2,"docs/gopher-next-generation.png")
 sheet([("sprite-"+str(row)+"-0", "") for row in range(9)],3,1,"docs/gopher-characters.png")
 sheet([("newborn","うまれたとき"),("poop-6","ベビー・6こ"),

@@ -12,7 +12,7 @@ struct FloorCanvas:Canvas {
 };
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
-  for(const char* label:{"メニュー","ようす","きめる"}) {
+  for(const char* label:{"メニュー","ようす","きめる","ながく","けす","↑↓ きりかえ  ←→ すがた"}) {
     const uint8_t* p=reinterpret_cast<const uint8_t*>(label);
     while(*p) {
       uint32_t cp=nextCodepoint(p); bool found=false;
@@ -407,8 +407,8 @@ int main(int argc,char** argv) {
     guest.pet.stage=Stage::Baby; host.pet.stage=Stage::Adult; host.pet.form=Form::Osha; host.pet.color=2;
     Social visit; visit.phase=VisitPhase::Visiting; visit.guest=true; visit.peer=Social::profile(host);
     render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
-    for(int y=0;y<28;++y) for(int x=0;x<198;++x)
-      if(x<135) assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
+    for(int y=0;y<28;++y) for(int x=160;x<320;++x)
+      assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     Canvas empty; SceneCanvas<Canvas> emptyScene(empty);
     room(emptyScene,guest,roomPcMode(guest,visit),ui.frame);
     for(int y=28;y<240;++y) for(int x=0;x<320;++x)
@@ -428,7 +428,7 @@ int main(int argc,char** argv) {
   ui.openMenu(MenuTab::Other); ui.cursor=4;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-menu-farewell.ppm").c_str());
   ui.openSleep(m); render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sleep-setting.ppm").c_str());
-  ui.openSleep(m,true); ui.key(Key::Middle,m,social,activity,1000);
+  ui.openSleep(m,true); ui.key(Key::Confirm,m,social,activity,1000);
   assert(ui.page==Page::Home && m.pet.stage==Stage::Egg && m.pet.eggFound);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-next-egg.ppm").c_str());
   for(unsigned i=0;i<6;++i) {
@@ -449,7 +449,7 @@ int main(int argc,char** argv) {
   m.pet.poop=6; m.pet.lastCare[unsigned(Care::Clean)]=m.now;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-poop-next.ppm").c_str());
   Canvas beforeCleaning; floorPoop(beforeCleaning,m);
-  ui.openMenu(MenuTab::Care); ui.cursor=0; ui.key(Key::Middle,m,social,activity,0);
+  ui.openMenu(MenuTab::Care); ui.cursor=0; ui.key(Key::Confirm,m,social,activity,0);
   assert(activity.round==Round::Clean && activity.cleanedPoop==6 && !m.pet.poop);
   for(unsigned frame=0;frame<=60;++frame) {
     unsigned ms=frame*80; FloorCanvas floor; SceneCanvas<FloorCanvas> scene(floor);
@@ -498,7 +498,7 @@ int main(int argc,char** argv) {
     render(canvas,walker,moving,social,activity,19200); canvas.save((root+"-wandering-meal-"+label+".ppm").c_str());
     activity=Activity();
     walker.pet.poop=1; moving.openMenu(MenuTab::Care); moving.cursor=0;
-    moving.key(Key::Middle,walker,social,activity,20000);
+    moving.key(Key::Confirm,walker,social,activity,20000);
     render(canvas,walker,moving,social,activity,20000+CleanDuration);
     canvas.save((root+"-clean-cheer-ground-"+label+".ppm").c_str());
     render(canvas,walker,moving,social,activity,20000+CleanDuration+CleanHopDuration/2);
@@ -589,7 +589,7 @@ int main(int argc,char** argv) {
     Ui view; Social none; Activity idle; view.frame=16;
     view.openMenu(MenuTab::Other); view.cursor=4;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-menu.ppm").c_str());
-    view.key(Key::Middle,owner,none,idle,1000); assert(view.page==Page::Souvenirs);
+    view.key(Key::Confirm,owner,none,idle,1000); assert(view.page==Page::Souvenirs);
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-empty.ppm").c_str());
     const uint16_t counts[]={3,1,2,1,0,1,1,0,2,1,0,0}; memcpy(owner.souvenirs.counts,counts,sizeof(counts));
     owner.souvenirs.place(0,0); owner.souvenirs.place(1,1); view.souvenirItem=8;
@@ -598,7 +598,7 @@ int main(int argc,char** argv) {
     view.page=Page::SouvenirSlot; view.souvenirSlot=2;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-placement.ppm").c_str());
     assert(!memcmp(&original,&owner.souvenirs,sizeof(original)) && owner.randomState==random);
-    view.key(Key::Middle,owner,none,idle,1000); assert(owner.souvenirs.displayed[2]==8);
+    view.key(Key::Confirm,owner,none,idle,1000); assert(owner.souvenirs.displayed[2]==8);
     view.home(); render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-room.ppm").c_str());
     view.foundItem=8; view.foundCount=1; view.foundAt=1000;
     render(canvas,owner,view,none,idle,1000); canvas.save((root+"-souvenir-found.ppm").c_str());
