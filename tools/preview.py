@@ -30,12 +30,14 @@ sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ
        ("balance", "バランス"), ("debug", "たいじ"), ("visit", "こうりゅう")]]
       if args.font else [(name, name) for name in ["room", "menu", "status", "balance", "debug", "visit"]],
       3, 2, "preview.png")
-sheet([("room","へや"),("menu","おせわ"),("name-setup","なまえ"),
+sheet([("room","へや"),("menu-back","もどる"),("name-setup","なまえ"),
        ("clock-setting","とけい"),("visit-host","こうりゅう"),("admin-forecast-0","かんり")]
-      if args.font else [(name,name) for name in ["room","menu","name-setup","clock-setting","visit-host","admin-forecast-0"]],
+      if args.font else [(name,name) for name in ["room","menu-back","name-setup","clock-setting","visit-host","admin-forecast-0"]],
       3, 2, "docs/gopher-controls.png")
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
+status_frames=[screenshot("status-slide-"+str(i)).resize((640,480),Image.Resampling.NEAREST) for i in range(11)]
+status_frames[0].save(ROOT/"docs/gopher-status-slide.gif",save_all=True,append_images=status_frames[1:],duration=[33]*10+[800],loop=0)
 if args.controls_only:
     print("Rendered overview and joystick controls")
     raise SystemExit(0)

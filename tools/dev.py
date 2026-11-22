@@ -49,7 +49,7 @@ def dependencies():
 
 
 def test(compiler):
-    for name in ("orientation", "gopher"):
+    for name in ("orientation", "navigation", "gopher"):
         binary = BUILD / (name + "-test")
         run([compiler, "-std=c++11", "-Wall", "-Wextra", "-Werror",
              "-fsanitize=address,undefined", "tests/" + name + "_test.cpp", "-o", binary])

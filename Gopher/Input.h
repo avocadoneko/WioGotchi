@@ -21,24 +21,6 @@ struct Button {
     return false;
   }
 };
-enum class Press : uint8_t { None, Tap, Hold };
-struct PressButton {
-  Button button;
-  bool active=false,held=false;
-  Press update(bool down,uint32_t now) {
-    bool wasDown=button.stable;
-    if(button.update(down,now)) { active=true; held=false; }
-    if(active && !held && button.stable && button.raw && elapsed(now,button.heldAt,650)) {
-      held=true; return Press::Hold;
-    }
-    if(wasDown && !button.stable) {
-      bool tap=active && !held; active=false;
-      return tap ? Press::Tap : Press::None;
-    }
-    return Press::None;
-  }
-  void cancel() { active=false; }
-};
 struct DisplayIdle {
   uint32_t lastActivity=0;
   bool asleep=false, waitingForRelease=false;

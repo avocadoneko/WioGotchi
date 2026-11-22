@@ -1,0 +1,87 @@
+#include "../Gopher/Ui.h"
+#include <cassert>
+#include <cstdio>
+#include <initializer_list>
+using namespace gopher;
+static Model baby() {
+  Model m; m.begin(clockTimestamp(2026,11,22,12),1234,1); m.settings.configured=1;
+  m.pet.stage=Stage::Baby; m.pet.born=m.now; strcpy(m.settings.username,"avocadoneko");
+  return m;
+}
+int main() {
+  Model m=baby(); Social social; Activity activity;
+  for(Page page:{Page::Menu,Page::Settings,Page::Name,Page::Sleep,Page::Memories,Page::MemoryFriends,
+      Page::Friends,Page::Peers,Page::Target,Page::Incoming,Page::Visit,Page::Activity,
+      Page::Prologue,Page::SleepPromise,Page::Credits,Page::Sprites,Page::Sensors,Page::Clock,
+      Page::VisitFarewell,Page::Admin,Page::Souvenirs,Page::SouvenirSlot,Page::Games}) {
+    Ui ui; ui.page=page; ui.prologue=1; ui.clock.field=4; ui.field=1;
+    ui.name.focus=NameFocus::Text; ui.souvenirSlot=SouvenirSlots-1;
+    Model before=m;
+    Key enter=page==Page::Clock || page==Page::Sleep || page==Page::SouvenirSlot ? Key::Right : Key::Up;
+    assert(ui.hasBack(m,social));
+    ui.key(enter,m,social,activity,0);
+    assert(ui.page==page && ui.backSelected(m,social) && !ui.clockApply && !ui.dirty);
+    assert(!memcmp(&m,&before,sizeof(m)));
+    ui.key(Key::Down,m,social,activity,1); assert(!ui.backSelected(m,social));
+    ui.key(enter,m,social,activity,2); assert(ui.backSelected(m,social));
+    ui.key(Key::Confirm,m,social,activity,3);
+    assert(!ui.backSelected(m,social) && !ui.clockApply && !memcmp(&m,&before,sizeof(m)));
+  }
+  {
+    Ui ui; ui.openMenu(MenuTab::Care); m.pet.poop=2;
+    ui.key(Key::Up,m,social,activity,0); ui.key(Key::Confirm,m,social,activity,1);
+    assert(ui.page==Page::Home && m.pet.poop==2 && activity.round==Round::None);
+    ui.openMenu(MenuTab::Other); ui.cursor=2;
+    ui.key(Key::Up,m,social,activity,2); ui.key(Key::Left,m,social,activity,3);
+    assert(ui.cursor==2 && ui.menu==MenuTab::Other && !ui.backSelected(m,social));
+    ui.key(Key::Down,m,social,activity,4); assert(ui.cursor==5);
+  }
+  {
+    Ui ui; ui.openName(m);
+    ui.key(Key::Up,m,social,activity,0); assert(ui.name.focus==NameFocus::Tabs);
+    ui.key(Key::Up,m,social,activity,1); assert(ui.name.focus==NameFocus::Text);
+    ui.key(Key::Up,m,social,activity,2); assert(ui.backSelected(m,social));
+    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Settings && !ui.dirty);
+    ui.clockRequired=true; ui.openClock(m); ui.clock.field=4;
+    ui.key(Key::Right,m,social,activity,4);
+    assert(!ui.hasBack(m,social) && ui.clock.field==0 && !ui.backSelected(m,social));
+  }
+  {
+    Ui ui; ui.key(Key::Up,m,social,activity,0); assert(ui.page==Page::Home);
+    RoomPose before=ui.roomMotion.pose(m.pet.stage,0);
+    ui.key(Key::Down,m,social,activity,1000);
+    assert(ui.page==Page::Status && !ui.hasBack(m,social) && ui.statusOffset(1000)==-92);
+    int previous=-92;
+    for(unsigned elapsed=0;elapsed<=260;++elapsed) {
+      int offset=ui.statusOffset(1000+elapsed); assert(offset>=previous && offset<=0); previous=offset;
+    }
+    assert(ui.statusSliding(1259) && !ui.statusSliding(1260) && ui.statusOffset(1260)==0);
+    RoomPose after=ui.roomMotion.pose(m.pet.stage,0); assert(before.x==after.x && before.y==after.y);
+    ui.key(Key::Confirm,m,social,activity,1300); assert(ui.page==Page::Status);
+    ui.key(Key::Up,m,social,activity,1400); assert(ui.page==Page::Home);
+    ui.openStatus(0xfffffff0u); assert(ui.statusOffset(0xfffffff0u)==-92 && ui.statusOffset(244)==0);
+  }
+  {
+    Ui ui; Button center; unsigned presses=0;
+    for(uint32_t ms=0;ms<3000;ms+=10) if(center.update(true,ms)) {
+      ++presses; ui.key(Key::Confirm,m,social,activity,ms);
+    }
+    assert(presses==1 && ui.page==Page::Menu); // holding never produces a Back action
+    center.update(false,3000); center.update(false,3030);
+    ui.key(Key::Up,m,social,activity,3040); assert(ui.backSelected(m,social));
+    for(uint32_t ms=3100;ms<6000;ms+=10) if(center.update(true,ms)) ui.key(Key::Confirm,m,social,activity,ms);
+    assert(ui.page==Page::Home); // the held confirm does not reopen the menu
+  }
+  {
+    Ui ui; Button center; DisplayIdle idle; idle.begin(0); idle.update(60000,false);
+    auto input=[&](bool down,uint32_t ms) {
+      bool press=center.update(down,ms);
+      bool allow=idle.update(ms,center.stable || center.raw);
+      if(allow && press) ui.key(Key::Confirm,m,social,activity,ms);
+    };
+    input(true,60010); input(true,60040); input(true,62000);
+    input(false,62010); input(false,62040); assert(ui.page==Page::Home && !idle.asleep);
+    input(true,63000); input(true,63030); assert(ui.page==Page::Menu);
+  }
+  std::puts("PASS: selectable Back buttons, status slide, immediate confirm and wake input safety");
+}

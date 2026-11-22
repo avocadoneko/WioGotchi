@@ -160,48 +160,6 @@ int main() {
     assert(!wrap.update(true,start+481,true)); // no burst after time wraps
   }
   {
-    PressButton center;
-    assert(center.update(true,0)==Press::None && center.update(false,10)==Press::None);
-    assert(center.update(false,40)==Press::None); // contact bounce is ignored
-    assert(center.update(true,100)==Press::None && center.update(true,130)==Press::None);
-    assert(center.update(false,200)==Press::None && center.update(false,230)==Press::Tap);
-    assert(center.update(false,500)==Press::None);
-    assert(center.update(true,1000)==Press::None && center.update(true,1030)==Press::None);
-    assert(center.update(true,1679)==Press::None && center.update(true,1680)==Press::Hold);
-    assert(center.update(true,3000)==Press::None); // a hold returns only one level
-    assert(center.update(false,3010)==Press::None && center.update(false,3040)==Press::None);
-    // Releasing just before the hold threshold still produces one tap.
-    assert(center.update(true,4000)==Press::None && center.update(true,4030)==Press::None);
-    assert(center.update(false,4679)==Press::None && center.update(false,4709)==Press::Tap);
-    PressButton wrap; uint32_t start=0xffffff00u;
-    assert(wrap.update(true,start)==Press::None && wrap.update(true,start+30)==Press::None);
-    assert(wrap.update(true,start+680)==Press::Hold);
-    assert(wrap.update(false,start+700)==Press::None && wrap.update(false,start+730)==Press::None);
-  }
-  {
-    Model m=baby(); Ui ui; Social social; Activity activity; PressButton center; DisplayIdle idle;
-    auto input=[&](bool down,uint32_t ms) {
-      Press press=center.update(down,ms);
-      if(!idle.update(ms,center.button.stable)) center.cancel();
-      else if(press!=Press::None) ui.key(press==Press::Hold ? Key::Back : Key::Confirm,m,social,activity,ms);
-    };
-    idle.begin(0); input(false,60000); assert(idle.asleep);
-    input(true,60010); input(true,60040); assert(!idle.asleep && ui.page==Page::Home);
-    input(true,61000); input(false,61010); input(false,61040);
-    assert(ui.page==Page::Home); // waking consumes the entire hold and release
-    input(true,62000); input(true,62030); assert(ui.page==Page::Home);
-    input(false,62100); input(false,62130); assert(ui.page==Page::Menu);
-    unsigned poop=m.pet.poop;
-    input(true,63000); input(true,63030); assert(ui.page==Page::Menu);
-    input(true,63700); assert(ui.page==Page::Home && m.pet.poop==poop && activity.round==Round::None);
-    input(false,63710); input(false,63740); assert(ui.page==Page::Home);
-    ui.openClock(m); input(true,64000); input(true,64030); input(true,64700);
-    input(false,64710); input(false,64740); assert(ui.page==Page::Settings && !ui.clockApply);
-    // A short wake-up press also stays out of the menu.
-    idle.begin(65000); input(false,125000); input(true,125010); input(true,125040);
-    input(false,125100); input(false,125130); assert(ui.page==Page::Settings);
-  }
-  {
     Model m=baby(); m.pet.food=9000; m.pet.joy=1000;
     int bond=m.pet.bond;
     assert(m.played(14999)==Result::Ok && m.pet.joy==1000 && m.pet.bond==bond && !m.pet.lastPlay && !m.pet.traits.plays);
@@ -400,7 +358,7 @@ int main() {
     }
     Ui ui; Social social; Activity activity; m.now=m.now/Day*Day+8*Hour;
     ui.roomMotion=room; RoomPose before=ui.roomMotion.pose(Stage::Baby,0);
-    ui.key(Key::Up,m,social,activity,120000); RoomPose after=ui.roomMotion.pose(Stage::Baby,0);
+    ui.key(Key::Down,m,social,activity,120000); RoomPose after=ui.roomMotion.pose(Stage::Baby,0);
     assert(ui.page==Page::Status && before.x==after.x && before.y==after.y && before.scale==after.scale);
   }
   {
@@ -440,9 +398,9 @@ int main() {
     for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) {
       ui.openMenu(tab);
       for(unsigned i=0;i<menuCount(m,tab);++i) {
-        ui.cursor=int(i); ui.key(Key::Up,m,s,a,0);
-        assert(ui.cursor==up[i]);
-        ui.cursor=int(i); ui.key(Key::Down,m,s,a,1);
+        ui.openMenu(tab); ui.cursor=int(i); ui.key(Key::Up,m,s,a,0);
+        assert(ui.cursor==up[i] && ui.backSelected(m,s)==(i<3));
+        ui.openMenu(tab); ui.cursor=int(i); ui.key(Key::Down,m,s,a,1);
         assert(ui.cursor==down[unsigned(tab)][i]);
         assert(ui.page==Page::Menu && a.round==Round::None && !ui.dirty);
       }
@@ -553,7 +511,7 @@ int main() {
     ui.key(Key::Up,m,s,a,2); ui.key(Key::Left,m,s,a,2); ui.key(Key::Left,m,s,a,2);
     assert(ui.name.focus==NameFocus::Tabs && ui.name.group==4 && !strcmp(ui.name.value,"a"));
     ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"a"));
-    ui.home(); ui.key(Key::Up,m,s,a,3); assert(ui.page==Page::Status);
+    ui.home(); ui.key(Key::Down,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Right,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Confirm,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
@@ -597,7 +555,7 @@ int main() {
   }
   {
     Model m=baby(); m.pet.poop=2; Ui ui; Social s; Activity a;
-    for(Key key:{Key::Back,Key::Left,Key::Right,Key::Down}) {
+    for(Key key:{Key::Back,Key::Left,Key::Right,Key::Up}) {
       assert(!ui.keyEnabled(key,s)); ui.key(key,m,s,a,0); assert(ui.page==Page::Home);
     }
     ui.key(Key::Confirm,m,s,a,0);
@@ -637,7 +595,7 @@ int main() {
     ui.cursor=int(menuCount(m,ui.menu))-1; ui.key(Key::Right,m,s,a,9);
     assert(ui.cursor==3 && ui.menu==MenuTab::Care);
     ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
-    ui.key(Key::Up,m,s,a,10); assert(ui.page==Page::Status);
+    ui.key(Key::Down,m,s,a,10); assert(ui.page==Page::Status);
     ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
     m.pet.stage=Stage::Angel; ui.openMenu(MenuTab::Other);
     assert(menuCount(m,ui.menu)==6);
@@ -777,7 +735,7 @@ int main() {
     for(bool guest:{false,true}) {
       Model m=baby(); Social visiting; visiting.enabled=true; visiting.phase=VisitPhase::Visiting; visiting.guest=guest;
       Activity none; Ui ui; ui.page=Page::Visit;
-      for(Key key:{Key::Up,Key::Down,Key::Left,Key::Right}) {
+      for(Key key:{Key::Right}) {
         assert(!ui.keyEnabled(key,visiting));
         ui.key(key,m,visiting,none,0); assert(ui.page==Page::Visit && ui.intent==Intent::None);
       }
@@ -1079,7 +1037,7 @@ int main() {
     Ui ui; Social social; Activity activity; ui.page=Page::Settings; ui.cursor=SettingsCount;
     uint32_t random=owner.randomState; Pet original=owner.pet;
     ui.key(Key::Confirm,owner,social,activity,0); assert(ui.page==Page::Admin && ui.admin.view==AdminView::Scores);
-    ui.key(Key::Up,owner,social,activity,1); assert(ui.admin.view==AdminView::Forecast);
+    ui.key(Key::Down,owner,social,activity,1); ui.key(Key::Down,owner,social,activity,1); assert(ui.admin.view==AdminView::Forecast);
     for(unsigned i=0;i<ForecastActions;++i) { ui.key(Key::Confirm,owner,social,activity,2+i); }
     ui.key(Key::Up,owner,social,activity,20); assert(ui.admin.view==AdminView::Records);
     ui.key(Key::Confirm,owner,social,activity,21); assert(ui.admin.recordPage==1);

@@ -44,23 +44,28 @@ template<class C> void text(C& c,const char* value,int x,int y,uint16_t color=In
   }
 }
 template<class C> void title(C& c,const char* label) { c.fillRect(0,0,320,28,Blue); text(c,label,12,6,White); }
-template<class C> void controls(SceneCanvas<C>& scene,const char* back="もどる",const char* confirm="きめる") {
-  C& c=scene.canvas;
-  c.fillRect(0,0,320,28,Paper);
-  if(confirm && *confirm) {
-    c.fillCircle(15,14,8,Ink); c.fillCircle(15,14,6,Panel); c.fillCircle(15,14,3,Ink);
-    text(c,confirm,31,6);
-  }
-  if(back && *back) {
-    c.fillCircle(170,14,8,Ink); c.fillCircle(170,14,6,Panel);
-    c.fillRect(169,9,2,6,Ink); c.fillRect(170,13,4,2,Ink);
-    text(c,"ながく",184,6); text(c,back,234,6);
-  }
+template<class C> void rightHint(C& c,const char* label) {
+  text(c,label,312-textWidth(label),6);
 }
 template<class C> void roomControls(SceneCanvas<C>& scene,bool farewell=false) {
-  controls(scene,nullptr,farewell ? "みおくる" : "メニュー");
-  if(!farewell) text(scene.canvas,"↑ ようす",166,6);
+  scene.canvas.fillRect(0,0,320,28,Paper);
+  if(!farewell) rightHint(scene.canvas,"↓ ようす");
 }
+template<class C> void backButton(C& c,bool selected) {
+  c.fillRoundRect(242,2,70,23,4,selected ? Blue : Panel);
+  text(c,"もどる",256,6,selected ? White : Ink);
+}
+template<class C> struct StatusCanvas {
+  C& canvas; int offset;
+  StatusCanvas(C& target,int y):canvas(target),offset(y) {}
+  void drawPixel(int x,int y,uint16_t color) {
+    y+=offset; if(y>=0 && y<92) canvas.drawPixel(x,y,color);
+  }
+  void fillRect(int x,int y,int w,int h,uint16_t color) {
+    y+=offset; int end=y+h; if(y<0) y=0; if(end>92) end=92;
+    if(end>y) canvas.fillRect(x,y,w,end-y,color);
+  }
+};
 template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int size,bool filled) {
   const DotIcon& image=dotIcons[unsigned(illustration)];
   for(unsigned i=0;i<image.count;++i) {

@@ -102,10 +102,6 @@ template<class C> void scoreHud(C& c,unsigned score,unsigned best,float age,uint
   if(frame%70<20) c.fillRect(230,14,2,2,Gold);
 }
 
-template<class C> void buttons(SceneCanvas<C>& c,bool again) {
-  controls(c,"もどる",again ? "もういちど" : nullptr);
-}
-
 template<class C> void popper(C& c,int x,int y,bool right,float age) {
   auto px=[&](int value) { return x+(right ? -value : value); };
   c.fillTriangle(px(-13),y+26,px(-6),y,px(10),y+11,Ink);
@@ -179,7 +175,7 @@ template<class C> void playMenu(C& canvas,const Model& m,unsigned selected) {
       text(c,"もじあつめ",center-textWidth("もじあつめ")/2,186);
     }
   }
-  controls(c,"もどる","きめる");
+
 }
 template<class C> void game(C& c,const Model& m,const Activity& activity,uint32_t frame,uint32_t ms) {
   const LetterCatch& state=activity.letters;
@@ -210,7 +206,7 @@ template<class C> void game(C& c,const Model& m,const Activity& activity,uint32_
     text(c,number,148,95,Ink,320,3);
   }
   if(ended) result(c,state.score,age,activity.catchRecord);
-  buttons(c,ended);
+
 }
 }
 }

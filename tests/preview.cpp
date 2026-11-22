@@ -12,7 +12,7 @@ struct FloorCanvas:Canvas {
 };
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
-  for(const char* label:{"メニュー","ようす","きめる","ながく","けす","↑↓ きりかえ  ←→ すがた"}) {
+  for(const char* label:{"メニュー","ようす","きめる","もどる","けす","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた"}) {
     const uint8_t* p=reinterpret_cast<const uint8_t*>(label);
     while(*p) {
       uint32_t cp=nextCodepoint(p); bool found=false;
@@ -21,6 +21,35 @@ int main(int argc,char** argv) {
     }
   }
   Canvas canvas; Model m; m.begin(20000*Day+12*Hour,1234,1); m.settings.configured=1;
+  {
+    Social social; Activity activity;
+    for(unsigned page=0;page<=unsigned(Page::Games);++page) {
+      Ui view; view.page=Page(page); view.prologue=1;
+      render(canvas,m,view,social,activity,1000);
+      for(int y=0;y<28;++y) for(int x=0;x<240;++x)
+        assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
+    }
+    Ui view; view.openMenu(MenuTab::Care);
+    render(canvas,m,view,social,activity,1000);
+    assert(canvas.pixels[14][244]==Canvas::displayColor(Panel));
+    view.key(Key::Up,m,social,activity,1000);
+    render(canvas,m,view,social,activity,1000);
+    assert(canvas.pixels[14][244]==Canvas::displayColor(Blue));
+    canvas.save((root+"-menu-back.ppm").c_str());
+    view.home(); Canvas room;
+    render(room,m,view,social,activity,1000);
+    view.key(Key::Down,m,social,activity,1000);
+    render(canvas,m,view,social,activity,1000);
+    for(int y=28;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==room.pixels[y][x]);
+    for(unsigned frame=0;frame<=10;++frame) {
+      render(canvas,m,view,social,activity,1000+frame*33);
+      canvas.save((root+"-status-slide-"+std::to_string(frame)+".ppm").c_str());
+      for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==room.pixels[y][x]);
+    }
+    FloorCanvas bounded; StatusCanvas<FloorCanvas> sliding(bounded,-46);
+    sliding.fillRect(0,0,320,90,Panel); sliding.fillRect(0,89,320,3,Blue);
+    statusIcon(sliding,Illustration::Meal,12,19,2);
+  }
   {
     Model player; player.begin(clockTimestamp(2026,11,18,12),1234,1); player.settings.configured=1;
     player.pet.stage=Stage::Adult; player.pet.form=Form::Happy; player.catchBest=9;
@@ -407,7 +436,7 @@ int main(int argc,char** argv) {
     guest.pet.stage=Stage::Baby; host.pet.stage=Stage::Adult; host.pet.form=Form::Osha; host.pet.color=2;
     Social visit; visit.phase=VisitPhase::Visiting; visit.guest=true; visit.peer=Social::profile(host);
     render(canvas,guest,ui,visit,activity,1000); canvas.save((root+"-visit-guest.ppm").c_str());
-    for(int y=0;y<28;++y) for(int x=160;x<320;++x)
+    for(int y=0;y<28;++y) for(int x=0;x<320;++x)
       assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     Canvas empty; SceneCanvas<Canvas> emptyScene(empty);
     room(emptyScene,guest,roomPcMode(guest,visit),ui.frame);

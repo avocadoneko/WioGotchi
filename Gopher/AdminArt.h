@@ -6,13 +6,13 @@ template<class C> void adminChance(C& c,unsigned basisPoints,int x,int y,uint16_
   char value[16]; snprintf(value,sizeof(value),"%u.%02u%%",basisPoints/100,basisPoints%100);
   text(c,value,x,y,color);
 }
-template<class C> void adminScores(C& c,const Model& model,const AdminState& state) {
+template<class C> void adminScores(C& c,const Model& model,const AdminState& state,bool focused=true) {
   const EvolutionScores scores=evolutionScores(model.pet,model.friendCount);
   title(c,model.pet.stage==Stage::Adult ? "かんり しんかずみの しさん" : "かんり いまのきろくで しんか");
   text(c,"すがた",8,33); text(c,"てん",199,33); text(c,"かくりつ",248,33);
   for(unsigned form=0;form<8;++form) {
     int y=53+int(form)*17;
-    if(form==state.form) c.fillRoundRect(3,y-1,314,17,3,Selected);
+    if(focused && form==state.form) c.fillRoundRect(3,y-1,314,17,3,Selected);
     uint16_t color=form==state.form || form==7 || scores.weights[form] ? Ink : rgb(104,123,145);
     text(c,formName(Form(form)),8,y,color,171);
     char value[20];
@@ -22,7 +22,7 @@ template<class C> void adminScores(C& c,const Model& model,const AdminState& sta
     adminChance(c,scores.chance(form),250,y,color);
   }
   text(c,"↑↓ きりかえ  ←→ すがた",8,194);
-  controls(c,"もどる","きろく");
+
 }
 template<class C> void adminRecords(C& c,const Model& model,const AdminState& state) {
   const Pet& p=model.pet; const Tendencies& t=p.traits;
@@ -66,7 +66,7 @@ template<class C> void adminRecords(C& c,const Model& model,const AdminState& st
     row(7,"ゆうこうな かいすうを きろく");
   }
   text(c,"↑↓ きりかえ  ←→ きろく",8,194);
-  controls(c,"もどる","つぎ");
+
 }
 template<class C> void adminForecast(C& c,const Model& model,const AdminState& state) {
   title(c,"もしも きろくを ふやすと");
@@ -87,10 +87,10 @@ template<class C> void adminForecast(C& c,const Model& model,const AdminState& s
     text(c,value,244-textWidth(value),y,Ink,251); adminChance(c,projected.scores.chance(state.form),250,y);
   }
   text(c,"↑↓ きりかえ  ←→ すがた",8,194);
-  controls(c,"もどる","おせわ");
+
 }
-template<class C> void adminScreen(C& c,const Model& model,const AdminState& state) {
-  if(state.view==AdminView::Scores) adminScores(c,model,state);
+template<class C> void adminScreen(C& c,const Model& model,const AdminState& state,bool focused=true) {
+  if(state.view==AdminView::Scores) adminScores(c,model,state,focused);
   else if(state.view==AdminView::Records) adminRecords(c,model,state);
   else adminForecast(c,model,state);
 }

@@ -22,7 +22,7 @@ int main() {
   roomControls(night); sleeping.save("build/room-concept-adult-sleep.ppm");
   Canvas away; SceneCanvas<Canvas> travelling(away);
   room_concept::room(travelling,12,30,room_concept::PcMode::Away); room_concept::awayNote(travelling);
-  controls(travelling,nullptr,"メニュー"); away.save("build/room-concept-away.ppm");
+   away.save("build/room-concept-away.ppm");
   const room_concept::PcMode modes[]={room_concept::PcMode::Coding,room_concept::PcMode::Sleeping,room_concept::PcMode::Away};
   for(unsigned mode=0;mode<3;++mode) for(unsigned frame=0;frame<72;++frame) {
     Canvas monitor; SceneCanvas<Canvas> pc(monitor);
