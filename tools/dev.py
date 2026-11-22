@@ -49,10 +49,11 @@ def dependencies():
 
 
 def test(compiler):
-    binary = BUILD / "gopher-test"
-    run([compiler, "-std=c++11", "-Wall", "-Wextra", "-Werror",
-         "-fsanitize=address,undefined", "tests/gopher_test.cpp", "-o", binary])
-    run([binary])
+    for name in ("orientation", "gopher"):
+        binary = BUILD / (name + "-test")
+        run([compiler, "-std=c++11", "-Wall", "-Wextra", "-Werror",
+             "-fsanitize=address,undefined", "tests/" + name + "_test.cpp", "-o", binary])
+        run([binary])
 
 
 def preview(compiler, font):
