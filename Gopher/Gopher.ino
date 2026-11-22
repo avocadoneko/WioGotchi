@@ -365,7 +365,9 @@ void loop() {
   uint32_t ms=millis();
   audio.enabled=model.settings.sound; audio.update(ms);
   if(!audio.enabled) audio.stop();
+  if(ui.finishStatus(ms)) frameAt=ms-80;
   input(ms);
+  if(activity.locksOrientation()) orientation.hold();
   if(ui.clockApply) {
     uint32_t target=ui.clock.timestamp(); model.setClock(target,activeTimings()); gameClock.set(target);
     ui.clockApply=ui.clockRequired=false; ui.dirty=true; ui.sensors.motion.minute();
@@ -376,7 +378,7 @@ void loop() {
       float x,y,z;
       if(accelerometer.sample(x,y,z)) {
         bool wasTurning=orientation.turning;
-        orientation.sample(x,y,z,ms);
+        orientation.sample(x,y,z,ms,activity.locksOrientation());
         if(!wasTurning && orientation.turning) rotationActivityAt=ms;
         bool measuring=!activity.game() && !activity.debugging();
         bool growing=!ui.clockRequired && model.alive() && !model.sleeping() && social.phase!=VisitPhase::Visiting;
@@ -407,7 +409,7 @@ void loop() {
   if(orientation.finish(ms,idle.asleep)) {
     lcd.setRotation(orientation.lcdRotation()); activity.center=-activity.center; frameAt=ms-80;
   }
-  if(elapsed(ms,frameAt,orientation.turning || ui.statusSliding(ms) ? 33 : 80)) {
+  if(elapsed(ms,frameAt,orientation.turning || ui.statusSliding(ms) || ui.menuSliding(ms) ? 33 : 80)) {
     frameAt=ms; ++ui.frame; updateRoomMotion(ms); if(!idle.asleep) present(ms);
   }
   diagnostics(); delay(2);

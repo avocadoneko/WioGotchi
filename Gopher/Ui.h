@@ -40,8 +40,11 @@ inline const char* menuName(unsigned n,const Social& social) {
 struct Ui {
   Page page=Page::Home;
   Page focusPage=Page::Home;
-  bool backFocused=false,statusOpening=false;
+  bool backFocused=false,statusOpening=false,statusClosing=false,menuAnimating=false;
   uint32_t statusAt=0;
+  uint32_t menuAt=0;
+  int statusFrom=0,menuDirection=1,previousCursor=0;
+  MenuTab previousMenu=MenuTab::Care;
   MenuTab menu=MenuTab::Care;
   int cursor=0, field=0, memory=0;
   uint32_t frame=0, toastAt=0;
@@ -66,13 +69,32 @@ struct Ui {
   unsigned prologue=0;
   bool go=true;
   void focusContent() { focusPage=page; backFocused=false; }
-  void home() { page=Page::Home; cursor=0; statusOpening=false; focusContent(); }
-  void openStatus(uint32_t ms) { page=Page::Status; statusAt=ms; statusOpening=true; focusContent(); }
-  bool statusSliding(uint32_t ms) const { return page==Page::Status && statusOpening && !elapsed(ms,statusAt,260); }
+  void home() { page=Page::Home; cursor=0; statusOpening=statusClosing=menuAnimating=false; focusContent(); }
+  void openStatus(uint32_t ms) { page=Page::Status; statusAt=ms; statusOpening=true; statusClosing=false; focusContent(); }
+  bool statusSliding(uint32_t ms) const { return page==Page::Status && (statusOpening || statusClosing) && !elapsed(ms,statusAt,260); }
   int statusOffset(uint32_t ms) const {
+    if(statusClosing) {
+      float progress=fminf(1,float(uint32_t(ms-statusAt))/260);
+      return statusFrom-int((92+statusFrom)*progress*progress*progress+.5f);
+    }
     if(!statusSliding(ms)) return 0;
     float remaining=1-float(uint32_t(ms-statusAt))/260;
     return -int(92*remaining*remaining*remaining+.5f);
+  }
+  void closeStatus(uint32_t ms) {
+    if(statusClosing) return;
+    statusFrom=statusOffset(ms); statusAt=ms; statusClosing=true; statusOpening=false;
+  }
+  bool finishStatus(uint32_t ms) {
+    if(page!=Page::Status || !statusClosing || !elapsed(ms,statusAt,260)) return false;
+    home(); return true;
+  }
+  bool menuSliding(uint32_t ms) const { return page==Page::Menu && menuAnimating && !elapsed(ms,menuAt,260); }
+  int menuOffset(uint32_t ms) const {
+    if(!menuSliding(ms)) return 0;
+    float progress=float(uint32_t(ms-menuAt))/260;
+    float eased=progress*progress*(3-2*progress);
+    return menuDirection*int(320*(1-eased)+.5f);
   }
   void syncVisit(const Social& social) {
     if(social.phase==VisitPhase::Visiting && page==Page::Home) page=Page::Visit;
@@ -80,7 +102,7 @@ struct Ui {
   }
   void openMenu(MenuTab tab) {
     if(page!=Page::Menu || menu!=tab) cursor=0;
-    menu=tab; page=Page::Menu; focusContent();
+    menu=tab; page=Page::Menu; menuAnimating=false; focusContent();
   }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; focusContent(); }
@@ -200,7 +222,7 @@ struct Ui {
       return;
     }
     if(page==Page::Status) {
-      if(key==Key::Up || key==Key::Back) home();
+      if(key==Key::Up || key==Key::Back) closeStatus(ms);
       return;
     }
     if(page==Page::Menu) {
@@ -368,7 +390,10 @@ struct Ui {
         int column=cursor%int(MenuColumns),row=cursor/int(MenuColumns);
         int next=column+direction;
         if(next<0 || next>=int(MenuColumns)) {
-          if(social.phase!=VisitPhase::Visiting) menu=menu==MenuTab::Care ? MenuTab::Other : MenuTab::Care;
+          if(social.phase!=VisitPhase::Visiting) {
+            previousMenu=menu; previousCursor=cursor; menuDirection=direction; menuAt=ms; menuAnimating=true;
+            menu=menu==MenuTab::Care ? MenuTab::Other : MenuTab::Care;
+          }
           next=(next+int(MenuColumns))%int(MenuColumns);
         }
         cursor=row*int(MenuColumns)+next;

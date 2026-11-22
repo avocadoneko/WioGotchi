@@ -66,6 +66,35 @@ template<class C> struct StatusCanvas {
     if(end>y) canvas.fillRect(x,y,w,end-y,color);
   }
 };
+template<class C> struct MenuCanvas {
+  C& canvas; int offset;
+  MenuCanvas(C& target,int x):canvas(target),offset(x) {}
+  void drawPixel(int x,int y,uint16_t color) {
+    x+=offset; if(x>=0 && x<320 && y>=0 && y<196) canvas.drawPixel(x,y,color);
+  }
+  void fillRect(int x,int y,int w,int h,uint16_t color) {
+    x+=offset; int right=x+w,bottom=y+h;
+    if(x<0) x=0; if(right>320) right=320;
+    if(y<0) y=0; if(bottom>196) bottom=196;
+    if(right>x && bottom>y) canvas.fillRect(x,y,right-x,bottom-y,color);
+  }
+  void fillCircle(int x,int y,int r,uint16_t color) {
+    if(x+offset-r>=0 && x+offset+r<320 && y-r>=0 && y+r<196) {
+      canvas.fillCircle(x+offset,y,r,color); return;
+    }
+    for(int dy=-r;dy<=r;++dy) for(int dx=-r;dx<=r;++dx)
+      if(dx*dx+dy*dy<=r*r) drawPixel(x+dx,y+dy,color);
+  }
+  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) {
+    if(x+offset>=320 || x+offset+w<=0 || y>=196 || y+h<=0) return;
+    if(x+offset>=0 && x+offset+w<=320 && y>=0 && y+h<=196) {
+      canvas.fillRoundRect(x+offset,y,w,h,r,color); return;
+    }
+    fillRect(x+r,y,w-2*r,h,color); fillRect(x,y+r,w,h-2*r,color);
+    const int xs[]={x+r,x+w-r-1},ys[]={y+r,y+h-r-1};
+    for(int cy:ys) for(int cx:xs) fillCircle(cx,cy,r,color);
+  }
+};
 template<class C> void dotPicture(C& c,Illustration illustration,int x,int y,int size,bool filled) {
   const DotIcon& image=dotIcons[unsigned(illustration)];
   for(unsigned i=0;i<image.count;++i) {

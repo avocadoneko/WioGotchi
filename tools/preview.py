@@ -36,8 +36,10 @@ sheet([("room","へや"),("menu-back","もどる"),("name-setup","なまえ"),
       3, 2, "docs/gopher-controls.png")
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")
-status_frames=[screenshot("status-slide-"+str(i)).resize((640,480),Image.Resampling.NEAREST) for i in range(11)]
-status_frames[0].save(ROOT/"docs/gopher-status-slide.gif",save_all=True,append_images=status_frames[1:],duration=[33]*10+[800],loop=0)
+status_frames=[screenshot(prefix+str(i)).resize((640,480),Image.Resampling.NEAREST) for prefix in ["status-slide-","status-close-"] for i in range(11)]
+status_frames[0].save(ROOT/"docs/gopher-status-slide.gif",save_all=True,append_images=status_frames[1:],duration=([33]*10+[600])*2,loop=0)
+menu_frames=[screenshot("menu-slide-"+direction+"-"+str(i)).resize((640,480),Image.Resampling.NEAREST) for direction in ["right","left"] for i in range(11)]
+menu_frames[0].save(ROOT/"docs/gopher-menu-slide.gif",save_all=True,append_images=menu_frames[1:],duration=([33]*10+[600])*2,loop=0)
 if args.controls_only:
     print("Rendered overview and joystick controls")
     raise SystemExit(0)

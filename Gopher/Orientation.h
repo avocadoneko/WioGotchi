@@ -11,7 +11,9 @@ struct Orientation {
   uint32_t candidateAt=0, sampledAt=0, started=0;
 
   void resetCandidate() { tracking=false; }
-  void sample(float x,float y,float z,uint32_t now) {
+  void hold() { resetCandidate(); turning=false; target=inverted; }
+  void sample(float x,float y,float z,uint32_t now,bool locked=false) {
+    if(locked) { hold(); return; }
     if(turning) { resetCandidate(); return; }
     float magnitude=x*x+y*y+z*z;
     if(!isfinite(magnitude) || magnitude<0.64f || magnitude>1.44f) { resetCandidate(); return; }

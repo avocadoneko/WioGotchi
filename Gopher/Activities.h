@@ -111,6 +111,7 @@ struct Activity {
   bool catchActive() const { return catching() && round!=Round::CatchResult; }
   bool game() const { return round==Round::Balance || round==Round::BalanceCountdown || catching(); }
   bool debugging() const { return round==Round::Debug || round==Round::DebugCountdown; }
+  bool locksOrientation() const { return game() || debugging() || round==Round::Result; }
   bool counting() const { return round==Round::BalanceCountdown || round==Round::DebugCountdown || round==Round::CatchCountdown; }
 };
 }

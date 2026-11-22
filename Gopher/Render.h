@@ -162,6 +162,15 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     bug(c,flyX-16,flyY-16,2,ui.frame+i*3);
   }
 }
+template<class C> void menuGrid(C& c,const Model& m,const Social& social,MenuTab tab,int cursor,bool focused) {
+  unsigned count=menuCount(m,tab);
+  for(unsigned j=0;j<count;++j) {
+    unsigned item=menuItem(j,tab,hasFarewell(m),adminEnabled(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
+    c.fillRoundRect(x,y,96,82,6,focused && int(j)==cursor ? Selected : Panel);
+    const char* label=menuName(item,social);
+    icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
+  }
+}
 template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   c.fillRect(0,0,320,240,Paper);
   bool contentFocused=!ui.backSelected(m,social);
@@ -259,18 +268,20 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
 
     }
   } else if(ui.page==Page::Menu) {
-    unsigned count=menuCount(m,ui.menu);
-    for(unsigned j=0;j<count;++j) {
-      unsigned item=menuItem(j,ui.menu,hasFarewell(m),adminEnabled(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
-      bool selected=contentFocused && int(j)==ui.cursor;
-      c.fillRoundRect(x,y,96,82,6,selected ? Selected : Panel);
-      const char* label=menuName(item,social);
-      icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
-    }
+    if(ui.menuSliding(ms)) {
+      int offset=ui.menuOffset(ms);
+      MenuCanvas<SceneCanvas<C>> previous(c,offset-ui.menuDirection*320),next(c,offset);
+      menuGrid(previous,m,social,ui.previousMenu,ui.previousCursor,contentFocused);
+      menuGrid(next,m,social,ui.menu,ui.cursor,contentFocused);
+    } else menuGrid(c,m,social,ui.menu,ui.cursor,contentFocused);
     const char* section=ui.menu==MenuTab::Care ? "おせわ" : "そのた";
     if(social.phase==VisitPhase::Visiting) snprintf(buf,sizeof(buf),"%s",section);
     else snprintf(buf,sizeof(buf),"%s  %u/2",section,ui.menu==MenuTab::Care ? 1 : 2);
     text(c,buf,(320-textWidth(buf))/2,197);
+    if(social.phase!=VisitPhase::Visiting) {
+      c.fillTriangle(15,204,22,197,22,211,Ink);
+      c.fillTriangle(305,204,298,197,298,211,Ink);
+    }
 
   } else if(ui.page==Page::Souvenirs) {
     souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem,contentFocused);

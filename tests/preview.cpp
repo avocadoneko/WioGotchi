@@ -46,9 +46,27 @@ int main(int argc,char** argv) {
       canvas.save((root+"-status-slide-"+std::to_string(frame)+".ppm").c_str());
       for(int y=120;y<240;++y) for(int x=0;x<320;++x) assert(canvas.pixels[y][x]==room.pixels[y][x]);
     }
+    view.key(Key::Up,m,social,activity,1500);
+    for(unsigned frame=0;frame<=10;++frame) {
+      view.finishStatus(1500+frame*33);
+      render(canvas,m,view,social,activity,1500+frame*33);
+      canvas.save((root+"-status-close-"+std::to_string(frame)+".ppm").c_str());
+    }
+    for(bool left:{false,true}) {
+      view.openMenu(left ? MenuTab::Other : MenuTab::Care); view.cursor=left ? 0 : 2;
+      view.key(left ? Key::Left : Key::Right,m,social,activity,2000);
+      for(unsigned frame=0;frame<=10;++frame) {
+        render(canvas,m,view,social,activity,2000+frame*33);
+        canvas.save((root+"-menu-slide-"+(left ? "left-" : "right-")+std::to_string(frame)+".ppm").c_str());
+      }
+    }
     FloorCanvas bounded; StatusCanvas<FloorCanvas> sliding(bounded,-46);
     sliding.fillRect(0,0,320,90,Panel); sliding.fillRect(0,89,320,3,Blue);
     statusIcon(sliding,Illustration::Meal,12,19,2);
+    for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) for(int offset=-320;offset<=320;offset+=20) {
+      MenuCanvas<FloorCanvas> moving(bounded,offset);
+      menuGrid(moving,m,social,tab,0,true);
+    }
   }
   {
     Model player; player.begin(clockTimestamp(2026,11,18,12),1234,1); player.settings.configured=1;

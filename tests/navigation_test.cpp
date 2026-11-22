@@ -58,8 +58,31 @@ int main() {
     assert(ui.statusSliding(1259) && !ui.statusSliding(1260) && ui.statusOffset(1260)==0);
     RoomPose after=ui.roomMotion.pose(m.pet.stage,0); assert(before.x==after.x && before.y==after.y);
     ui.key(Key::Confirm,m,social,activity,1300); assert(ui.page==Page::Status);
-    ui.key(Key::Up,m,social,activity,1400); assert(ui.page==Page::Home);
+    ui.key(Key::Up,m,social,activity,1400); assert(ui.page==Page::Status && ui.statusClosing);
+    assert(ui.statusOffset(1400)==0 && ui.statusSliding(1659));
+    assert(!ui.finishStatus(1659) && ui.statusOffset(1660)==-92);
+    assert(ui.finishStatus(1660) && ui.page==Page::Home);
+    ui.openStatus(2000); int partial=ui.statusOffset(2040);
+    ui.key(Key::Up,m,social,activity,2040); assert(ui.statusOffset(2040)==partial);
+    assert(ui.finishStatus(2300));
     ui.openStatus(0xfffffff0u); assert(ui.statusOffset(0xfffffff0u)==-92 && ui.statusOffset(244)==0);
+  }
+  {
+    Ui ui; ui.openMenu(MenuTab::Care); ui.cursor=5;
+    Model before=m;
+    ui.key(Key::Right,m,social,activity,1000);
+    assert(ui.menu==MenuTab::Other && ui.cursor==3 && ui.previousMenu==MenuTab::Care && ui.previousCursor==5);
+    assert(ui.menuSliding(1000) && ui.menuOffset(1000)==320);
+    int previous=320;
+    for(unsigned dt=0;dt<=260;++dt) {
+      int offset=ui.menuOffset(1000+dt); assert(offset<=previous && offset>=0); previous=offset;
+    }
+    assert(!ui.menuSliding(1260) && !memcmp(&m,&before,sizeof(m)));
+    ui.key(Key::Left,m,social,activity,2000);
+    assert(ui.menu==MenuTab::Care && ui.cursor==5 && ui.menuOffset(2000)==-320 && ui.menuOffset(2260)==0);
+    social.phase=VisitPhase::Visiting; ui.openMenu(MenuTab::Other); ui.cursor=0;
+    ui.key(Key::Left,m,social,activity,3000); assert(ui.menu==MenuTab::Other && !ui.menuSliding(3000));
+    social.phase=VisitPhase::Idle;
   }
   {
     Ui ui; Button center; unsigned presses=0;

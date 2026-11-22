@@ -514,7 +514,7 @@ int main() {
     ui.home(); ui.key(Key::Down,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Right,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Confirm,m,s,a,3); assert(ui.page==Page::Status);
-    ui.key(Key::Back,m,s,a,4); assert(ui.page==Page::Home);
+    ui.key(Key::Back,m,s,a,4); ui.finishStatus(264); assert(ui.page==Page::Home);
     ui.key(Key::Confirm,m,s,a,5); assert(ui.page==Page::Menu && ui.menu==MenuTab::Care);
     ui.key(Key::Left,m,s,a,5); assert(ui.menu==MenuTab::Other && ui.cursor==2);
     assert(menuItem(menuCount(m,ui.menu)-1,ui.menu,hasFarewell(m))==CreditsItem);
@@ -596,7 +596,7 @@ int main() {
     assert(ui.cursor==3 && ui.menu==MenuTab::Care);
     ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
     ui.key(Key::Down,m,s,a,10); assert(ui.page==Page::Status);
-    ui.key(Key::Back,m,s,a,10); assert(ui.page==Page::Home);
+    ui.key(Key::Back,m,s,a,10); ui.finishStatus(270); assert(ui.page==Page::Home);
     m.pet.stage=Stage::Angel; ui.openMenu(MenuTab::Other);
     assert(menuCount(m,ui.menu)==6);
     ui.home(); ui.key(Key::Confirm,m,s,a,12);

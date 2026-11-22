@@ -1,6 +1,7 @@
 #include "../Gopher/Orientation.h"
 #include "../Gopher/RotationAnimation.h"
 #include "../Gopher/Input.h"
+#include "../Gopher/Activities.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -63,6 +64,25 @@ int main() {
   Orientation wrap;
   pose(wrap,-1,0,0,0xffffff00u); assert(wrap.turning);
   assert(!wrap.finish(wrap.started+599) && wrap.finish(wrap.started+600));
+  for(Round round:{Round::BalanceCountdown,Round::Balance,Round::DebugCountdown,Round::Debug,
+      Round::Result,Round::CatchCountdown,Round::Catch,Round::CatchResult}) {
+    Activity activity; activity.start(round,0); assert(activity.locksOrientation());
+    for(bool inverted:{false,true}) {
+      Orientation fixed; fixed.inverted=inverted;
+      for(uint32_t ms=0;ms<=3000;ms+=40) {
+        fixed.sample(inverted ? 1 : -1,0,0,ms,activity.locksOrientation());
+        assert(!fixed.turning && fixed.inverted==inverted && !fixed.finish(ms));
+      }
+      fixed.sample(inverted ? 1 : -1,0,0,3040);
+      assert(!fixed.turning); // leaving a game requires a fresh orientation dwell
+      for(uint32_t ms=3080;ms<=3360;ms+=40) fixed.sample(inverted ? 1 : -1,0,0,ms);
+      assert(fixed.turning);
+      fixed.hold(); assert(!fixed.turning && fixed.inverted==inverted);
+    }
+  }
+  for(Round round:{Round::None,Round::Pet,Round::Feed,Round::Snack,Round::Clean,Round::Refuse,Round::Evolution}) {
+    Activity activity; activity.start(round,0); assert(!activity.locksOrientation());
+  }
 
   std::vector<uint8_t> source(320*240),output(320*240,255);
   for(int y=0;y<240;++y) for(int x=0;x<320;++x) source[y*320+x]=uint8_t(1+(x+y*7)%255);
