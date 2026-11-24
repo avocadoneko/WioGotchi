@@ -1,0 +1,43 @@
+WioGotchi BLE試遊版の表記
+
+ゲーム制作: avocadoneko
+このパッケージはWio Terminalでの試遊・通信確認用です。
+第三者のコード・素材には、それぞれのライセンスと利用条件が適用されます。
+
+Go Gopher
+
+The Go gopher was designed by Renée French.
+Original: https://go.dev/blog/gopher
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+このゲームでは原作をもとに、ドット絵化、色・衣装・姿の変更とアニメーションを
+加えています。原作者やGoプロジェクトによる公式作品・推奨作品ではありません。
+
+DOT ILLUST
+
+ドット絵素材: nko / DOT ILLUST
+https://dot-illust.net/
+利用規約: https://dot-illust.net/terms/
+ゲームの構成データとして組み込んでいます。
+DOT ILLUSTの素材をゲームから独立した素材として再配布・販売することは禁止です。
+この条件はDOT ILLUSTの素材についてのもので、CC BYや各コードライセンスに
+基づく権利を制限するものではありません。
+
+Font
+
+M PLUS Rounded 1c Mediumから、必要な文字をビットマップ化しています。
+Copyright 2016 The Rounded M+ Project Authors.
+License: SIL Open Font License 1.1
+全文: FONT-LICENSE.txt
+
+Software
+
+Seeed SAMD Boards 1.8.6のArduino core、SPI、WireにはLGPL 2.1以降のコードを含みます。
+LGPLの全文はlicenses/LGPL-2.1.txt、ソースと再リンク用オブジェクトは
+developer-materials.zipに同梱します。これらのライブラリを変更して再リンクし、
+その変更をデバッグするためのリバースエンジニアリングを妨げる条件は設けません。
+
+Seeed Arduino rpcBLE 1.0.0 / rpcUnified 2.1.4 / RTC 2.0.0 / FS 2.1.5 /
+SFUD 2.0.2、Seeed Arduino LCD、Seeed Arduino FreeRTOS、Adafruit ZeroDMA、
+Adafruit TinyUSBなどの著作権・ライセンス文書をlicensesに同梱しています。
+個別ファイルの追加の表記はdeveloper-materials.zip内の原本に保持しています。

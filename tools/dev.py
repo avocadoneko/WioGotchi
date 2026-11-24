@@ -54,6 +54,7 @@ def test(compiler):
         run([compiler, "-std=c++11", "-Wall", "-Wextra", "-Werror",
              "-fsanitize=address,undefined", "tests/" + name + "_test.cpp", "-o", binary])
         run([binary])
+    run([sys.executable, ROOT / "tests/package_ble_trial_test.py"])
 
 
 def preview(compiler, font):
