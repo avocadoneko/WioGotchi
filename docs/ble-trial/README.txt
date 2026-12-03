@@ -1,4 +1,4 @@
-WioGotchi BLE試遊版 ble-trial-04
+WioGotchi BLE試遊版 ble-trial-05
 
 Wio Terminalを2台並べて「おでかけ」のBLE通信を確認するための試遊版です。
 通常の育成時間で動作します。2台で招待・承諾・30秒以上の交流と帰宅を確認済みです。

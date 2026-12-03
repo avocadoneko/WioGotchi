@@ -9,13 +9,13 @@ python3 tools/dev.py test
 python3 tools/package_ble_trial.py
 ```
 
-生成物は `dist/WioGotchi-ble-trial-04.zip` とZIP全体のSHA-256ファイルです。ZIPを試す人へ渡し、中の `README.txt` に従って書き込みます。公開や本体への書き込みはスクリプトでは行いません。
+生成物は `dist/WioGotchi-ble-trial-05.zip` とZIP全体のSHA-256ファイルです。ZIPを試す人へ渡し、中の `README.txt` に従って書き込みます。公開や本体への書き込みはスクリプトでは行いません。
 
-`firmware.json` に固定した、2026-12-03に実機の起動とセーブ復元を確認したバイナリを使用します。試遊版04では「おでかけ」の探索中も「もどる」を選べます。2台で招待・承諾・30秒以上の交流・帰宅と、再起動を挟まない役割の入れ替えを確認済みです。
+`firmware.json` に固定した、2026-12-03に実機の起動とセーブ復元を確認したバイナリを使用します。試遊版05では「おでかけ」の探索中も「もどる」を選べます。2台で招待・承諾・30秒以上の交流・帰宅と、再起動を挟まない役割の入れ替えを確認済みです。
 
 必要なローカル入力は以下です。
 
-- `firmware/Gopher.ino.bin`: サイズ362,912バイト、SHA-256 `d301ec3176f13fec98b24675ea2a4667ec57b8e0e3243c4c6095ee3affb8fee5`。
+- `firmware/Gopher.ino.bin`: サイズ363,232バイト、SHA-256 `8ac37be4e78816803e8ac85587304efc99500e0fe36deecf86a49e6e8da449e1`。
 - `build/gopher/`: そのバイナリを生成したビルド成果物。バイナリ本体・再リンク用オブジェクト・ビルド設定を読みます。
 - ビルド時のSeeed SAMD Boards 1.8.6、CMSIS 5.7.0、CMSIS-Atmel 1.2.1、GCC 7-2017q4と、`.arduino/libraries/` の固定版ライブラリ。
 
