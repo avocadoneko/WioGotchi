@@ -1,0 +1,299 @@
+--- a/src/BLEClient.cpp
++++ b/src/BLEClient.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -62,9 +63,2 @@
+-/*
+- * client initialization
+- */
+-    ble_client_init(BLE_CLIENT_MAX_APPS);
+-    T_CLIENT_ID client_id = ble_add_client(0, BLE_LE_MAX_LINKS);
+-    m_gattc_if = client_id;
+-    BLEAddress address =  device->getAddress();
+-    T_GAP_REMOTE_ADDR_TYPE type = device->getAddressType();
+-    return connect(address, type);
++
++    return connect(device->getAddress(), device->getAddressType());
+@@ -80,3 +74,6 @@
+-
+-    m_appId = BLEDevice::m_appId++;
+-    BLEDevice::addPeerDevice(this, true, m_appId);
++
++    if (m_gattc_if == 0xff) m_gattc_if = ble_add_client(0, BLE_LE_MAX_LINKS);
++    if (m_gattc_if == 0xff) return false;
++    m_haveServices = false;
++    m_isConnected = false;
++    m_conn_id = 0xff;
+@@ -84,22 +81,30 @@
+-
+-//connect client
+-    T_GAP_LE_CONN_REQ_PARAM conn_req_param;
+-    conn_req_param.scan_interval = 0x10;
+-    conn_req_param.scan_window = 0x10;
+-    conn_req_param.conn_interval_min = 80;
+-    conn_req_param.conn_interval_max = 80;
+-    conn_req_param.conn_latency = 0;
+-    conn_req_param.supv_tout = 1000;
+-    conn_req_param.ce_len_min = 2 * (conn_req_param.conn_interval_min - 1);
+-    conn_req_param.ce_len_max = 2 * (conn_req_param.conn_interval_max - 1);
+-    le_set_conn_param(GAP_CONN_PARAM_1M, &conn_req_param);
+-
+-    T_GAP_CAUSE result = le_connect(0, (uint8_t *)address.getNative(), type, GAP_LOCAL_ADDR_LE_PUBLIC, 1000);
+-    if (result == GAP_CAUSE_SUCCESS)
+-    {
+-        m_isConnected = true;
+-    }
+-    delay(2000);
+-    uint8_t conn_id = 0xff;
+-    le_get_conn_id((uint8_t *)address.getNative(), GAP_REMOTE_ADDR_LE_PUBLIC, &conn_id);
+-    m_conn_id = conn_id;
++    m_appId = BLEDevice::m_appId++;
++    BLEDevice::addPeerDevice(this, true, m_appId);
++
++    T_GAP_LE_CONN_REQ_PARAM params = {};
++    params.scan_interval = 0x10;
++    params.scan_window = 0x10;
++    params.conn_interval_min = 80;
++    params.conn_interval_max = 80;
++    params.supv_tout = 1000;
++    params.ce_len_min = 2 * (params.conn_interval_min - 1);
++    params.ce_len_max = 2 * (params.conn_interval_max - 1);
++    le_set_conn_param(GAP_CONN_PARAM_1M, &params);
++    if (le_connect(0, reinterpret_cast<uint8_t*>(address.getNative()), type, GAP_LOCAL_ADDR_LE_PUBLIC, 1000) != GAP_CAUSE_SUCCESS) {
++        BLEDevice::removePeerDevice(m_appId, true);
++        return false;
++    }
++    uint32_t started = millis();
++    do {
++        uint8_t id = 0xff;
++        T_GAP_CONN_INFO info = {};
++        if (le_get_conn_id(reinterpret_cast<uint8_t*>(address.getNative()), type, &id) && id != 0xff
++                && le_get_conn_info(id, &info) && info.conn_state == GAP_CONN_STATE_CONNECTED) {
++            m_conn_id = id;
++            m_isConnected = true;
++            return true;
++        }
++        delay(20);
++    } while (uint32_t(millis() - started) < 2000);
++    BLEDevice::removePeerDevice(m_appId, true);
++    return false;
+@@ -169 +174,7 @@
+-    le_disconnect(getConnId());
++
++    uint16_t id = m_conn_id;
++    m_isConnected = false;
++    m_conn_id = 0xff;
++    m_haveServices = false;
++    BLEDevice::removePeerDevice(m_appId, true);
++    if (id != 0xff) le_disconnect(id);
+@@ -198,0 +210 @@
++    if (!m_haveServices) return nullptr;
+@@ -219,9 +231,8 @@
+-    clearServices(); // Clear any services that may exist.
+-    client_all_primary_srv_discovery(getConnId(),getGattcIf());
+-    RPC_DEBUG("start  BLEClient::getServices():\n\r ");
+-    m_semaphoreSearchCmplEvt.take("getServices");
+-    // If sucessfull, remember that we now have services.
+-    m_haveServices = (m_semaphoreSearchCmplEvt.wait("getServices") == 0);
+-    m_haveServices = true;
+-
+-    return &m_servicesMap;
++    clearServices();
++    m_semaphoreSearchCmplEvt.take(0, "getServices");
++    T_GAP_CAUSE cause = client_all_primary_srv_discovery(getConnId(), getGattcIf());
++    if (cause == GAP_CAUSE_SUCCESS) {
++        m_haveServices = m_semaphoreSearchCmplEvt.timedWait("getServices", 3000)
++            && m_semaphoreSearchCmplEvt.value() == 0 && isConnected();
++    }
++    return &m_servicesMap;
+@@ -357,0 +369 @@
++        m_haveServices = false;
+--- a/src/BLEFreeRTOS.cpp
++++ b/src/BLEFreeRTOS.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -65,6 +66,5 @@
+-bool BLEFreeRTOS::Semaphore::timedWait(std::string owner, uint32_t timeoutMs)
+-{
+-    auto ret = pdTRUE;
+-    ret = xSemaphoreTake(m_semaphore, timeoutMs);
+-    xSemaphoreGive(m_semaphore);
+-    return ret;
++bool BLEFreeRTOS::Semaphore::timedWait(std::string owner, uint32_t timeoutMs) {
++
++    if (xSemaphoreTake(m_semaphore, pdMS_TO_TICKS(timeoutMs)) != pdTRUE) return false;
++    xSemaphoreGive(m_semaphore);
++    return true;
+--- a/src/BLERemoteCharacteristic.cpp
++++ b/src/BLERemoteCharacteristic.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -196,16 +197,3 @@
+-
+-    m_notifyCallback = notifyCallback;   // Save the notification callback.
+-    m_semaphoreRegForNotifyEvt.take("registerForNotify");
+-    if (notifyCallback != nullptr) {   // If we have a callback function, then this is a registration.
+-
+-        uint8_t val[] = {0x01, 0x00};
+-        if(!notifications) val[0] = 0x02;
+-        BLERemoteDescriptor* desc = getDescriptor(BLEUUID((uint16_t)0x2902));
+-        desc->writeValue(val, 2);
+-    } // End Register
+-    else {   // If we weren't passed a callback function, then this is an unregistration.
+-        uint8_t val[] = {0x00, 0x00};
+-        BLERemoteDescriptor* desc = getDescriptor((uint16_t)0x2902);
+-        desc->writeValue(val, 2);
+-    } // End Unregister
+-    m_semaphoreRegForNotifyEvt.wait("registerForNotify");
++
++    subscribe(notifyCallback, notifications);
++
+@@ -213,0 +202,25 @@
++
++// Subscription completes on the CCCD write response, before any notification.
++bool BLERemoteCharacteristic::subscribe(notify_callback callback, bool notifications) {
++    m_notifyCallback = callback;
++    BLERemoteDescriptor* descriptor = getDescriptor(BLEUUID(uint16_t(0x2902)));
++    if (!descriptor) return false;
++    uint8_t value[] = {uint8_t(callback ? (notifications ? 1 : 2) : 0), 0};
++    return writeChecked(descriptor->getHandle(), value, sizeof(value));
++}
++
++bool BLERemoteCharacteristic::writeChecked(uint16_t handle, uint8_t* data, size_t length) {
++    BLEClient* client = m_pRemoteService->getClient();
++    if (!client->isConnected()) return false;
++    m_writeHandle = handle;
++    m_writeCause = 0xffff;
++    m_semaphoreWriteCharEvt.take(0, "writeValue");
++    if (client_attr_write(client->getConnId(), client->getGattcIf(), GATT_WRITE_TYPE_REQ,
++                          handle, length, data) != GAP_CAUSE_SUCCESS) return false;
++    return m_semaphoreWriteCharEvt.timedWait("writeValue", 3000)
++        && m_writeCause == 0 && client->isConnected();
++}
++
++bool BLERemoteCharacteristic::writeValueChecked(uint8_t* data, size_t length) {
++    return writeChecked(getHandle(), data, length);
++}
+@@ -222,0 +236 @@
++    if (!m_haveDescriptor) return nullptr;
+@@ -255,8 +269,2 @@
+-    // Check to see that we are connected.
+-    if (!getRemoteService()->getClient()->isConnected()) {
+-        return;
+-    }
+-    m_semaphoreWriteCharEvt.take("writeValue");
+-    // Invoke the ESP-IDF API to perform the write.
+-    client_attr_write(m_pRemoteService->getClient()->getConnId(),m_pRemoteService->getClient()->getGattcIf(),GATT_WRITE_TYPE_REQ,getHandle(),length,(uint8_t *)data);
+-    m_semaphoreWriteCharEvt.wait("writeValue");
++
++    writeValueChecked(data, length);
+@@ -289,6 +297,8 @@
+-    removeDescriptors();   // Remove any existing descriptors.
+-    client_all_char_descriptor_discovery(getRemoteService()->getClient()->getConnId(),getRemoteService()->getClient()->getGattcIf(),
+-                                                m_handle,m_end_handle);
+-
+-    m_semaphoregetdescEvt.take("getDescriptor");
+-    m_haveDescriptor = (m_semaphoregetdescEvt.wait("getDescriptor") == 0);
++    removeDescriptors();
++    m_haveDescriptor = false;
++    m_semaphoregetdescEvt.take(0, "getDescriptor");
++    if (client_all_char_descriptor_discovery(getRemoteService()->getClient()->getConnId(),
++            getRemoteService()->getClient()->getGattcIf(), m_handle, m_end_handle) == GAP_CAUSE_SUCCESS) {
++        m_haveDescriptor = m_semaphoregetdescEvt.timedWait("getDescriptor", 3000)
++            && m_semaphoregetdescEvt.value() == 0 && getRemoteService()->getClient()->isConnected();
++    }
+@@ -305,6 +315,3 @@
+-    // Iterate through all the descriptors releasing their storage and erasing them from the map.
+-    for (auto &myPair : m_descriptorMap) {
+-       m_descriptorMap.erase(myPair.first);
+-       delete myPair.second;
+-    }
+-    m_descriptorMap.clear();   // Technically not neeeded, but just to be sure.
++
++    for (auto &entry : m_descriptorMap) delete entry.second;
++    m_descriptorMap.clear();
+@@ -383 +390,4 @@
+-        m_semaphoreWriteCharEvt.give();
++        if (p_ble_client_cb_data->cb_content.write_result.handle == m_writeHandle) {
++            m_writeCause = p_ble_client_cb_data->cb_content.write_result.cause;
++            m_semaphoreWriteCharEvt.give();
++        }
+@@ -391 +400,0 @@
+-        m_semaphoreRegForNotifyEvt.give();
+--- a/src/BLERemoteCharacteristic.h
++++ b/src/BLERemoteCharacteristic.h
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -42 +43,3 @@
+-    void        registerForNotify(notify_callback _callback, bool notifications = true);
++    bool        subscribe(notify_callback callback, bool notifications = true);
++    bool        writeValueChecked(uint8_t* data, size_t length);
++    void        registerForNotify(notify_callback _callback, bool notifications = true);
+@@ -58 +61,3 @@
+-    BLEUUID              m_uuid;
++    uint16_t m_writeHandle = 0, m_writeCause = 0xffff;
++    bool writeChecked(uint16_t handle, uint8_t* data, size_t length);
++    BLEUUID              m_uuid;
+@@ -71 +76 @@
+-    bool              m_haveDescriptor;
++    bool              m_haveDescriptor = false;
+--- a/src/BLERemoteService.cpp
++++ b/src/BLERemoteService.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -29,0 +31 @@
++    removeCharacteristics();
+@@ -99,0 +102 @@
++    if (!m_haveCharacteristics) return nullptr;
+@@ -152,5 +155,8 @@
+-    removeCharacteristics(); // Forget any previous characteristics.
+-    client_all_char_discovery(m_pClient->getConnId(), m_pClient->getGattcIf(),m_startHandle,m_endHandle);
+-    m_semaphoregetchaEvt.take("getCharacteristic");
+-    m_haveCharacteristics = (m_semaphoregetchaEvt.wait("getCharacteristic") == 0);
+-
++
++    removeCharacteristics();
++    m_haveCharacteristics = false;
++    m_semaphoregetchaEvt.take(0, "getCharacteristic");
++    if (client_all_char_discovery(m_pClient->getConnId(), m_pClient->getGattcIf(), m_startHandle, m_endHandle) == GAP_CAUSE_SUCCESS) {
++        m_haveCharacteristics = m_semaphoregetchaEvt.timedWait("getCharacteristic", 3000)
++            && m_semaphoregetchaEvt.value() == 0 && m_pClient->isConnected();
++    }
+@@ -167,9 +173,5 @@
+-    for (auto &myPair : m_characteristicMap) {
+-       delete myPair.second;
+-       //m_characteristicMap.erase(myPair.first);  // Should be no need to delete as it will be deleted by the clear
+-    }
+-    m_characteristicMap.clear();   // Clear the map
+-    for (auto &myPair : m_characteristicMapByHandle) {
+-       delete myPair.second;
+-    }
+-    m_characteristicMapByHandle.clear();   // Clear the map
++
++    for (auto &entry : m_characteristicMap) delete entry.second;
++    m_characteristicMap.clear();
++    // This second index refers to the same characteristic objects.
++    m_characteristicMapByHandle.clear();
+--- a/src/BLEUUID.cpp
++++ b/src/BLEUUID.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -66,7 +67,8 @@
+-    if ((length == 2) || (length == 4) || (length == 16)) {
+-        _length = length;
+-        uint8_t i = 0;
+-        for (i = 0; i < _length; i++) {
+-            _dataNative[i] = data[i];
+-            _data[i] = data[(_length - 1 - i)];
+-        }
++
++    if (!data || (length != 2 && length != 4 && length != 16)) return;
++    _length = length;
++    m_uuid = {};
++    m_uuid.len = length;
++    for (uint8_t i = 0; i < length; ++i) {
++        _dataNative[i] = data[i];
++        _data[i] = data[length - 1 - i];
+@@ -73,0 +76,2 @@
++    memcpy(&m_uuid.uuid, data, length);
++    m_valueSet = true;

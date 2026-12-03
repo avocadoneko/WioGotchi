@@ -95,6 +95,7 @@ def developer_materials(build, metadata):
         add_tree(sources, ROOT / ".arduino/libraries" / folder, "libraries/" + folder)
     sources["libraries.json"] = (ROOT / "tools/libraries.json").read_bytes()
     sources["relink_trial.py"] = (ROOT / "tools/relink_trial.py").read_bytes()
+    sources["rpcble-1.0.0.patch"] = (ROOT / "tools/patches/rpcble-1.0.0.patch").read_bytes()
     math = sdk.parents[2] / "tools/CMSIS/5.7.0/CMSIS/DSP/Lib/GCC/libarm_cortexM4lf_math.a"
     sources[math.name] = math.read_bytes()
     sources["cmsis/LICENSE.txt"] = (sdk.parents[2] / "tools/CMSIS/5.7.0/LICENSE.txt").read_bytes()
@@ -116,7 +117,8 @@ def developer_materials(build, metadata):
             sources[name] = stripped.read_bytes()
     sources["BUILDING.txt"] = (
         f"Developer materials for WioGotchi {metadata['package']}\n\n"
-        "These are the unmodified library/core sources and relinkable objects used by the trial.\n"
+        "Library/core sources and relinkable objects used by the trial.\n"
+        "rpcBLE includes the local fixes recorded in rpcble-1.0.0.patch.\n"
         "Licenses and copyright notices remain in the source files.\n"
         "See sdk/cores/arduino and sdk/libraries/{SPI,Wire} for LGPL-covered sources.\n"
         "GNU LGPL 2.1: ../licenses/LGPL-2.1.txt\n\n"

@@ -64,7 +64,7 @@ struct Social {
     if(phase==VisitPhase::Visiting && !recorded && model.now-started>=30 && model.now-heard<=5) {
       recorded=model.recordVisit(peer.id,peer.name,guest);
     }
-    if(!enabled || !model.canSocialize() || model.now-heard>6
+    if(!enabled || !model.canSocialize() || (phase==VisitPhase::Visiting && model.now-heard>6)
        || ((phase==VisitPhase::Outgoing || phase==VisitPhase::Incoming || phase==VisitPhase::Connecting) && model.now-invited>=30)
        || (phase==VisitPhase::Visiting && model.now-started>=180)) end(model);
   }

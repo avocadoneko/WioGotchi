@@ -817,6 +817,22 @@ int main() {
       ui.key(Key::Confirm,m,visiting,none,11); assert(ui.page==Page::Settings && !ui.clockApply);
       ui.page=Page::VisitFarewell; visiting.phase=VisitPhase::Idle; ui.syncVisit(visiting); assert(ui.page==Page::Home);
     }
+    // Connecting and waiting for consent share a 30-second handshake deadline.
+    Model pendingModel=baby(), other=baby(); other.id=2;
+    Social pending; pending.enabled=true;
+    assert(pending.invite(pendingModel,Social::profile(other),true,41));
+    pendingModel.now+=14; pending.tick(pendingModel);
+    assert(pending.phase==VisitPhase::Outgoing);
+    pendingModel.now+=16; pending.tick(pendingModel);
+    assert(pending.phase==VisitPhase::Idle);
+    assert(pending.invite(pendingModel,Social::profile(other),true,42));
+    pending.phase=VisitPhase::Incoming;
+    pendingModel.now+=10; pending.tick(pendingModel);
+    assert(pending.phase==VisitPhase::Incoming && pending.accept(pendingModel));
+    pendingModel.now+=10; pending.tick(pendingModel);
+    assert(pending.phase==VisitPhase::Connecting);
+    pendingModel.now+=10; pending.tick(pendingModel);
+    assert(pending.phase==VisitPhase::Idle);
     Model a=baby(),b=baby(); b.id=2; strcpy(b.settings.username,"friend");
     Social sa,sb; sa.enabled=sb.enabled=true;
     assert(sa.invite(a,Social::profile(b),true,42));

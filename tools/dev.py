@@ -10,6 +10,7 @@ import subprocess
 import sys
 import urllib.request
 import zipfile
+from rpcble import prepare as prepare_rpcble
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -47,6 +48,8 @@ def dependencies():
             raise RuntimeError("Unexpected library folder: " + str(folder))
         stamp.write_text(item["sha256"] + "\n")
 
+    prepare_rpcble()
+
 
 def test(compiler):
     for name in ("orientation", "navigation", "gopher"):
@@ -55,6 +58,9 @@ def test(compiler):
              "-fsanitize=address,undefined", "tests/" + name + "_test.cpp", "-o", binary])
         run([binary])
     run([sys.executable, ROOT / "tests/package_ble_trial_test.py"])
+    if (LIBRARIES / "Seeed_Arduino_rpcBLE-1.0.0").is_dir():
+        prepare_rpcble()
+        run([sys.executable, ROOT / "tests/rpcble_client_test.py"])
 
 
 def preview(compiler, font):
@@ -70,6 +76,7 @@ def preview(compiler, font):
 
 
 def build(cli, config):
+    prepare_rpcble()
     require_icons()
     command = [cli]
     if config:

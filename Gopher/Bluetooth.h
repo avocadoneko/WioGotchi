@@ -19,6 +19,11 @@ constexpr const char* CharacteristicUuid="3c173704-0c52-4713-8a21-66c45b426911";
 class Bluetooth;
 static Bluetooth* bluetoothInstance=nullptr;
 class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
+  enum class LinkStep : uint8_t { Idle, Connecting, Services, Characteristic, Subscribe, Ready, Write, Failed };
+  volatile LinkStep linkStep=LinkStep::Idle;
+  volatile LinkStep failedStep=LinkStep::Idle;
+  volatile uint16_t gapCause=0;
+  const char* volatile work="idle";
   enum class Operation { Enable, Disable, Advertise, Scan, Connect, Send, Disconnect };
   struct Request {
     Operation op;
@@ -83,13 +88,21 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
       case Operation::Advertise: local=r.profile; startAdvertising(); break;
       case Operation::Scan: runScan(r); break;
       case Operation::Connect:
-        if(!connectNow(r.address) && r.revision==revision) dropped=true;
+        if(!connectNow(r.address,r.revision) && r.revision==revision) {
+          failedStep=linkStep;
+          linkStep=LinkStep::Failed; dropped=true;
+        }
         break;
       case Operation::Send:
-        if(!sendNow(r.message) && r.revision==revision) dropped=true;
+        if(linkStep==LinkStep::Failed) break;
+        if(!sendNow(r.message) && r.revision==revision) {
+          failedStep=linkStep;
+          linkStep=LinkStep::Failed; dropped=true;
+        }
         break;
       case Operation::Disconnect: disconnectNow(); break;
     }
+    work="idle";
   }
   static T_APP_RESULT gap(uint8_t event,void* value) {
     Bluetooth& radio=*bluetoothInstance;
@@ -108,22 +121,24 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
     bluetoothInstance=this;
     // rpcBLE copies GAP_DEVICE_NAME_LEN bytes from its by-value string.
     std::string name(local.name); name.resize(GAP_DEVICE_NAME_LEN,0);
+    work="ble-init";
     BLEDevice::init(name);
     if(_ble_gap_callback!=gap) {
       nextGap=_ble_gap_callback;
       le_register_app_cb(gap);
     }
-    server=BLEDevice::createServer();
+    work="create-server"; server=BLEDevice::createServer();
     if(!server) return;
     server->setCallbacks(this);
-    BLEService* service=server->createService(ServiceUuid);
+    work="create-service"; BLEService* service=server->createService(ServiceUuid);
     if(!service) return;
-    characteristic=service->createCharacteristic(CharacteristicUuid,BLECharacteristic::PROPERTY_READ|BLECharacteristic::PROPERTY_WRITE|BLECharacteristic::PROPERTY_NOTIFY);
+    work="create-characteristic"; characteristic=service->createCharacteristic(CharacteristicUuid,BLECharacteristic::PROPERTY_READ|BLECharacteristic::PROPERTY_WRITE|BLECharacteristic::PROPERTY_NOTIFY);
     if(!characteristic) return;
     BLE2902* descriptor=new BLE2902();
     if(!descriptor) return;
-    characteristic->addDescriptor(descriptor); characteristic->setCallbacks(this); service->start();
-    client=BLEDevice::createClient();
+    characteristic->addDescriptor(descriptor); characteristic->setCallbacks(this);
+    work="start-service"; service->start();
+    work="create-client"; client=BLEDevice::createClient();
   }
   void startAdvertising() {
     if(!client || !enabled || connected || central) return;
@@ -136,23 +151,27 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
     response.setName(local.name);
     BLEAdvertising* ad=BLEDevice::getAdvertising();
     if(!ad) return;
-    ad->stop(); ad->setAdvertisementData(primary); ad->setScanResponseData(response); ad->setScanResponse(true); ad->start();
+    work="advertising-stop"; ad->stop();
+    work="advertising-data"; ad->setAdvertisementData(primary); ad->setScanResponseData(response); ad->setScanResponse(true);
+    work="advertising-start"; ad->start();
   }
   void runScan(const Request& r) {
     if(r.scan!=activeScan) return;
     bool success=false;
     if(client && enabled && !connected && !central) {
-      BLEDevice::stopAdvertising();
+      work="scan-stop-advertising"; BLEDevice::stopAdvertising();
       taskENTER_CRITICAL();
       collecting=r.scan; scanSelf=r.profile.id; discovered.count=0;
       taskEXIT_CRITICAL();
       // rpcBLE's timed start waits indefinitely for a vendor completion event.
       // Drive ordinary GAP discovery with the local clock instead.
       uint8_t mode=GAP_SCAN_MODE_ACTIVE;
+      work="scan-mode";
       T_GAP_CAUSE cause=le_scan_set_param(GAP_PARAM_SCAN_MODE,sizeof(mode),&mode);
       if(cause==GAP_CAUSE_SUCCESS) {
         uint32_t switching=millis();
         do {
+          work="scan-start";
           cause=le_scan_start();
           if(cause!=GAP_CAUSE_INVALID_STATE && cause!=GAP_CAUSE_ALREADY_IN_REQ) break;
           vTaskDelay(pdMS_TO_TICKS(20));
@@ -162,8 +181,10 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
         uint32_t started=millis();
         while(r.scan==activeScan && !connected && !elapsed(millis(),started,2000))
           vTaskDelay(pdMS_TO_TICKS(20));
-        success=le_scan_stop()==GAP_CAUSE_SUCCESS;
+        work="scan-stop"; cause=le_scan_stop();
+        success=cause==GAP_CAUSE_SUCCESS;
       }
+      gapCause=cause;
       taskENTER_CRITICAL();
       collecting=0;
       taskEXIT_CRITICAL();
@@ -173,36 +194,50 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
     if(r.scan==activeScan) scanResult=success ? ScanResult::Complete : ScanResult::Failed;
     taskEXIT_CRITICAL();
   }
-  bool connectNow(PeerAddress address) {
+  bool connectNow(PeerAddress address,uint32_t requestRevision) {
+    linkStep=LinkStep::Connecting; failedStep=LinkStep::Idle;
     if(!enabled || !client || connected || central) return false;
-    BLEDevice::stopAdvertising();
-    // rpcBLE 1.0.0's connect() has no return statement. Check the resolved
-    // connection ID instead of consuming its undefined return value.
-    client->connect(BLEAddress(address.bytes),T_GAP_REMOTE_ADDR_TYPE(address.type));
-    if(!client->isConnected() || client->getConnId()==0xff) return false;
-    BLERemoteService* service=client->getService(ServiceUuid);
+    work="connect-stop-advertising"; BLEDevice::stopAdvertising();
+    linkStep=LinkStep::Connecting;
+    work="connect"; if(!client->connect(BLEAddress(address.bytes),T_GAP_REMOTE_ADDR_TYPE(address.type))) return false;
+    if(requestRevision!=revision) return false;
+    linkStep=LinkStep::Services;
+    work="services"; BLERemoteService* service=client->getService(ServiceUuid);
     if(!service) { client->disconnect(); return false; }
-    remote=service->getCharacteristic(CharacteristicUuid);
+    if(requestRevision!=revision) return false;
+    linkStep=LinkStep::Characteristic;
+    work="characteristic"; remote=service->getCharacteristic(CharacteristicUuid);
     if(!remote || !remote->canWrite() || !remote->canNotify()) { client->disconnect(); remote=nullptr; return false; }
-    remote->registerForNotify(notified); central=true; return true;
+    if(requestRevision!=revision) return false;
+    linkStep=LinkStep::Subscribe;
+    work="subscribe"; if(!remote->subscribe(notified) || requestRevision!=revision) return false;
+    central=true; linkStep=LinkStep::Ready; return true;
   }
   bool sendNow(const Message& message) {
     if(!enabled || (!central && !connected)) return false;
+    linkStep=LinkStep::Write;
     uint8_t payload[48]={}; encode(message,payload);
     ++sendingSequence;
     for(unsigned i=0;i<3;++i) {
       uint8_t frame[20]={0xa7,sendingSequence,uint8_t(i),3}; memcpy(frame+4,payload+i*16,16);
-      if(central && remote && client->isConnected()) remote->writeValue(frame,sizeof(frame),true);
+      if(central && remote && client->isConnected()) {
+        if(!remote->writeValueChecked(frame,sizeof(frame))) return false;
+      }
       else if(connected) { characteristic->setValue(frame,sizeof(frame)); characteristic->notify(); }
       else return false;
       delay(25);
     }
-    return true;
+    linkStep=LinkStep::Ready; return true;
   }
   void disconnectNow() {
-    if(central && client && client->isConnected()) client->disconnect();
-    if(server) { auto peers=BLEDevice::getPeerDevices(false); for(const auto& entry:peers) server->disconnect(entry.first); }
+    work="disconnect";
+    if(client && client->isConnected()) client->disconnect();
+    else if(server) {
+      auto peers=server->getPeerDevices(false);
+      for(const auto& entry:peers) le_disconnect(entry.first);
+    }
     central=false; connected=false; remote=nullptr;
+    linkStep=LinkStep::Idle;
     taskENTER_CRITICAL(); ready=false; expected=0; taskEXIT_CRITICAL();
   }
   void fragment(const uint8_t* bytes,size_t length) {
@@ -216,6 +251,17 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
     if(bluetoothInstance) bluetoothInstance->fragment(bytes,length);
   }
 public:
+  const char* operation() const { return work; }
+  unsigned failureStep() const { return unsigned(failedStep); }
+  unsigned scanCause() const { return gapCause; }
+  unsigned connectionId() const { return client ? client->getConnId() : 255; }
+  unsigned clientId() const { return client ? client->getGattcIf() : 255; }
+  bool isConnected() const { return connected; }
+  const char* linkStatus() const {
+    static const char* names[]={"idle","connecting","services","characteristic","subscribe","ready","write","failed"};
+    return names[unsigned(linkStep)];
+  }
+  bool linked() const { return linkStep==LinkStep::Ready || linkStep==LinkStep::Write; }
   unsigned stackHeadroom() const {
     return worker ? uxTaskGetStackHighWaterMark(worker)*sizeof(StackType_t) : 0;
   }
@@ -223,7 +269,10 @@ public:
     std::string value=c->getValue(); fragment(reinterpret_cast<const uint8_t*>(value.data()),value.size());
   }
   void onConnect(BLEServer*) override { connected=true; }
-  void onDisconnect(BLEServer*) override { connected=false; dropped=true; }
+  void onDisconnect(BLEServer* disconnectedServer) override {
+    disconnectedServer->removePeerDevice(disconnectedServer->getconnId(),false);
+    connected=false; dropped=true;
+  }
   bool setEnabled(bool value,const Model& model) {
     if(value && !requests) {
       // This board's malloc-failure hook halts the game. Keep room for the
@@ -296,6 +345,10 @@ public:
     taskEXIT_CRITICAL();
     return value;
   }
-  void disconnect() { Request r(Operation::Disconnect); enqueue(r); }
+  void disconnect() {
+    ++revision; cancelScan();
+    if(requests) xQueueReset(requests);
+    Request r(Operation::Disconnect); enqueue(r);
+  }
 };
 }

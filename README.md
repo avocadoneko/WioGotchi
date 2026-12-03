@@ -221,7 +221,7 @@ python3 tools/dev.py test
 python3 tools/dev.py build
 ```
 
-`deps` はSeeed公式ライブラリの固定バージョンをArduino配布元から取得し、SHA-256を検証します。展開先はGit管理外の `.arduino/libraries/` です。ビルド対象は `Gopher/Gopher.ino`、生成物は `firmware/Gopher.ino.bin` です。スクリプトは本体へ書き込みません。
+`deps` はSeeed公式ライブラリの固定バージョンをArduino配布元から取得し、SHA-256を検証します。展開先はGit管理外の `.arduino/libraries/` です。`deps` と `build` は、rpcBLEの接続・通知購読・受信UUIDの修正を `tools/patches/rpcble-1.0.0.patch` から適用します。ビルド対象は `Gopher/Gopher.ino`、生成物は `firmware/Gopher.ino.bin` です。スクリプトは本体へ書き込みません。
 
 既存のArduino CLI環境を使う場合:
 

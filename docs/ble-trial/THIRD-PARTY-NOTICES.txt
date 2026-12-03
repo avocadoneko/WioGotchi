@@ -41,3 +41,8 @@ Seeed Arduino rpcBLE 1.0.0 / rpcUnified 2.1.4 / RTC 2.0.0 / FS 2.1.5 /
 SFUD 2.0.2、Seeed Arduino LCD、Seeed Arduino FreeRTOS、Adafruit ZeroDMA、
 Adafruit TinyUSBなどの著作権・ライセンス文書をlicensesに同梱しています。
 個別ファイルの追加の表記はdeveloper-materials.zip内の原本に保持しています。
+
+2026-12-03にWioGotchiでSeeed Arduino rpcBLE 1.0.0を修正しています。
+接続クライアントの登録、通知購読の完了条件、受信UUIDの変換、
+GATT手続きの待ち時間、切断時の状態と再接続時の探索結果の解放を修正しました。変更後のソースと
+rpcble-1.0.0.patchをdeveloper-materials.zipに同梱します。

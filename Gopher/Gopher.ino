@@ -181,7 +181,7 @@ void updateSocial(uint32_t ms) {
     social.end(model);
   }
   if(old!=VisitPhase::Idle && social.phase==VisitPhase::Idle) { radio.send(goodbye); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true; }
-  if(social.phase!=VisitPhase::Idle && elapsed(ms,beatAt,1000)) { beatAt=ms; radio.send(social.packet(model,MessageKind::Beat)); }
+  if(social.phase!=VisitPhase::Idle && radio.linked() && elapsed(ms,beatAt,1000)) { beatAt=ms; radio.send(social.packet(model,MessageKind::Beat)); }
   ui.syncVisit(social);
   if(advertisedStage!=model.pet.stage || observedGeneration!=model.generation) {
     advertisedStage=model.pet.stage; observedGeneration=model.generation; radio.advertise(model);
@@ -242,6 +242,15 @@ void updateRoomMotion(uint32_t ms) {
 void diagnostics() {
   if(!Serial.available()) return;
   char command=Serial.read();
+#ifdef GOPHER_HARDWARE_TEST
+  // Exercise the normal UI paths from the two-device hardware test harness.
+  if(command>='0' && command<='5') {
+    Key key=Key(command-'0');
+    uint32_t ms=millis();
+    idle.notify(ms);
+    if(ui.keyEnabled(key,social)) ui.key(key,model,social,activity,ms);
+  }
+#endif
   if(command=='G') {
     bool granted=!ui.clockRequired && activity.round==Round::None && adminGrantSouvenirs(model);
     if(granted) { ui.dirty=true; saveGame(); }
@@ -274,6 +283,15 @@ void diagnostics() {
     Serial.print(",\"scanFailed\":"); Serial.print(ui.scanFailed ? "true" : "false");
     Serial.print(",\"peerCount\":"); Serial.print(ui.peerCount);
     Serial.print(",\"radioStackFreeBytes\":"); Serial.print(radio.stackHeadroom());
+    Serial.print(",\"radioLink\":\""); Serial.print(radio.linkStatus()); Serial.print('"');
+    Serial.print(",\"radioOperation\":\""); Serial.print(radio.operation()); Serial.print('"');
+    Serial.print(",\"radioFailureStep\":"); Serial.print(radio.failureStep());
+    Serial.print(",\"radioScanCause\":"); Serial.print(radio.scanCause());
+    Serial.print(",\"radioConnection\":"); Serial.print(radio.connectionId());
+    Serial.print(",\"radioClient\":"); Serial.print(radio.clientId());
+    Serial.print(",\"radioConnected\":"); Serial.print(radio.isConnected() ? "true" : "false");
+    Serial.print(",\"radioEnabled\":"); Serial.print(social.enabled ? "true" : "false");
+    Serial.print(",\"visitPhase\":"); Serial.print(unsigned(social.phase));
     Serial.print(",\"round\":"); Serial.print(unsigned(activity.round));
     Serial.print(",\"catchScore\":"); Serial.print(activity.letters.score);
     Serial.print(",\"catchPlayer\":"); Serial.print(activity.letters.player,2);
