@@ -171,6 +171,20 @@ template<class C> void menuGrid(C& c,const Model& m,const Social& social,MenuTab
     icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
   }
 }
+template<class C> void visitDialog(C& c,const char* question,int cursor,const char* peer=nullptr) {
+  c.fillRoundRect(16,44,288,118,8,Blue);
+  c.fillRoundRect(18,46,284,114,6,Paper);
+  if(peer) text(c,peer,(320-textWidth(peer))/2,57);
+  text(c,question,(320-textWidth(question))/2,peer ? 84 : 74);
+  const char* choices[]={"はい","いいえ"};
+  for(int i=0;i<2;++i) {
+    int x=40+i*132;
+    bool selected=cursor==i;
+    c.fillRoundRect(x,112,108,36,5,selected ? Ink : Panel);
+    if(selected) c.fillRoundRect(x+2,114,104,32,3,Blue);
+    text(c,choices[i],x+(108-textWidth(choices[i])*2)/2,118,Ink,x+108,2);
+  }
+}
 template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   c.fillRect(0,0,320,240,Paper);
   bool contentFocused=!ui.backSelected(m,social);
@@ -245,9 +259,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
 
   } else if(ui.page==Page::VisitFarewell) {
     home(c,m,ui,social,activity,ms);
-    c.fillRoundRect(16,64,288,64,6,Panel);
-    const char* question="かえってもらいますか？";
-    text(c,question,(320-textWidth(question))/2,87);
+    visitDialog(c,"かえってもらいますか？",ui.cursor);
 
   } else if(ui.page==Page::Home || ui.page==Page::Visit || ui.page==Page::Incoming || ui.page==Page::Activity) {
     home(c,m,ui,social,activity,ms);
@@ -255,9 +267,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       c.fillRoundRect(22,84,276,60,7,Paper); text(c,"おへんじを まってるよ",38,105);
     }
     if(ui.page==Page::Incoming) {
-      c.fillRoundRect(14,66,292,100,7,Paper); text(c,social.peer.name,30,79);
-      text(c,"いっしょに あそぶ？",30,107);
-
+      visitDialog(c,"いっしょに あそぶ？",ui.cursor,social.peer.name);
     }
     if(ui.page==Page::Activity) {
       float seconds=float(ms-activity.started)/1000;

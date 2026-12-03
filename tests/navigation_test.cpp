@@ -11,9 +11,9 @@ static Model baby() {
 int main() {
   Model m=baby(); Social social; Activity activity;
   for(Page page:{Page::Menu,Page::Settings,Page::Name,Page::Sleep,Page::Memories,Page::MemoryFriends,
-      Page::Friends,Page::Peers,Page::Target,Page::Incoming,Page::Visit,Page::Activity,
+      Page::Friends,Page::Peers,Page::Target,Page::Visit,Page::Activity,
       Page::Prologue,Page::SleepPromise,Page::Credits,Page::Sprites,Page::Sensors,Page::Clock,
-      Page::VisitFarewell,Page::Admin,Page::Souvenirs,Page::SouvenirSlot,Page::Games}) {
+      Page::Admin,Page::Souvenirs,Page::SouvenirSlot,Page::Games}) {
     Ui ui; ui.page=page; ui.prologue=1; ui.clock.field=4; ui.field=1;
     ui.name.focus=NameFocus::Text; ui.souvenirSlot=SouvenirSlots-1;
     Model before=m;
@@ -26,6 +26,54 @@ int main() {
     ui.key(enter,m,social,activity,2); assert(ui.backSelected(m,social));
     ui.key(Key::Confirm,m,social,activity,3);
     assert(!ui.backSelected(m,social) && !ui.clockApply && !memcmp(&m,&before,sizeof(m)));
+  }
+  {
+    Social invitation; invitation.enabled=true; invitation.phase=VisitPhase::Incoming;
+    Ui dialog; dialog.cursor=5; dialog.backFocused=true;
+    dialog.openVisitDialog(Page::Incoming);
+    assert(dialog.cursor==0 && !dialog.hasBack(m,invitation) && !dialog.backFocused);
+    Model before=m;
+    dialog.key(Key::Right,m,invitation,activity,0);
+    assert(dialog.cursor==1 && !dialog.backSelected(m,invitation));
+    dialog.key(Key::Confirm,m,invitation,activity,1);
+    assert(dialog.intent==Intent::Reject && dialog.page==Page::Home);
+    assert(invitation.phase==VisitPhase::Incoming && !memcmp(&m,&before,sizeof(m)));
+
+    dialog.intent=Intent::None; dialog.openVisitDialog(Page::Incoming);
+    dialog.key(Key::Down,m,invitation,activity,2); assert(dialog.cursor==1);
+    dialog.key(Key::Up,m,invitation,activity,3); assert(dialog.cursor==0);
+    dialog.key(Key::Confirm,m,invitation,activity,4);
+    assert(dialog.intent==Intent::Accept && dialog.page==Page::Visit);
+    assert(invitation.phase==VisitPhase::Connecting && !memcmp(&m,&before,sizeof(m)));
+
+    invitation.phase=VisitPhase::Incoming; dialog.intent=Intent::None;
+    dialog.openVisitDialog(Page::Incoming);
+    dialog.key(Key::Back,m,invitation,activity,5);
+    assert(dialog.intent==Intent::Reject && dialog.page==Page::Home);
+  }
+  {
+    Social visit; visit.enabled=true; visit.phase=VisitPhase::Visiting; visit.guest=false;
+    Ui dialog; dialog.page=Page::Visit;
+    dialog.key(Key::Up,m,visit,activity,0);
+    dialog.key(Key::Confirm,m,visit,activity,1);
+    assert(dialog.page==Page::VisitFarewell && dialog.cursor==1 && !dialog.hasBack(m,visit));
+    dialog.key(Key::Confirm,m,visit,activity,2);
+    assert(dialog.page==Page::Visit && dialog.intent==Intent::None && visit.phase==VisitPhase::Visiting);
+
+    dialog.openMenu(MenuTab::Other);
+    dialog.key(Key::Confirm,m,visit,activity,3);
+    assert(dialog.page==Page::VisitFarewell && dialog.cursor==1);
+    dialog.key(Key::Left,m,visit,activity,4); assert(dialog.cursor==0);
+    dialog.key(Key::Right,m,visit,activity,5); assert(dialog.cursor==1);
+    dialog.key(Key::Up,m,visit,activity,6); assert(dialog.cursor==0);
+    dialog.key(Key::Confirm,m,visit,activity,7);
+    assert(dialog.intent==Intent::Leave && visit.phase==VisitPhase::Visiting);
+
+    dialog.intent=Intent::None; dialog.openVisitDialog(Page::VisitFarewell);
+    dialog.key(Key::Back,m,visit,activity,8);
+    assert(dialog.page==Page::Visit && dialog.intent==Intent::None);
+    dialog.openVisitDialog(Page::VisitFarewell); visit.phase=VisitPhase::Idle;
+    dialog.syncVisit(visit); assert(dialog.page==Page::Home);
   }
   {
     Ui ui; ui.openMenu(MenuTab::Care); m.pet.poop=2;

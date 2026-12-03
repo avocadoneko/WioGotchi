@@ -110,6 +110,9 @@ struct Ui {
     intent=social.enabled ? Intent::Scan : Intent::Radio;
     social.enabled=true;
   }
+  void openVisitDialog(Page target) {
+    page=target; cursor=target==Page::Incoming ? 0 : 1; focusContent();
+  }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; focusContent(); }
   void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; focusContent(); }
@@ -138,6 +141,7 @@ struct Ui {
   }
   bool hasBack(const Model& m,const Social& social) const {
     if(page==Page::Home || page==Page::Status) return false;
+    if(page==Page::Incoming || page==Page::VisitFarewell) return false;
     if(page==Page::Prologue) return prologue>0;
     if(page==Page::Clock) return !clockRequired || !m.settings.configured;
     if(page==Page::Visit && social.phase==VisitPhase::Visiting) return !social.guest;
@@ -234,15 +238,25 @@ struct Ui {
     if(page==Page::Menu) {
       if(key==Key::Back) { home(); syncVisit(social); return; }
     }
-    if(page==Page::Visit && social.phase==VisitPhase::Visiting) {
-      if(key==Key::Confirm) openMenu(MenuTab::Other);
-      else if(key==Key::Back && !social.guest) page=Page::VisitFarewell;
+    if(page==Page::Incoming || page==Page::VisitFarewell) {
+      bool incoming=page==Page::Incoming;
+      if(!incoming && social.phase!=VisitPhase::Visiting) { home(); return; }
+      if(key==Key::Left || key==Key::Up) cursor=0;
+      if(key==Key::Right || key==Key::Down) cursor=1;
+      bool yes=key==Key::Confirm && cursor==0;
+      bool no=key==Key::Back || (key==Key::Confirm && cursor==1);
+      if(incoming) {
+        if(yes && social.accept(m)) { intent=Intent::Accept; page=Page::Visit; focusContent(); }
+        if(no) { intent=Intent::Reject; home(); }
+      } else {
+        if(yes) intent=Intent::Leave;
+        if(no) { page=Page::Visit; focusContent(); }
+      }
       return;
     }
-    if(page==Page::VisitFarewell) {
-      if(social.phase!=VisitPhase::Visiting) { home(); return; }
-      if(key==Key::Back) page=Page::Visit;
-      else if(key==Key::Confirm) intent=Intent::Leave;
+    if(page==Page::Visit && social.phase==VisitPhase::Visiting) {
+      if(key==Key::Confirm) openMenu(MenuTab::Other);
+      else if(key==Key::Back && !social.guest) openVisitDialog(Page::VisitFarewell);
       return;
     }
     bool confirm=key==Key::Confirm;
@@ -356,11 +370,6 @@ struct Ui {
       }
       return;
     }
-    if(page==Page::Incoming) {
-      if(confirm && social.accept(m)) { intent=Intent::Accept; page=Page::Visit; }
-      if(key==Key::Back) { intent=Intent::Reject; home(); }
-      return;
-    }
     if(page==Page::Visit) { if(key==Key::Back) intent=Intent::Leave; return; }
     if(page==Page::Credits) {
       if(key==Key::Back) { openMenu(MenuTab::Other); cursor=int(menuCount(m,menu))-1; }
@@ -427,7 +436,7 @@ struct Ui {
       } else if(item==6) {
         if(social.phase==VisitPhase::Visiting) {
           if(social.guest) intent=Intent::Leave;
-          else page=Page::VisitFarewell;
+          else openVisitDialog(Page::VisitFarewell);
           return;
         }
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }

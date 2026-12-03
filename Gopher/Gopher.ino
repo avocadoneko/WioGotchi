@@ -170,7 +170,7 @@ void updateSocial(uint32_t ms) {
     bool previouslyIdle=social.phase==VisitPhase::Idle;
     if(!social.receive(model,incoming)) continue;
     if(incoming.kind==MessageKind::Accept) radio.send(social.packet(model,MessageKind::Ready));
-    if(previouslyIdle && social.phase==VisitPhase::Incoming) { ui.page=Page::Incoming; idle.notify(ms); }
+    if(previouslyIdle && social.phase==VisitPhase::Incoming) { ui.openVisitDialog(Page::Incoming); idle.notify(ms); }
   }
   Message goodbye=social.packet(model,MessageKind::Leave);
   bool recorded=social.recorded;

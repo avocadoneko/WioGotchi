@@ -810,7 +810,8 @@ int main() {
       ui.key(Key::Confirm,m,visiting,none,9);
       if(guest) assert(ui.intent==Intent::Leave);
       else {
-        assert(ui.page==Page::VisitFarewell && ui.intent==Intent::None);
+        assert(ui.page==Page::VisitFarewell && ui.cursor==1 && ui.intent==Intent::None);
+        ui.key(Key::Left,m,visiting,none,10);
         ui.key(Key::Confirm,m,visiting,none,10); assert(ui.intent==Intent::Leave);
       }
       ui.intent=Intent::None; ui.page=Page::Settings; ui.cursor=ClockSetting;

@@ -12,7 +12,7 @@ struct FloorCanvas:Canvas {
 };
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
-  for(const char* label:{"メニュー","ようす","きめる","もどる","けす","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた"}) {
+  for(const char* label:{"メニュー","ようす","きめる","もどる","けす","はい","いいえ","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた"}) {
     const uint8_t* p=reinterpret_cast<const uint8_t*>(label);
     while(*p) {
       uint32_t cp=nextCodepoint(p); bool found=false;
@@ -462,8 +462,22 @@ int main(int argc,char** argv) {
       if(x<109 || x>=211 || y<87+28 || y>=122+28) assert(canvas.pixels[y][x]==empty.pixels[y][x]);
     visit.guest=false; visit.peer=Social::profile(guest);
     render(canvas,host,ui,visit,activity,1000); canvas.save((root+"-visit-host.ppm").c_str());
-    ui.page=Page::VisitFarewell; render(canvas,host,ui,visit,activity,1000);
+    ui.openVisitDialog(Page::VisitFarewell); render(canvas,host,ui,visit,activity,1000);
     canvas.save((root+"-visit-farewell.ppm").c_str());
+    for(int selected=0;selected<2;++selected) {
+      ui.cursor=selected; render(canvas,host,ui,visit,activity,1000);
+      assert(canvas.pixels[158][44]==Canvas::displayColor(selected==0 ? Blue : Panel));
+      assert(canvas.pixels[158][176]==Canvas::displayColor(selected==1 ? Blue : Panel));
+      canvas.save((root+"-visit-farewell-"+std::to_string(selected)+".ppm").c_str());
+    }
+    ui.openVisitDialog(Page::Incoming); visit.phase=VisitPhase::Incoming;
+    for(int selected=0;selected<2;++selected) {
+      ui.cursor=selected; render(canvas,host,ui,visit,activity,1000);
+      assert(canvas.pixels[158][44]==Canvas::displayColor(selected==0 ? Blue : Panel));
+      assert(canvas.pixels[158][176]==Canvas::displayColor(selected==1 ? Blue : Panel));
+      canvas.save((root+"-visit-incoming-"+std::to_string(selected)+".ppm").c_str());
+    }
+    visit.phase=VisitPhase::Visiting;
     ui.openMenu(MenuTab::Other); render(canvas,host,ui,visit,activity,1000);
     canvas.save((root+"-visit-host-menu.ppm").c_str());
     visit.guest=true; visit.peer=Social::profile(host);
