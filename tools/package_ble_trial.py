@@ -115,7 +115,7 @@ def developer_materials(build, metadata):
                             str(path), str(stripped)], check=True, capture_output=True)
             sources[name] = stripped.read_bytes()
     sources["BUILDING.txt"] = (
-        "Developer materials for WioGotchi ble-trial-01\n\n"
+        f"Developer materials for WioGotchi {metadata['package']}\n\n"
         "These are the unmodified library/core sources and relinkable objects used by the trial.\n"
         "Licenses and copyright notices remain in the source files.\n"
         "See sdk/cores/arduino and sdk/libraries/{SPI,Wire} for LGPL-covered sources.\n"

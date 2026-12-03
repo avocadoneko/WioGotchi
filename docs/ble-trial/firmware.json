@@ -1,13 +1,13 @@
 {
-  "package": "ble-trial-01",
-  "source_commit": "104cb88f5db6a785c86a5dc3d9011fbcd26898e2",
-  "binary_sha256": "d8c7afea1a30bb4c5e6a4d977f1ba7bbb452fd566e5318561086e96d95ca2783",
-  "binary_bytes": 362688,
+  "package": "ble-trial-02",
+  "source_commit": "0c36d9a3258f4661bcc5c724bcc8a82b829f40de",
+  "binary_sha256": "1123a53bf04ac205794abb968e75b1130dfb714401929b1be2ef5144850de1b5",
+  "binary_bytes": 361936,
   "board": "Seeeduino:samd:seeed_wio_terminal",
   "board_package": "1.8.6",
   "save_schema": 7,
   "quick_lifecycle": false,
   "ble_protocol": 2,
-  "hardware_boot_checked": "2026-11-22",
+  "hardware_boot_checked": "2026-12-03",
   "two_device_ble_checked": false
 }

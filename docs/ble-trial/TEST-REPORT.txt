@@ -1,6 +1,6 @@
 WioGotchi BLE試遊記録
 
-試遊版: ble-trial-01
+試遊版: ble-trial-02
 日時:
 Aの名前（訪問する側）:
 Bの名前（迎える側）:
