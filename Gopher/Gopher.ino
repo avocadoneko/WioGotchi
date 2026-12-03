@@ -127,12 +127,18 @@ void handleIntent(uint32_t ms) {
   if(intent==Intent::None) return;
   if(intent==Intent::Radio) {
     if(!social.enabled && social.phase!=VisitPhase::Idle) { radio.send(social.packet(model,MessageKind::Leave)); social.end(model); }
-    radio.setEnabled(social.enabled,model);
+    bool requested=social.enabled;
+    social.enabled=radio.setEnabled(requested,model);
+    if(requested && !social.enabled) {
+      ui.scanning=false;
+      if(ui.page==Page::Peers) ui.scanFailed=true;
+      else ui.say("つうしん できないよ",ms);
+    }
     if(ui.page==Page::Peers && social.enabled) intent=Intent::Scan;
   }
   if(intent==Intent::Scan) {
-    ui.scanning=true; present(ms);
-    ui.peerCount=radio.scan(ui.peers,model.id); ui.scanning=false; ui.cursor=0;
+    ui.scanning=radio.beginScan(model.id,ms);
+    ui.scanFailed=!ui.scanning;
   } else if(intent==Intent::Invite) {
     if(!radio.connect(ui.chosenPeer) || !radio.send(social.packet(model,MessageKind::Invite))) {
       social.end(model); radio.disconnect(); radio.advertise(model); ui.home(); ui.say("つながらなかったよ",ms);
@@ -142,6 +148,18 @@ void handleIntent(uint32_t ms) {
     radio.send(social.packet(model,intent==Intent::Reject ? MessageKind::Reject : MessageKind::Leave));
     social.end(model); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true;
   }
+}
+void updateScan(uint32_t ms) {
+  if(ui.page!=Page::Peers) {
+    radio.cancelScan();
+    ui.scanning=false;
+    return;
+  }
+  if(!ui.scanning) return;
+  ScanResult result=radio.pollScan(ui.peers,ui.peerCount,ms);
+  if(result==ScanResult::Pending) return;
+  ui.scanning=false;
+  ui.scanFailed=result==ScanResult::Failed;
 }
 void updateSocial(uint32_t ms) {
   if(!social.enabled) return;
@@ -158,7 +176,10 @@ void updateSocial(uint32_t ms) {
   bool recorded=social.recorded;
   social.tick(model);
   if(!recorded && social.recorded) ui.dirty=true;
-  if(radio.lost() && social.phase!=VisitPhase::Idle) social.end(model);
+  if(radio.lost() && social.phase!=VisitPhase::Idle) {
+    if(social.phase==VisitPhase::Outgoing) ui.say("つながらなかったよ",ms);
+    social.end(model);
+  }
   if(old!=VisitPhase::Idle && social.phase==VisitPhase::Idle) { radio.send(goodbye); radio.disconnect(); radio.advertise(model); ui.home(); ui.dirty=true; }
   if(social.phase!=VisitPhase::Idle && elapsed(ms,beatAt,1000)) { beatAt=ms; radio.send(social.packet(model,MessageKind::Beat)); }
   ui.syncVisit(social);
@@ -249,6 +270,10 @@ void diagnostics() {
     Serial.print(",\"schema\":"); Serial.print(model.schema);
     Serial.print(",\"catchBest\":"); Serial.print(model.catchBest);
     Serial.print(",\"page\":"); Serial.print(unsigned(ui.page));
+    Serial.print(",\"scanning\":"); Serial.print(ui.scanning ? "true" : "false");
+    Serial.print(",\"scanFailed\":"); Serial.print(ui.scanFailed ? "true" : "false");
+    Serial.print(",\"peerCount\":"); Serial.print(ui.peerCount);
+    Serial.print(",\"radioStackFreeBytes\":"); Serial.print(radio.stackHeadroom());
     Serial.print(",\"round\":"); Serial.print(unsigned(activity.round));
     Serial.print(",\"catchScore\":"); Serial.print(activity.letters.score);
     Serial.print(",\"catchPlayer\":"); Serial.print(activity.letters.player,2);
@@ -400,7 +425,7 @@ void loop() {
     }
   }
   if(!idle.asleep && ui.page==Page::Home && model.settings.configured) model.discoverEgg();
-  runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms);
+  runActivity(ms); handleIntent(ms); updateSocial(ms); notifications(ms); updateScan(ms);
   uint8_t brightness=idle.asleep ? 0 : model.settings.brightness;
   if(backlight.brightness()!=brightness) backlight.setBrightness(brightness);
   sdBackup.poll(ms,activity.round==Round::None && !orientation.turning); backupStatus(); ms=millis();

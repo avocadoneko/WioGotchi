@@ -60,7 +60,8 @@ struct Ui {
   bool clockRequired=false,clockApply=false;
   Page clockReturn=Page::Home;
   uint16_t bed=23*60, wake=7*60;
-  bool newGeneration=false, dirty=false, saveError=false, sensorOk=true, scanning=false;
+  bool newGeneration=false, dirty=false, saveError=false, sensorOk=true;
+  bool scanning=false, scanFailed=false;
   bool sdAvailable=false, sdBackupOk=false, sdBackupError=false;
   Intent intent=Intent::None;
   Profile peers[8];
@@ -103,6 +104,11 @@ struct Ui {
   void openMenu(MenuTab tab) {
     if(page!=Page::Menu || menu!=tab) cursor=0;
     menu=tab; page=Page::Menu; menuAnimating=false; focusContent();
+  }
+  void startPeerSearch(Social& social) {
+    page=Page::Peers; cursor=0; peerCount=0; scanning=true; scanFailed=false;
+    intent=social.enabled ? Intent::Scan : Intent::Radio;
+    social.enabled=true;
   }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
   void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; focusContent(); }
@@ -376,6 +382,7 @@ struct Ui {
       if(page==Page::MemoryFriends) page=Page::Memories;
       else if(page==Page::Target) { page=Page::Peers; cursor=int(chosenPeer); }
       else if(page==Page::Settings || page==Page::Memories || page==Page::Friends || page==Page::Peers) {
+        if(page==Page::Peers) scanning=false;
         Page previous=page; openMenu(MenuTab::Other);
         cursor=previous==Page::Settings ? 3 : previous==Page::Memories ? 1 : previous==Page::Friends ? 2 : 0;
       } else home();
@@ -424,9 +431,7 @@ struct Ui {
           return;
         }
         if(!m.canSocialize()) { result(m.pet.bugs ? Result::Ill : m.sleeping() ? Result::Sleeping : Result::Unavailable,ms); return; }
-        if(!social.enabled) { social.enabled=true; intent=Intent::Radio; }
-        else intent=Intent::Scan;
-        page=Page::Peers; cursor=0; scanning=true;
+        startPeerSearch(social);
       } else if(item==8) { page=Page::Memories; memory=m.memoryCount ? m.memoryCount-1 : 0; }
       else if(item==9) { page=Page::Friends; cursor=0; }
       else if(item==10) { page=Page::Settings; cursor=0; }
@@ -461,10 +466,10 @@ struct Ui {
       if(confirm && m.memoryCount) { page=Page::MemoryFriends; cursor=0; }
     } else if(page==Page::Friends || page==Page::MemoryFriends) {
       if(direction && m.friendCount) cursor=(cursor+direction+m.friendCount)%m.friendCount;
-    } else if(page==Page::Peers) {
+    } else if(page==Page::Peers && !scanning) {
       if(direction && peerCount) cursor=(cursor+direction+peerCount)%peerCount;
       if(confirm && peerCount) { chosenPeer=cursor; go=true; page=Page::Target; }
-      if(confirm && !peerCount) { intent=Intent::Scan; scanning=true; }
+      if(confirm && !peerCount) startPeerSearch(social);
     } else if(page==Page::Target) {
       if(direction) go=!go;
       if(confirm && social.invite(m,peers[chosenPeer],go,m.random())) { intent=Intent::Invite; page=Page::Visit; }

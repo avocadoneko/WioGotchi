@@ -37,6 +37,38 @@ int main() {
     ui.key(Key::Down,m,social,activity,4); assert(ui.cursor==5);
   }
   {
+    Ui ui; Social nearby;
+    ui.openMenu(MenuTab::Other); ui.peerCount=2; ui.scanFailed=true;
+    ui.key(Key::Confirm,m,nearby,activity,0);
+    assert(ui.page==Page::Peers && ui.scanning && !ui.scanFailed && !ui.peerCount && ui.cursor==0);
+    assert(nearby.enabled && ui.intent==Intent::Radio);
+    ui.intent=Intent::None;
+    ui.key(Key::Confirm,m,nearby,activity,1);
+    assert(ui.page==Page::Peers && ui.intent==Intent::None);
+    ui.key(Key::Up,m,nearby,activity,2);
+    assert(ui.backSelected(m,nearby));
+    ui.key(Key::Confirm,m,nearby,activity,3);
+    assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && !ui.scanning);
+
+    ui.key(Key::Confirm,m,nearby,activity,4);
+    assert(ui.page==Page::Peers && ui.scanning && ui.intent==Intent::Scan);
+    ui.scanning=false; ui.intent=Intent::None; // no peers returned
+    ui.key(Key::Confirm,m,nearby,activity,5);
+    assert(ui.scanning && ui.intent==Intent::Scan);
+    ui.intent=Intent::None;
+    ui.key(Key::Confirm,m,nearby,activity,6);
+    assert(ui.intent==Intent::None && ui.page==Page::Peers);
+    ui.scanning=false; ui.scanFailed=true;
+    ui.key(Key::Confirm,m,nearby,activity,7);
+    assert(ui.scanning && !ui.scanFailed && ui.intent==Intent::Scan);
+    ui.scanning=false; ui.peerCount=2;
+    ui.key(Key::Down,m,nearby,activity,8);
+    ui.key(Key::Confirm,m,nearby,activity,9);
+    assert(ui.page==Page::Target && ui.chosenPeer==1);
+    ui.key(Key::Back,m,nearby,activity,10);
+    assert(ui.page==Page::Peers && ui.cursor==1 && ui.peerCount==2);
+  }
+  {
     Ui ui; ui.openName(m);
     ui.key(Key::Up,m,social,activity,0); assert(ui.name.focus==NameFocus::Tabs);
     ui.key(Key::Up,m,social,activity,1); assert(ui.name.focus==NameFocus::Text);

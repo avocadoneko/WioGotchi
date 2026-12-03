@@ -452,7 +452,14 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
 
   } else if(ui.page==Page::Peers) {
     title(c,"おでかけ");
-    if(!ui.peerCount) text(c,ui.scanning ? "さがしてる" : "ちかくに いるかな？",34,96);
+    if(!ui.peerCount) {
+      const char* result=ui.scanFailed ? "つうしん できないよ" : "みつからなかったよ";
+      text(c,ui.scanning ? "さがしてる" : result,34,96);
+      if(!ui.scanning) {
+        c.fillRoundRect(24,129,174,30,4,contentFocused ? Selected : Panel);
+        text(c,"もういちど さがす",34,136);
+      }
+    }
     unsigned start=unsigned(ui.cursor)/5*5;
     for(unsigned i=start;i<ui.peerCount && i<start+5;++i) {
       int y=40+int(i-start)*32;

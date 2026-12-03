@@ -2,6 +2,7 @@
 #include "../Gopher/Journal.h"
 #include "../Gopher/FileSlots.h"
 #include "../Gopher/Accelerometer.h"
+#include "../Gopher/PeerScan.h"
 #include "file_store.h"
 #include <cassert>
 #include <cstdio>
@@ -46,7 +47,52 @@ struct SensorRegisters {
 };
 uint8_t SensorRegisters::registers[256]={};
 bool SensorRegisters::connected=true;
+static void testPeerAdvertisements() {
+  DiscoveredPeers peers;
+  const uint64_t self=123, firstId=0x123456789abcdef0ULL;
+  PeerAddress first; first.bytes[0]=1;
+  auto advertisement=[](uint64_t id) {
+    std::vector<uint8_t> bytes={2,1,6,25,0xff,0xff,0xff,'G','P',2};
+    for(unsigned i=0;i<8;++i) bytes.push_back(uint8_t(id>>(8*i)));
+    bytes.insert(bytes.end(),{uint8_t(Stage::Adult),uint8_t(Form::Happy),4,'g','o','p','h','e','r','0','1'});
+    return bytes;
+  };
+  auto report=[&](const PeerAddress& address,const std::vector<uint8_t>& packet) {
+    peers.report(self,address,packet.data(),packet.size());
+  };
+  report(first,advertisement(self));
+  report(first,{3,3,0x0f,0x18});
+  auto truncated=advertisement(firstId); truncated.pop_back();
+  report(first,truncated);
+  auto oversized=advertisement(firstId); oversized.resize(32);
+  report(first,oversized);
+  assert(peers.count==0);
+
+  report(first,advertisement(firstId));
+  assert(peers.count==1 && peers.addresses[0]==first);
+  const Profile& p=peers.profiles[0];
+  assert(p.id==firstId && p.stage==Stage::Adult && p.form==Form::Happy && p.color==4);
+  assert(!strcmp(p.name,"gopher01"));
+  const std::vector<uint8_t> response={13,9,'g','o','p','h','e','r','0','1','l','o','n','g'};
+  PeerAddress other=first; ++other.bytes[0];
+  report(other,response);
+  other=first; ++other.type;
+  report(other,response);
+  assert(!strcmp(p.name,"gopher01"));
+  report(first,response);
+  report(first,advertisement(firstId));
+  assert(peers.count==1 && !strcmp(p.name,"gopher01long"));
+
+  for(unsigned i=2;i<=9;++i) {
+    other=PeerAddress(); other.bytes[0]=i;
+    report(other,advertisement(i));
+  }
+  assert(peers.count==8);
+  for(unsigned i=1;i<peers.count;++i)
+    assert(peers.profiles[i].id==i+1 && peers.addresses[i].bytes[0]==i+1);
+}
 int main() {
+  testPeerAdvertisements();
   {
     Accelerometer<SensorRegisters> sensor;
     assert(!sensor.begin());
