@@ -10,7 +10,7 @@ SDK = ROOT / ".arduino/libraries/Seeed_Arduino_rpcBLE-1.0.0/src"
 
 def function(file, signature):
     source = (SDK / file).read_text()
-    start = source.index(signature)
+    start = source.rindex(signature)
     end = source.index("{", start) + 1
     depth = 1
     while depth:
@@ -66,6 +66,7 @@ struct BLEClient {
     bool isConnected() const { return m_isConnected; }
 };
 struct BLEDevice {
+    static BLEClient* getClient() { return nullptr; }
     static unsigned m_appId;
     static void addPeerDevice(void*,bool,unsigned) {}
     static void removePeerDevice(unsigned,bool) {}
@@ -124,8 +125,21 @@ int client_attr_write(uint8_t,uint8_t id,int,uint16_t handle,size_t,uint8_t*) {
     return 0;
 }
 void notification() {}
+struct T_GAP_DEV_STATE {
+    unsigned gap_init_state=0,gap_scan_state=0,gap_adv_state=0,gap_adv_sub_state=0;
+};
+T_GAP_DEV_STATE ble_gap_dev_state;
+constexpr int GAP_INIT_STATE_STACK_READY=1,GAP_SCAN_STATE_IDLE=0,GAP_SCAN_STATE_SCANNING=1;
+constexpr int GAP_ADV_STATE_IDLE=0,GAP_ADV_STATE_ADVERTISING=1,GAP_ADV_TO_IDLE_CAUSE_CONN=1;
+enum { GAP_PARAM_BD_ADDR=0 };
+unsigned callbackQueries=0;
+void gap_get_param(int,uint8_t*) { ++callbackQueries; }
+template<class... Args> void ignoredLog(Args...) {}
+#define RPC_DEBUG(...) ignoredLog(__VA_ARGS__)
+
 """
 functions = [
+    ("BLEDevice.cpp", "void ble_dev_state_evt_handler(T_GAP_DEV_STATE new_state, uint16_t cause)"),
     ("BLEClient.cpp", "bool BLEClient::connect(BLEAddress address, T_GAP_REMOTE_ADDR_TYPE type)"),
     ("BLEClient.cpp", "void BLEClient::disconnect()"),
     ("BLEClient.cpp", "std::map<std::string, BLERemoteService*>* BLEClient::getServices()"),
@@ -136,6 +150,11 @@ functions = [
 fixture += "\n".join(function(file, signature) for file, signature in functions)
 fixture += r"""
 int main() {
+    T_GAP_DEV_STATE readyState;
+    readyState.gap_init_state=GAP_INIT_STATE_STACK_READY;
+    ble_dev_state_evt_handler(readyState,0);
+    assert(callbackQueries==0); // The firmware can still be awaiting the callback return.
+    assert(ble_gap_dev_state.gap_init_state==GAP_INIT_STATE_STACK_READY);
     BLEClient client; activeClient=&client;
     assert(client.connect(BLEAddress(),1));
     assert(registrations==1 && client.getGattcIf()==3 && addressType==1);
@@ -178,7 +197,7 @@ with tempfile.TemporaryDirectory(prefix="wiogotchi-rpcble-test-") as folder:
                     "-Werror", "-fsanitize=address,undefined", str(source), "-o", str(binary)],
                    check=True)
     subprocess.run([str(binary)], check=True)
-print("PASS: rpcBLE registration, private address, early discovery event, CCCD acknowledgement and timeouts")
+print("PASS: callback avoids nested RPC, registration, private address, early completion, CCCD acknowledgement and timeouts")
 
 with tempfile.TemporaryDirectory(prefix="wiogotchi-rpcble-uuid-") as folder:
     temporary = Path(folder)

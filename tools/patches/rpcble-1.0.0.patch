@@ -108,6 +108,52 @@
 +    return &m_servicesMap;
 @@ -357,0 +369 @@
 +        m_haveServices = false;
+--- a/src/BLEDevice.cpp
++++ b/src/BLEDevice.cpp
+@@ -0,0 +1 @@
++/* WioGotchi local fixes, 2026-12-03. See tools/patches/rpcble-1.0.0.patch. */
+@@ -514 +515 @@
+-            le_adv_start();
++            // The application radio task restarts advertising after disconnect.
+@@ -561,3 +562,2 @@
+-            uint8_t bt_addr[6];
+-            gap_get_param(GAP_PARAM_BD_ADDR, bt_addr);
+-            RPC_DEBUG("[BLE Device] Local BT addr: %2x:%2x:%2x:%2x:%2x:%2x\n\r", bt_addr[5], bt_addr[4], bt_addr[3], bt_addr[2], bt_addr[1], bt_addr[0]);
++            // GAP callbacks run while the radio may be awaiting their return.
++            // Reading back parameters here can deadlock the RPC transport.
+@@ -617,29 +617,3 @@
+-void ble_param_update_evt_handler(uint8_t conn_id, uint8_t status, uint16_t cause)
+-{
+-    switch (status)
+-    {
+-    case GAP_CONN_PARAM_UPDATE_STATUS_SUCCESS:
+-    {
+-        uint16_t conn_interval;
+-        uint16_t conn_slave_latency;
+-        uint16_t conn_supervision_timeout;
+-
+-        le_get_conn_param(GAP_PARAM_CONN_INTERVAL, &conn_interval, conn_id);
+-        le_get_conn_param(GAP_PARAM_CONN_LATENCY, &conn_slave_latency, conn_id);
+-        le_get_conn_param(GAP_PARAM_CONN_TIMEOUT, &conn_supervision_timeout, conn_id);
+-        RPC_DEBUG("connParamUpdateEvtHandlerDefault update success:conn_interval 0x%x, conn_slave_latency 0x%x, conn_supervision_timeout 0x%x\n\r", conn_interval, conn_slave_latency, conn_supervision_timeout);
+-        break;
+-    }
+-    case GAP_CONN_PARAM_UPDATE_STATUS_FAIL:
+-    {
+-        RPC_DEBUG("connParamUpdateEvtHandlerDefault update failed: cause 0x%x\n\r", cause);
+-        break;
+-    }
+-    case GAP_CONN_PARAM_UPDATE_STATUS_PENDING:
+-    {
+-        RPC_DEBUG("connParamUpdateEvtHandlerDefault update pending: conn_id %d\n\r", conn_id);
+-        break;
+-    }
+-    default:
+-        break;
+-    }
++void ble_param_update_evt_handler(uint8_t conn_id, uint8_t status, uint16_t cause) {
++
++    RPC_DEBUG("connection parameter update: id %d status %d cause %d", conn_id, status, cause);
 --- a/src/BLEFreeRTOS.cpp
 +++ b/src/BLEFreeRTOS.cpp
 @@ -0,0 +1 @@

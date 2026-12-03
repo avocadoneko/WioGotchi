@@ -24,7 +24,7 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
   volatile LinkStep failedStep=LinkStep::Idle;
   volatile uint16_t gapCause=0;
   const char* volatile work="idle";
-  enum class Operation { Enable, Disable, Advertise, Scan, Connect, Send, Disconnect };
+  enum class Operation { Enable, Disable, Advertise, RestartAdvertising, Scan, Connect, Send, Disconnect };
   struct Request {
     Operation op;
     uint32_t revision=0;
@@ -86,6 +86,7 @@ class Bluetooth : public BLECharacteristicCallbacks, public BLEServerCallbacks {
         if(server) { BLEDevice::stopAdvertising(); disconnectNow(); }
         break;
       case Operation::Advertise: local=r.profile; startAdvertising(); break;
+      case Operation::RestartAdvertising: startAdvertising(); break;
       case Operation::Scan: runScan(r); break;
       case Operation::Connect:
         if(!connectNow(r.address,r.revision) && r.revision==revision) {
@@ -272,6 +273,8 @@ public:
   void onDisconnect(BLEServer* disconnectedServer) override {
     disconnectedServer->removePeerDevice(disconnectedServer->getconnId(),false);
     connected=false; dropped=true;
+    Request request(Operation::RestartAdvertising);
+    enqueue(request);
   }
   bool setEnabled(bool value,const Model& model) {
     if(value && !requests) {
