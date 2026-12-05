@@ -1,7 +1,6 @@
-WioGotchi BLE試遊版の表記
+WioGotchiのクレジットとライセンス
 
 ゲーム制作: avocadoneko
-このパッケージはWio Terminalでの試遊・通信確認用です。
 第三者のコード・素材には、それぞれのライセンスと利用条件が適用されます。
 
 Go Gopher

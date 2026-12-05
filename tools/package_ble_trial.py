@@ -1,4 +1,4 @@
-"""Package the hardware-checked BLE trial. Uses existing build data; never uploads."""
+"""Package the hardware-checked WioGotchi firmware using existing build data."""
 import argparse
 import hashlib
 import io
@@ -79,7 +79,7 @@ def developer_materials(build, metadata):
     options = json.loads((build / "build.options.json").read_text())
     sdk = Path(options["hardwareFolders"].split(",")[0])
     if sdk.name != metadata["board_package"] or options["fqbn"] != metadata["board"]:
-        raise ValueError("Build board/version differs from trial metadata")
+        raise ValueError("Build board/version differs from firmware metadata")
     commands = json.loads((build / "compile_commands.json").read_text())
     toolchain = Path(commands[0]["arguments"][0]).parent
     sources = {}
@@ -117,7 +117,7 @@ def developer_materials(build, metadata):
             sources[name] = stripped.read_bytes()
     sources["BUILDING.txt"] = (
         f"Developer materials for WioGotchi {metadata['package']}\n\n"
-        "Library/core sources and relinkable objects used by the trial.\n"
+        "Library/core sources and relinkable objects used by this release.\n"
         "rpcBLE includes the local fixes recorded in rpcble-1.0.0.patch.\n"
         "Licenses and copyright notices remain in the source files.\n"
         "See sdk/cores/arduino and sdk/libraries/{SPI,Wire} for LGPL-covered sources.\n"
@@ -145,10 +145,10 @@ def package(output):
     metadata = json.loads((DOCS / "firmware.json").read_text())
     binary = (ROOT / "firmware/Gopher.ino.bin").read_bytes()
     if len(binary) != metadata["binary_bytes"] or sha256(binary) != metadata["binary_sha256"]:
-        raise ValueError("Firmware differs from the hardware-checked trial; review firmware.json first")
+        raise ValueError("Firmware differs from the hardware-checked build; review firmware.json first")
     build = ROOT / "build/gopher"
     if (build / "Gopher.ino.bin").read_bytes() != binary:
-        raise ValueError("Build objects do not match the trial binary")
+        raise ValueError("Build objects do not match the distribution binary")
     uf2 = make_uf2(binary)
     materials, licenses = developer_materials(build, metadata)
     files = dict(licenses)

@@ -1,6 +1,6 @@
-# Gopherを育てるゲーム
+# WioGotchi
 
-Wio TerminalでGopherと暮らす育成ゲームの開発版です。ゲーム名は未定です。約6日の成長、お世話、バグ退治、傾きのミニゲーム、夜の睡眠、世代の記録を実装しています。Bluetoothのおでかけは、2台での探索・招待・承諾・30秒以上の交流と帰宅を確認しています。
+Wio TerminalでGopherと暮らす育成ゲームです。ごはんをあげたり、傾きのミニゲームで遊んだりしながら、約6日間の成長を見守ります。近くにWio Terminalがもう1台あれば、Bluetoothでおでかけもできます。
 
 現在は通常の育成時間に戻したビルドです。たまごは10分、ベビーは3日、おとなは3日です。見送り後は待ち時間なしですぐ次のたまごが現れます。実機の確認用データは、世代・設定・おもいで・交流履歴を含めて通常版へ引き継いでいます。`Gopher/Development.h` の `QuickLifecycle` をtrueにした場合だけ、各段階1分の確認用になります。
 
@@ -8,7 +8,7 @@ Wio TerminalでGopherと暮らす育成ゲームの開発版です。ゲーム�
 
 ファームウェアと同じ描画関数と実機の256色変換から生成した画面です。Gopher版の起動は本体で確認済みです。水色のUI、名前のキーボード、最初のぷろろーぐと睡眠のやくそくを追加しています。実機の確認状況は [検証記録](docs/validation.md) に記載しています。
 
-2台でBluetoothのおでかけを試す場合は、[試遊版の導入手順](docs/ble-trial/README.txt)と[確認シート](docs/ble-trial/TEST-REPORT.txt)を使います。実機起動確認済みの通常版から、UF2・手順・ライセンスを含むZIPを作れます。[パッケージの作り方](docs/ble-trial/packaging.md)
+配布ZIPを展開し、`GOPHER.UF2` をWio Terminalにコピーして遊べます。[インストールと遊び方](docs/ble-trial/README.txt) · [配布ZIPの作り方](docs/ble-trial/packaging.md)
 
 ## 操作
 
