@@ -1,13 +1,13 @@
 {
   "package": "v1.0.0",
-  "source_commit": "034b14612c7ccff72cbbd9e8f430cc2adabf9a2b",
-  "binary_sha256": "8ac37be4e78816803e8ac85587304efc99500e0fe36deecf86a49e6e8da449e1",
-  "binary_bytes": 363232,
+  "source_commit": "28bdbe066c2bf89e6df896ce0a9c8ebb65d97cb4",
+  "binary_sha256": "3c375487bddca04f0b42f8482881ed81385617062d2a1736261fd694afb98a2a",
+  "binary_bytes": 363632,
   "board": "Seeeduino:samd:seeed_wio_terminal",
   "board_package": "1.8.6",
   "save_schema": 7,
   "quick_lifecycle": false,
   "ble_protocol": 2,
-  "hardware_boot_checked": "2026-12-03",
-  "two_device_ble_checked": true
+  "hardware_boot_checked": null,
+  "two_device_ble_checked": false
 }

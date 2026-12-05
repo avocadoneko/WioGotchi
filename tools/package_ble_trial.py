@@ -1,4 +1,4 @@
-"""Package the hardware-checked WioGotchi firmware using existing build data."""
+"""Package the recorded WioGotchi firmware using existing build data."""
 import argparse
 import hashlib
 import io
@@ -145,7 +145,7 @@ def package(output):
     metadata = json.loads((DOCS / "firmware.json").read_text())
     binary = (ROOT / "firmware/Gopher.ino.bin").read_bytes()
     if len(binary) != metadata["binary_bytes"] or sha256(binary) != metadata["binary_sha256"]:
-        raise ValueError("Firmware differs from the hardware-checked build; review firmware.json first")
+        raise ValueError("Firmware differs from the recorded build; review firmware.json first")
     build = ROOT / "build/gopher"
     if (build / "Gopher.ino.bin").read_bytes() != binary:
         raise ValueError("Build objects do not match the distribution binary")
@@ -168,7 +168,7 @@ def package(output):
     destination.write_bytes(content)
     destination.with_suffix(".zip.sha256").write_text(sha256(content) + "  " + destination.name + "\n")
     print("Packaged", destination, "(" + str(len(content)) + " bytes)")
-    print("Verified all UF2 payloads against hardware-checked firmware:", sha256(binary))
+    print("Verified all UF2 payloads against recorded firmware:", sha256(binary))
 
 
 def main():

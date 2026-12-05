@@ -11,11 +11,11 @@ python3 tools/package_ble_trial.py
 
 生成物は `dist/WioGotchi-v1.0.0.zip` とZIP全体のSHA-256ファイルです。GitHubで配る場合は、ZIPをReleaseの添付ファイルに追加します。受け取った人は同梱の `README.txt` に従って書き込みます。
 
-`firmware.json` に固定した、2026-12-03に実機の起動とセーブ復元を確認したバイナリを使用します。2台で招待・承諾・30秒以上の交流・帰宅と、再起動を挟まない役割の入れ替えを確認済みです。
+`firmware.json` に記録したバイナリを使用します。このビルドでは、DOT ILLUSTの注意書きをクレジット画面に追加し、PCでの画面表示とWio Terminal向けのビルドを確認しました。このバイナリの実機起動と2台での通信は未確認です。前のビルドの実機確認は [検証記録](../validation.md) に記載しています。
 
 必要なローカル入力は以下です。
 
-- `firmware/Gopher.ino.bin`: サイズ363,232バイト、SHA-256 `8ac37be4e78816803e8ac85587304efc99500e0fe36deecf86a49e6e8da449e1`。
+- `firmware/Gopher.ino.bin` は、`firmware.json` のサイズとSHA-256に一致するバイナリを使用します。
 - `build/gopher/`: そのバイナリを生成したビルド成果物。バイナリ本体・再リンク用オブジェクト・ビルド設定を読みます。
 - ビルド時のSeeed SAMD Boards 1.8.6、CMSIS 5.7.0、CMSIS-Atmel 1.2.1、GCC 7-2017q4と、`.arduino/libraries/` の固定版ライブラリ。
 
