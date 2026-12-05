@@ -12,16 +12,6 @@ https://creativecommons.org/licenses/by/4.0/
 このゲームでは原作をもとに、ドット絵化、色・衣装・姿の変更とアニメーションを
 加えています。原作者やGoプロジェクトによる公式作品・推奨作品ではありません。
 
-DOT ILLUST
-
-ドット絵素材: nko / DOT ILLUST
-https://dot-illust.net/
-利用規約: https://dot-illust.net/terms/
-ゲームの構成データとして組み込んでいます。
-DOT ILLUSTの素材をゲームから独立した素材として再配布・販売することは禁止です。
-この条件はDOT ILLUSTの素材についてのもので、CC BYや各コードライセンスに
-基づく権利を制限するものではありません。
-
 Font
 
 M PLUS Rounded 1c Mediumから、必要な文字をビットマップ化しています。

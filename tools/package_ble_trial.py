@@ -131,7 +131,7 @@ def developer_materials(build, metadata):
         "with arm-none-eabi-ar r, to link against a modified library. Keep the same ABI.\n"
         "The linker script reserves 0x0000-0x3fff for the existing bootloader.\n"
         "The script writes output/Gopher.ino.{elf,bin}; it never flashes a device.\n"
-        "No game saves, device identifiers, raw DOT ILLUST PNGs or standalone image\n"
+        "No game saves, device identifiers, raw artwork files or standalone image\n"
         "headers are included. Game objects contain artwork as part of the game.\n"
     ).encode("utf-8")
     licenses = {"licenses/LGPL-2.1.txt": (DOCS / "LGPL-2.1.txt").read_bytes()}
