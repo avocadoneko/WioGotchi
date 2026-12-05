@@ -12,7 +12,7 @@ inline const char* creditLine(unsigned page,unsigned line) {
     {CreatorName,"","","","","","",""},
     {"The Go gopher was designed","by Renée French.","","CC BY 4.0",
      "go.dev/blog/gopher","creativecommons.org/licenses/","by/4.0/",""},
-    {"DOT ILLUST / nko","dot-illust.net","","","","","",""}
+    {"DOT ILLUST / nko","dot-illust.net","","素材の再配布・販売は禁止です","","","",""}
   };
   return lines[page%CreditsPages][line%8];
 }
