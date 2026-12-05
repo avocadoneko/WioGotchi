@@ -1,54 +1,57 @@
 #pragma once
 #include "Model.h"
 namespace gopher {
-enum class NameFocus : uint8_t { Text, Tabs, Keys };
+enum class NameSelection : uint8_t { Letter, Tab, Erase, Confirm };
 struct NameEditor {
-  static constexpr unsigned ConfirmTab=4,EraseTab=5,TabCount=6;
+  static constexpr unsigned TabCount=4,Columns=8;
   char value[17]="gopher";
-  NameFocus focus=NameFocus::Keys;
-  unsigned group=0, cell=0, position=0;
-  bool replace=true;
+  NameSelection selection=NameSelection::Letter;
+  unsigned group=0,cell=0;
   static const char* letters(unsigned group) {
     static const char* groups[]={"abcdefghijklmnopqrstuvwxyz","ABCDEFGHIJKLMNOPQRSTUVWXYZ","0123456789","!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"};
-    return group<4 ? groups[group] : "";
+    return group<TabCount ? groups[group] : "";
   }
   static const char* tab(unsigned group) {
-    static const char* labels[]={"abc","ABC","123","!?","きめる","けす"};
+    static const char* labels[]={"abc","ABC","123","!?"};
     return labels[group<TabCount ? group : 0];
   }
   void begin(const char* current) {
-    *this=NameEditor(); strncpy(value,current,16); value[16]=0; position=strlen(value);
+    *this=NameEditor(); strncpy(value,current,16); value[16]=0;
   }
   void move(int dx,int dy) {
-    if(focus==NameFocus::Text) {
-      if(dx) { replace=false; position=unsigned(clamp(int(position)+dx,0,int(strlen(value)))); }
-      if(dy>0) focus=NameFocus::Tabs;
-      return;
+    switch(selection) {
+      case NameSelection::Tab:
+        if(dx) { group=unsigned(clamp(int(group)+dx,0,int(TabCount)-1)); cell=group*Columns/TabCount; }
+        if(dy>0) selection=NameSelection::Letter;
+        break;
+      case NameSelection::Letter: {
+        int count=strlen(letters(group));
+        if(dx && count) cell=unsigned((int(cell)+dx+count)%count);
+        if(dy<0) {
+          if(cell<Columns) selection=NameSelection::Tab;
+          else cell-=Columns;
+        } else if(dy>0) {
+          if(cell+Columns<unsigned(count)) cell+=Columns;
+          else selection=cell%Columns<Columns/2 ? NameSelection::Erase : NameSelection::Confirm;
+        }
+        break;
+      }
+      case NameSelection::Erase:
+      case NameSelection::Confirm:
+        if(dx) selection=dx<0 ? NameSelection::Erase : NameSelection::Confirm;
+        if(dy<0) selection=NameSelection::Letter;
+        break;
     }
-    if(focus==NameFocus::Tabs) {
-      unsigned count=TabCount;
-      if(dx) { group=unsigned((int(group)+dx+int(count))%int(count)); cell=0; }
-      if(dy<0) focus=NameFocus::Text;
-      if(dy>0 && group<4) focus=NameFocus::Keys;
-      return;
-    }
-    unsigned count=strlen(letters(group));
-    if(!count) return;
-    if(dx) cell=unsigned((int(cell)+dx+int(count))%int(count));
-    if(dy<0) { if(cell<8) focus=NameFocus::Tabs; else cell-=8; }
-    if(dy>0) { if(cell+8<count) cell+=8; else cell=cell%8<count ? cell%8 : 0; }
   }
   bool insert() {
-    if(group>=4 || cell>=strlen(letters(group))) return false;
-    if(replace) { value[0]=0; position=0; replace=false; }
     unsigned length=strlen(value);
-    if(length>=16) return false;
-    memmove(value+position+1,value+position,length-position+1);
-    value[position++]=letters(group)[cell]; return true;
+    const char* groupLetters=letters(group);
+    if(length>=16 || cell>=strlen(groupLetters)) return false;
+    value[length]=groupLetters[cell]; value[length+1]=0; return true;
   }
   void erase() {
-    if(replace) { value[0]=0; position=0; replace=false; return; }
-    if(position) { memmove(value+position-1,value+position,strlen(value+position)+1); --position; }
+    unsigned length=strlen(value);
+    if(length) value[length-1]=0;
   }
 };
 }

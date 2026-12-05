@@ -51,9 +51,9 @@ template<class C> void roomControls(SceneCanvas<C>& scene,bool farewell=false) {
   scene.canvas.fillRect(0,0,320,28,Paper);
   if(!farewell) rightHint(scene.canvas,"↓ ようす");
 }
-template<class C> void backButton(C& c,bool selected) {
-  c.fillRoundRect(242,2,70,23,4,selected ? Blue : Panel);
-  text(c,"もどる",256,6,selected ? White : Ink);
+template<class C> void selectionButton(C& c,const char* label,int x,int y,int width,bool selected) {
+  c.fillRoundRect(x,y,width,23,4,selected ? Blue : Panel);
+  text(c,label,x+(width-textWidth(label))/2,y+4,selected ? White : Ink);
 }
 template<class C> struct StatusCanvas {
   C& canvas; int offset;

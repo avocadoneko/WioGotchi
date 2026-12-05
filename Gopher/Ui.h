@@ -14,6 +14,7 @@ enum class MenuTab : uint8_t { Care, Other };
 enum class Intent : uint8_t { None, Radio, Scan, Invite, Accept, Reject, Leave };
 constexpr unsigned MenuCount=15, CreditsItem=12, AdminItem=13, SouvenirItem=14, MenuColumns=3;
 constexpr unsigned PreviewForms=10;
+constexpr unsigned ProloguePages=2;
 constexpr int SensorsSetting=6,ClockSetting=7,SpritesSetting=8,SettingsCount=QuickLifecycle ? 9 : 8;
 inline Stage previewStage(unsigned row) { return row==9 ? Stage::Angel : row ? Stage::Adult : Stage::Baby; }
 inline Form previewForm(unsigned row) { return row && row<9 ? Form(row-1) : Form::Maru; }
@@ -142,11 +143,13 @@ struct Ui {
   bool hasBack(const Model& m,const Social& social) const {
     if(page==Page::Home || page==Page::Status) return false;
     if(page==Page::Incoming || page==Page::VisitFarewell) return false;
-    if(page==Page::Prologue) return prologue>0;
+    if(page==Page::Prologue) return false;
+    if(page==Page::Name) return m.settings.configured;
     if(page==Page::Clock) return !clockRequired || !m.settings.configured;
     if(page==Page::Visit && social.phase==VisitPhase::Visiting) return !social.guest;
     return true;
   }
+  bool backOnLeft() const { return page==Page::Clock || page==Page::SleepPromise || page==Page::Sleep; }
   bool backSelected(const Model& m,const Social& social) const {
     return hasBack(m,social) && focusPage==page && backFocused;
   }
@@ -155,17 +158,17 @@ struct Ui {
     if(!hasBack(m,social) || key==Key::Back) return false;
     if(backFocused) {
       if(key==Key::Confirm) { backFocused=false; key=Key::Back; return false; }
-      if(key==Key::Down || key==Key::Left) backFocused=false;
+      if(key==Key::Down || key==(backOnLeft() ? Key::Right : Key::Left)) backFocused=false;
       return true;
     }
     bool enter=false;
-    if(page==Page::Clock) enter=key==Key::Right && clock.field==4;
-    else if(page==Page::Sleep) enter=key==Key::Right && field==1;
+    if(page==Page::Clock) enter=key==Key::Left && clock.field==0;
+    else if(page==Page::Sleep) enter=key==Key::Left && field==0;
     else if(page==Page::SouvenirSlot) enter=key==Key::Right && souvenirSlot==SouvenirSlots-1;
     else if(key==Key::Up) {
       if(page==Page::Menu) enter=cursor<int(MenuColumns);
       else if(page==Page::Settings || page==Page::Peers || page==Page::Friends || page==Page::MemoryFriends) enter=cursor==0;
-      else if(page==Page::Name) enter=name.focus==NameFocus::Text;
+      else if(page==Page::Name) enter=name.selection==NameSelection::Tab;
       else if(page==Page::Souvenirs) enter=souvenirPosition(souvenirItem)<4;
       else if(page==Page::Admin) enter=admin.view==AdminView::Scores;
       else enter=true;
@@ -262,8 +265,7 @@ struct Ui {
     bool confirm=key==Key::Confirm;
     int direction=key==Key::Left || key==Key::Up ? -1 : key==Key::Right || key==Key::Down ? 1 : 0;
     if(page==Page::Prologue) {
-      if(key==Key::Back && prologue) --prologue;
-      if(confirm && prologue==2) openName(m);
+      if(confirm && prologue+1==ProloguePages) openName(m);
       else if(confirm) ++prologue;
       return;
     }
@@ -273,24 +275,23 @@ struct Ui {
       return;
     }
     if(page==Page::Name) {
-      name.move(key==Key::Left ? -1 : key==Key::Right ? 1 : 0,
-        key==Key::Up ? -1 : key==Key::Down ? 1 : 0);
       if(key==Key::Back) {
         if(m.settings.configured) { page=Page::Settings; cursor=0; }
-        else { page=Page::Prologue; prologue=2; }
         return;
       }
-      if(confirm) {
-        if(name.focus==NameFocus::Text) name.focus=name.group<4 ? NameFocus::Keys : NameFocus::Tabs;
-        else if(name.focus==NameFocus::Tabs) {
-          if(name.group<4) name.focus=NameFocus::Keys;
-          else if(name.group==NameEditor::EraseTab) name.erase();
-        } else if(!name.insert()) say("16もじまでだよ",ms);
-      }
-      if(confirm && name.focus==NameFocus::Tabs && name.group==NameEditor::ConfirmTab) {
+      if(!confirm) {
+        name.move(key==Key::Left ? -1 : key==Key::Right ? 1 : 0, key==Key::Up ? -1 : key==Key::Down ? 1 : 0);
+      } else if(name.selection==NameSelection::Tab) {
+        name.move(0,1);
+      } else if(name.selection==NameSelection::Letter) {
+        if(!name.insert()) say("16もじまでだよ",ms);
+        else toast=nullptr;
+      } else if(name.selection==NameSelection::Erase) {
+        name.erase(); toast=nullptr;
+      } else {
         if(!validName(name.value)) say("なまえを いれてね",ms);
         else {
-          memcpy(m.settings.username,name.value,17); dirty=true;
+          memcpy(m.settings.username,name.value,17); dirty=true; toast=nullptr;
           if(!m.settings.configured) {
             openSleep(m); page=Page::SleepPromise;
             if(clockRequired) openClock(m,clock.timestamp());
@@ -302,8 +303,8 @@ struct Ui {
     }
     if(page==Page::Clock) {
       if(key==Key::Left || key==Key::Right) clock.move(key==Key::Left ? -1 : 1);
-      if(key==Key::Up || key==Key::Down) clock.adjust(key==Key::Up ? 1 : -1);
-      if(confirm) { clockApply=true; page=clockReturn; if(page==Page::Settings) cursor=ClockSetting; }
+      if(clock.field<ClockEditor::ConfirmField && (key==Key::Up || key==Key::Down)) clock.adjust(key==Key::Up ? 1 : -1);
+      if(confirm && clock.field==ClockEditor::ConfirmField) { clockApply=true; page=clockReturn; if(page==Page::Settings) cursor=ClockSetting; }
       else if(key==Key::Back && (!clockRequired || !m.settings.configured)) {
         if(!m.settings.configured) openName(m);
         else { page=Page::Settings; cursor=ClockSetting; }
@@ -311,7 +312,8 @@ struct Ui {
       return;
     }
     if(page==Page::Sleep) {
-      if(key==Key::Left || key==Key::Right) field=1-field;
+      if(key==Key::Left) field=0;
+      if(key==Key::Right) field=1;
       if(key==Key::Up || key==Key::Down) {
         int step=key==Key::Up ? 15 : -15;
         if(!field) { int offset=(bed+1440-1200)%1440; offset=(offset+step+315)%315; bed=(1200+offset)%1440; }

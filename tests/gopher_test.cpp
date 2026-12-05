@@ -166,14 +166,18 @@ int main() {
     ui.key(Key::Back,m,social,activity,0); assert(ui.page==Page::Clock);
     ui.key(Key::Right,m,social,activity,1); assert(ui.clock.field==4);
     uint32_t entered=ui.clock.timestamp();
+    ui.key(Key::Confirm,m,social,activity,2); assert(!ui.clockApply && ui.page==Page::Clock);
+    ui.key(Key::Right,m,social,activity,2); assert(ui.clock.field==ClockEditor::ConfirmField);
+    ui.key(Key::Up,m,social,activity,2); assert(ui.clock.timestamp()==entered);
     ui.key(Key::Confirm,m,social,activity,2);
-    assert(ui.clockApply && ui.page==Page::Home && ui.clock.timestamp()==entered && ui.clock.field==4);
+    assert(ui.clockApply && ui.page==Page::Home && ui.clock.timestamp()==entered);
     ui=Ui(); ui.page=Page::Settings; ui.cursor=ClockSetting;
     ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Clock && ui.clock.field==3);
     ui.key(Key::Back,m,social,activity,4); assert(ui.page==Page::Settings && !ui.clockApply);
     m.settings.configured=0; ui.boot(m,true,m.now); ui.openName(m);
-    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.name.selection=NameSelection::Confirm;
     ui.key(Key::Confirm,m,social,activity,5); assert(ui.page==Page::Clock && ui.clock.field==3);
+    ui.key(Key::Right,m,social,activity,6); ui.key(Key::Right,m,social,activity,6);
     ui.key(Key::Confirm,m,social,activity,6); assert(ui.page==Page::SleepPromise && ui.clockApply);
   }
   {
@@ -515,48 +519,50 @@ int main() {
   }
   {
     bool available[127]={}; unsigned characters=0;
-    for(unsigned group=0;group<4;++group) for(const char* p=NameEditor::letters(group);*p;++p) {
+    for(unsigned group=0;group<NameEditor::TabCount;++group) for(const char* p=NameEditor::letters(group);*p;++p) {
       assert(*p>=33 && *p<=126 && !available[unsigned(*p)]); available[unsigned(*p)]=true; ++characters;
     }
     assert(characters==94);
     NameEditor editor; editor.begin("gopher"); editor.cell=13;
-    assert(editor.insert() && !strcmp(editor.value,"n")); // first input replaces the default
-    editor.cell=0; editor.insert(); assert(!strcmp(editor.value,"na"));
-    editor.focus=NameFocus::Text; editor.move(-1,0); editor.cell=1; editor.focus=NameFocus::Keys;
-    assert(editor.insert() && !strcmp(editor.value,"nba"));
-    editor.erase(); assert(!strcmp(editor.value,"na"));
-    editor.begin("abcdefghijklmnop"); editor.replace=false;
+    assert(editor.insert() && !strcmp(editor.value,"gophern"));
+    editor.erase(); assert(!strcmp(editor.value,"gopher"));
+    editor.begin("abcdefghijklmnop");
     assert(!editor.insert() && strlen(editor.value)==16);
     editor.erase(); assert(strlen(editor.value)==15 && editor.insert());
-    editor.begin("gopher"); editor.erase(); assert(!editor.value[0]);
+    editor.begin("gopher"); editor.erase(); assert(!strcmp(editor.value,"gophe"));
     Model m; m.begin(20000*Day+8*Hour,1,1); Ui ui; Social s; Activity a; ui.boot(m);
-    assert(ui.page==Page::Prologue); ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1);
-    ui.key(Key::Back,m,s,a,0); assert(ui.prologue==0);
-    ui.key(Key::Up,m,s,a,0); assert(ui.page==Page::Prologue && !ui.prologue);
-    for(int step=0;step<3;++step) ui.key(Key::Confirm,m,s,a,0);
-    assert(ui.page==Page::Name);
-    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    assert(ui.page==Page::Prologue && !ui.hasBack(m,s));
+    ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1 && !ui.hasBack(m,s));
+    ui.key(Key::Back,m,s,a,0); assert(ui.prologue==1);
+    ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Name && !ui.hasBack(m,s));
+    ui.key(Key::Back,m,s,a,0); assert(ui.page==Page::Name);
+    for(int step=0;step<4;++step) ui.key(Key::Down,m,s,a,0);
+    assert(ui.name.selection==NameSelection::Erase);
+    ui.key(Key::Right,m,s,a,0); assert(ui.name.selection==NameSelection::Confirm);
     ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::SleepPromise && !strcmp(m.settings.username,"gopher"));
     ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Sleep);
+    ui.key(Key::Right,m,s,a,0); ui.key(Key::Right,m,s,a,0); assert(ui.field==1);
+    ui.key(Key::Up,m,s,a,0); assert(ui.wake==7*60+15 && ui.bed==23*60);
+    ui.key(Key::Left,m,s,a,0); ui.key(Key::Down,m,s,a,0);
+    assert(ui.field==0 && ui.bed==23*60-15 && m.settings.bed==23*60);
     ui.key(Key::Back,m,s,a,0); assert(ui.page==Page::SleepPromise);
+    ui.key(Key::Confirm,m,s,a,0); ui.key(Key::Confirm,m,s,a,0);
+    assert(ui.page==Page::Home && m.settings.configured && m.pet.eggFound);
     m.settings.configured=1; ui.openName(m); ui.name.cell=13; ui.key(Key::Confirm,m,s,a,1);
-    assert(!strcmp(ui.name.value,"n") && !strcmp(m.settings.username,"gopher"));
+    assert(!strcmp(ui.name.value,"gophern") && !strcmp(m.settings.username,"gopher"));
     ui.key(Key::Back,m,s,a,1); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"gopher"));
-    ui.openName(m); ui.key(Key::Up,m,s,a,2); ui.key(Key::Left,m,s,a,2);
-    assert(ui.name.focus==NameFocus::Tabs && ui.name.group==NameEditor::EraseTab);
-    ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Name && !*ui.name.value);
-    ui.key(Key::Right,m,s,a,2); ui.key(Key::Down,m,s,a,2); ui.key(Key::Confirm,m,s,a,2);
-    assert(ui.name.group==0 && !strcmp(ui.name.value,"a"));
-    ui.name.focus=NameFocus::Tabs; ui.name.group=NameEditor::EraseTab;
-    ui.key(Key::Up,m,s,a,2); ui.key(Key::Confirm,m,s,a,2);
-    assert(ui.name.focus==NameFocus::Tabs); // action tabs never strand focus in an empty keyboard
+    ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Name);
+    for(int step=0;step<4;++step) ui.key(Key::Down,m,s,a,2);
+    assert(ui.name.selection==NameSelection::Erase);
+    ui.key(Key::Confirm,m,s,a,2); assert(!strcmp(ui.name.value,"gophe"));
+    for(int step=0;step<5;++step) ui.key(Key::Confirm,m,s,a,2);
     ui.key(Key::Confirm,m,s,a,2); assert(!*ui.name.value);
-    ui.name.focus=NameFocus::Tabs; ui.name.group=4;
+    ui.key(Key::Right,m,s,a,2);
     ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Name && !strcmp(m.settings.username,"gopher"));
-    ui.openName(m); ui.key(Key::Confirm,m,s,a,2); // enter a letter, then choose the on-screen confirm tab
-    ui.key(Key::Up,m,s,a,2); ui.key(Key::Left,m,s,a,2); ui.key(Key::Left,m,s,a,2);
-    assert(ui.name.focus==NameFocus::Tabs && ui.name.group==4 && !strcmp(ui.name.value,"a"));
-    ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"a"));
+    ui.key(Key::Up,m,s,a,2); ui.key(Key::Confirm,m,s,a,2);
+    ui.key(Key::Down,m,s,a,2); ui.key(Key::Right,m,s,a,2);
+    assert(ui.name.selection==NameSelection::Confirm && !strcmp(ui.name.value,"y"));
+    ui.key(Key::Confirm,m,s,a,2); assert(ui.page==Page::Settings && !strcmp(m.settings.username,"y"));
     ui.home(); ui.key(Key::Down,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Right,m,s,a,3); assert(ui.page==Page::Status);
     ui.key(Key::Confirm,m,s,a,3); assert(ui.page==Page::Status);

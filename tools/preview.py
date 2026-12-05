@@ -53,11 +53,11 @@ sheet([(name,label) for name,label in [("room","へや"),("snack","おやつ"),
        ("petting","なでる"),("debug","たいじ")]] if args.font else
       [(name,name) for name in ["room","snack","petting","debug"]],
       2, 2, "docs/gopher-play.png")
-sheet([(name,label) for name,label in [("prologue-0","ぷろろーぐ"),("prologue-1","たまご"),
-       ("name-setup","おなまえは？"),("promise","いっしょに やくそく"),
-       ("sleep-setting","ねるじかんの やくそく"),("status","じょうたい")]] if args.font else
-      [(name,name) for name in ["prologue-0","prologue-1","name-setup","promise","sleep-setting","status"]],
-      2, 2, "docs/gopher-onboarding.png")
+onboarding = [("prologue-0", "01 帰宅"), ("prologue-1", "02 たまご"),
+              ("name-setup", "03 ユーザー名"), ("clock-setup", "04 時計合わせ"),
+              ("promise", "05 睡眠の約束"), ("sleep-setup", "06 寝る・起きる時刻"),
+              ("first-room", "07 最初の部屋"), ("name", "設定から名前を変更")]
+sheet(onboarding if args.font else [(name, name) for name, _ in onboarding], 2, 2, "docs/gopher-onboarding.png")
 sheet([(name,label) for name,label in [("prologue-1","たまご"),("menu","おせわ"),
        ("snack","おやつ"),("night","おやすみ")]] if args.font else
       [(name,name) for name in ["prologue-1","menu","snack","night"]],

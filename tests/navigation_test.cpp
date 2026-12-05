@@ -12,17 +12,17 @@ int main() {
   Model m=baby(); Social social; Activity activity;
   for(Page page:{Page::Menu,Page::Settings,Page::Name,Page::Sleep,Page::Memories,Page::MemoryFriends,
       Page::Friends,Page::Peers,Page::Target,Page::Visit,Page::Activity,
-      Page::Prologue,Page::SleepPromise,Page::Credits,Page::Sprites,Page::Sensors,Page::Clock,
+      Page::SleepPromise,Page::Credits,Page::Sprites,Page::Sensors,Page::Clock,
       Page::Admin,Page::Souvenirs,Page::SouvenirSlot,Page::Games}) {
-    Ui ui; ui.page=page; ui.prologue=1; ui.clock.field=4; ui.field=1;
-    ui.name.focus=NameFocus::Text; ui.souvenirSlot=SouvenirSlots-1;
+    Ui ui; ui.page=page; ui.clock.field=0; ui.field=0;
+    ui.name.selection=NameSelection::Tab; ui.souvenirSlot=SouvenirSlots-1;
     Model before=m;
-    Key enter=page==Page::Clock || page==Page::Sleep || page==Page::SouvenirSlot ? Key::Right : Key::Up;
+    Key enter=page==Page::Clock || page==Page::Sleep ? Key::Left : page==Page::SouvenirSlot ? Key::Right : Key::Up;
     assert(ui.hasBack(m,social));
     ui.key(enter,m,social,activity,0);
     assert(ui.page==page && ui.backSelected(m,social) && !ui.clockApply && !ui.dirty);
     assert(!memcmp(&m,&before,sizeof(m)));
-    ui.key(Key::Down,m,social,activity,1); assert(!ui.backSelected(m,social));
+    ui.key(ui.backOnLeft() ? Key::Right : Key::Down,m,social,activity,1); assert(!ui.backSelected(m,social));
     ui.key(enter,m,social,activity,2); assert(ui.backSelected(m,social));
     ui.key(Key::Confirm,m,social,activity,3);
     assert(!ui.backSelected(m,social) && !ui.clockApply && !memcmp(&m,&before,sizeof(m)));
@@ -118,13 +118,14 @@ int main() {
   }
   {
     Ui ui; ui.openName(m);
-    ui.key(Key::Up,m,social,activity,0); assert(ui.name.focus==NameFocus::Tabs);
-    ui.key(Key::Up,m,social,activity,1); assert(ui.name.focus==NameFocus::Text);
-    ui.key(Key::Up,m,social,activity,2); assert(ui.backSelected(m,social));
+    ui.key(Key::Up,m,social,activity,0); assert(ui.name.selection==NameSelection::Tab);
+    ui.key(Key::Up,m,social,activity,1); assert(ui.backSelected(m,social));
     ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Settings && !ui.dirty);
     ui.clockRequired=true; ui.openClock(m); ui.clock.field=4;
     ui.key(Key::Right,m,social,activity,4);
-    assert(!ui.hasBack(m,social) && ui.clock.field==0 && !ui.backSelected(m,social));
+    assert(!ui.hasBack(m,social) && ui.clock.field==ClockEditor::ConfirmField && !ui.backSelected(m,social));
+    ui.key(Key::Right,m,social,activity,5); assert(ui.clock.field==ClockEditor::ConfirmField);
+    ui.key(Key::Left,m,social,activity,6); assert(ui.clock.field==4);
   }
   {
     Ui ui; ui.key(Key::Up,m,social,activity,0); assert(ui.page==Page::Home);

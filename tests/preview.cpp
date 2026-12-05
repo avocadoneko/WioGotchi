@@ -12,7 +12,9 @@ struct FloorCanvas:Canvas {
 };
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
-  for(const char* label:{"メニュー","ようす","きめる","もどる","けす","はい","いいえ","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた"}) {
+  for(const char* label:{"メニュー","ようす","けってい","もどる","けす","はい","いいえ","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた",
+                        "あるひ　いえに　かえると","たまごが　ひとつ　ありました","いまなんじ？",
+                        "ねるじかんは？","ねるじかん　を　まもって","けんこうな　まいにちを　おくろう"}) {
     const uint8_t* p=reinterpret_cast<const uint8_t*>(label);
     while(*p) {
       uint32_t cp=nextCodepoint(p); bool found=false;
@@ -26,7 +28,12 @@ int main(int argc,char** argv) {
     for(unsigned page=0;page<=unsigned(Page::Games);++page) {
       Ui view; view.page=Page(page); view.prologue=1;
       render(canvas,m,view,social,activity,1000);
-      for(int y=0;y<28;++y) for(int x=0;x<240;++x)
+      bool leftBack=view.hasBack(m,social) && view.backOnLeft();
+      if(leftBack) {
+        assert(canvas.pixels[14][12]==Canvas::displayColor(Panel));
+        assert(canvas.pixels[14][244]==Canvas::displayColor(Paper));
+      }
+      for(int y=0;y<28;++y) for(int x=leftBack ? 78 : 0;x<240;++x)
         assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     }
     Ui view; view.openMenu(MenuTab::Care);
@@ -178,9 +185,36 @@ int main(int argc,char** argv) {
   }
   ui.openName(m);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name.ppm").c_str());
-  m.settings.configured=0;
-  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-name-setup.ppm").c_str());
-  m.settings.configured=1; ui.page=Page::Settings;
+  {
+    uint32_t stamp=clockTimestamp(2026,12,6,12);
+    Model firstGame; firstGame.begin(stamp,1234,1);
+    Ui setup; setup.frame=50; setup.boot(firstGame,true,stamp);
+    auto press=[&](Key key) { setup.key(key,firstGame,social,activity,1000); };
+    auto capture=[&](const std::string& name,Page page) {
+      assert(setup.page==page);
+      render(canvas,firstGame,setup,social,activity,1000);
+      canvas.save((root+"-"+name+".ppm").c_str());
+    };
+    for(unsigned i=0;i<ProloguePages;++i) {
+      capture("prologue-"+std::to_string(i),Page::Prologue);
+      press(Key::Confirm);
+    }
+    capture("name-setup",Page::Name);
+    for(int i=0;i<4;++i) press(Key::Down);
+    press(Key::Right);
+    press(Key::Confirm);
+    capture("clock-setup",Page::Clock);
+    press(Key::Right); press(Key::Right); press(Key::Confirm);
+    assert(setup.clockApply);
+    firstGame.setClock(setup.clock.timestamp());
+    setup.clockApply=setup.clockRequired=false;
+    capture("promise",Page::SleepPromise);
+    press(Key::Confirm);
+    capture("sleep-setup",Page::Sleep);
+    press(Key::Confirm);
+    capture("first-room",Page::Home);
+  }
+  ui.page=Page::Settings;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-settings.ppm").c_str());
   ui.openClock(m,clockTimestamp(2026,11,16,14,30));
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-clock-setting.ppm").c_str());
@@ -194,12 +228,6 @@ int main(int argc,char** argv) {
   ui.field=0; ui.sensorOk=false;
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-sensors-unavailable.ppm").c_str());
   ui.sensorOk=true;
-  ui.page=Page::Prologue;
-  for(unsigned i=0;i<3;++i) {
-    ui.prologue=i; render(canvas,m,ui,social,activity,1000); canvas.save((root+"-prologue-"+std::to_string(i)+".ppm").c_str());
-  }
-  ui.page=Page::SleepPromise;
-  render(canvas,m,ui,social,activity,1000); canvas.save((root+"-promise.ppm").c_str());
   m.pet.stage=Stage::Baby; ui.page=Page::Activity;
   activity.start(Round::Snack,0);
   render(canvas,m,ui,social,activity,1000); canvas.save((root+"-snack.ppm").c_str());
