@@ -12,7 +12,7 @@ struct FloorCanvas:Canvas {
 };
 int main(int argc,char** argv) {
   std::string root=argc>1 ? argv[1] : "build/gopher";
-  for(const char* label:{"メニュー","ようす","けってい","もどる","けす","はい","いいえ","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた",
+  for(const char* label:{"メニュー","ようす","けってい","けす","はい","いいえ","↓ ようす","↑ とじる","↑↓ きりかえ  ←→ すがた",
                         "あるひ　いえに　かえると","たまごが　ひとつ　ありました","いまなんじ？",
                         "ねるじかんは？","ねるじかん　を　まもって","けんこうな　まいにちを　おくろう"}) {
     const uint8_t* p=reinterpret_cast<const uint8_t*>(label);
@@ -28,21 +28,16 @@ int main(int argc,char** argv) {
     for(unsigned page=0;page<=unsigned(Page::Games);++page) {
       Ui view; view.page=Page(page); view.prologue=1;
       render(canvas,m,view,social,activity,1000);
-      bool leftBack=view.hasBack(m,social) && view.backOnLeft();
-      if(leftBack) {
-        assert(canvas.pixels[14][12]==Canvas::displayColor(Panel));
-        assert(canvas.pixels[14][244]==Canvas::displayColor(Paper));
+      bool titled=sceneInset(view.page,m,activity)==0;
+      for(int x=0;x<320;++x) {
+        assert(canvas.pixels[0][x]==Canvas::displayColor(titled ? Blue : Paper));
+        for(int y=0;y<28;++y) {
+          assert(canvas.pixels[y][x]!=Canvas::displayColor(Panel));
+          assert(canvas.pixels[y][x]!=Canvas::displayColor(Selected));
+        }
       }
-      for(int y=0;y<28;++y) for(int x=leftBack ? 78 : 0;x<240;++x)
-        assert(canvas.pixels[y][x]==Canvas::displayColor(Paper));
     }
-    Ui view; view.openMenu(MenuTab::Care);
-    render(canvas,m,view,social,activity,1000);
-    assert(canvas.pixels[14][244]==Canvas::displayColor(Panel));
-    view.key(Key::Up,m,social,activity,1000);
-    render(canvas,m,view,social,activity,1000);
-    assert(canvas.pixels[14][244]==Canvas::displayColor(Blue));
-    canvas.save((root+"-menu-back.ppm").c_str());
+    Ui view;
     view.home(); Canvas room;
     render(room,m,view,social,activity,1000);
     view.key(Key::Down,m,social,activity,1000);
@@ -72,7 +67,7 @@ int main(int argc,char** argv) {
     statusIcon(sliding,Illustration::Meal,12,19,2);
     for(MenuTab tab:{MenuTab::Care,MenuTab::Other}) for(int offset=-320;offset<=320;offset+=20) {
       MenuCanvas<FloorCanvas> moving(bounded,offset);
-      menuGrid(moving,m,social,tab,0,true);
+      menuGrid(moving,m,social,tab,0);
     }
   }
   {

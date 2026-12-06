@@ -162,11 +162,11 @@ template<class C> void home(C& c,const Model& m,const Ui& ui,const Social& socia
     bug(c,flyX-16,flyY-16,2,ui.frame+i*3);
   }
 }
-template<class C> void menuGrid(C& c,const Model& m,const Social& social,MenuTab tab,int cursor,bool focused) {
+template<class C> void menuGrid(C& c,const Model& m,const Social& social,MenuTab tab,int cursor) {
   unsigned count=menuCount(m,tab);
   for(unsigned j=0;j<count;++j) {
     unsigned item=menuItem(j,tab,hasFarewell(m),adminEnabled(m)); int x=8+int(j%MenuColumns)*105,y=20+int(j/MenuColumns)*91;
-    c.fillRoundRect(x,y,96,82,6,focused && int(j)==cursor ? Selected : Panel);
+    c.fillRoundRect(x,y,96,82,6,int(j)==cursor ? Selected : Panel);
     const char* label=menuName(item,social);
     icon(c,item,x+32,y+10,true,32); text(c,label,x+(96-textWidth(label))/2,y+55,Ink,x+95);
   }
@@ -185,9 +185,21 @@ template<class C> void visitDialog(C& c,const char* question,int cursor,const ch
     text(c,choices[i],x+(108-textWidth(choices[i])*2)/2,118,Ink,x+108,2);
   }
 }
+inline int sceneInset(Page page,const Model& model,const Activity& activity) {
+  switch(page) {
+    case Page::Home: case Page::Menu: case Page::Status: case Page::Prologue: case Page::Visit:
+    case Page::Incoming: case Page::VisitFarewell: case Page::SouvenirSlot: case Page::Games:
+      return 28;
+    case Page::Admin:
+      return adminEnabled(model) ? 0 : 28;
+    case Page::Activity:
+      return activity.debugging() || (activity.round==Round::Result && !activity.balanceResult) ? 0 : 28;
+    default:
+      return 0;
+  }
+}
 template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
   c.fillRect(0,0,320,240,Paper);
-  bool contentFocused=!ui.backSelected(m,social);
   char buf[96];
   if(ui.page==Page::Prologue) {
     room(c,m,roomPcMode(m,social),ui.frame);
@@ -205,7 +217,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     text(c,second,(320-textWidth(second))/2,164);
 
   } else if(ui.page==Page::Games) {
-    catch_art::playMenu(c.canvas,m,contentFocused ? unsigned(ui.cursor) : 2);
+    catch_art::playMenu(c.canvas,m,unsigned(ui.cursor));
   } else if(ui.page==Page::Activity && activity.catching()) {
     catch_art::game(c,m,activity,ui.frame,ms);
   } else if(ui.page==Page::Activity && activity.game()) {
@@ -281,9 +293,9 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     if(ui.menuSliding(ms)) {
       int offset=ui.menuOffset(ms);
       MenuCanvas<SceneCanvas<C>> previous(c,offset-ui.menuDirection*320),next(c,offset);
-      menuGrid(previous,m,social,ui.previousMenu,ui.previousCursor,contentFocused);
-      menuGrid(next,m,social,ui.menu,ui.cursor,contentFocused);
-    } else menuGrid(c,m,social,ui.menu,ui.cursor,contentFocused);
+      menuGrid(previous,m,social,ui.previousMenu,ui.previousCursor);
+      menuGrid(next,m,social,ui.menu,ui.cursor);
+    } else menuGrid(c,m,social,ui.menu,ui.cursor);
     const char* section=ui.menu==MenuTab::Care ? "おせわ" : "そのた";
     if(social.phase==VisitPhase::Visiting) snprintf(buf,sizeof(buf),"%s",section);
     else snprintf(buf,sizeof(buf),"%s  %u/2",section,ui.menu==MenuTab::Care ? 1 : 2);
@@ -294,13 +306,13 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     }
 
   } else if(ui.page==Page::Souvenirs) {
-    souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem,contentFocused);
+    souvenir_art::inventory(c,m.souvenirs,ui.souvenirItem);
   } else if(ui.page==Page::SouvenirSlot) {
     Souvenirs preview=m.souvenirs; preview.place(ui.souvenirSlot,ui.souvenirRemove ? NoSouvenir : ui.souvenirItem);
-    home(c,m,ui,social,activity,ms,&preview,contentFocused ? ui.souvenirSlot : -1);
-    souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirSlot,ui.souvenirRemove,contentFocused);
+    home(c,m,ui,social,activity,ms,&preview,ui.souvenirSlot);
+    souvenir_art::placement(c,m.souvenirs,ui.souvenirItem,ui.souvenirRemove);
   } else if(ui.page==Page::Admin) {
-    if(adminEnabled(m)) adminScreen(c,m,ui.admin,contentFocused);
+    if(adminEnabled(m)) adminScreen(c,m,ui.admin);
     else { home(c,m,ui,social,activity,ms); }
   } else if(ui.page==Page::Status) {
     home(c,m,ui,social,activity,ms);
@@ -339,12 +351,12 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     const char* labels[]={"ねん","つき","ひ","じ","ふん"};
     const unsigned values[]={ui.clock.year,ui.clock.month,ui.clock.day,ui.clock.hour,ui.clock.minute};
     for(unsigned i=0;i<ClockEditor::ConfirmField;++i) {
-      c.fillRoundRect(xs[i],ys[i],widths[i],35,4,contentFocused && ui.clock.field==i ? Selected : Panel);
+      c.fillRoundRect(xs[i],ys[i],widths[i],35,4,ui.clock.field==i ? Selected : Panel);
       snprintf(buf,sizeof(buf),i ? "%02u" : "%04u",values[i]);
       text(c,buf,xs[i]+(widths[i]-textWidth(buf)*2)/2,ys[i]+3,Ink,320,2);
       text(c,labels[i],xs[i]+(widths[i]-textWidth(labels[i]))/2,ys[i]+39);
     }
-    selectionButton(c,"けってい",220,186,92,contentFocused && ui.clock.field==ClockEditor::ConfirmField);
+    selectionButton(c,"けってい",220,214,92,ui.clock.field==ClockEditor::ConfirmField);
 
   } else if(ui.page==Page::Settings) {
     title(c,"せってい");
@@ -353,7 +365,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     for(unsigned i=0;i<settingsCount(m);++i) {
       bool compact=settingsCount(m)>8;
       int spacing=compact ? (settingsCount(m)>9 ? 18 : 19) : 22,y=(compact ? 30 : 35)+int(i)*spacing;
-      if(contentFocused && ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,spacing-1,3,Selected);
+      if(ui.cursor==int(i)) c.fillRoundRect(8,y-2,304,spacing-1,3,Selected);
       text(c,i==SettingsCount ? "かんり" : labels[i],18,y);
       if(i==0) text(c,m.settings.username,171,y,Ink,311);
       else if(i==1) { snprintf(buf,sizeof(buf),"%02u:%02u-%02u:%02u",m.settings.bed/60,m.settings.bed%60,m.settings.wake/60,m.settings.wake%60); text(c,buf,177,y); }
@@ -409,7 +421,7 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     snprintf(buf,sizeof(buf),"%u/16",unsigned(strlen(editor.value))); text(c,buf,260,46);
     for(unsigned i=0;i<NameEditor::TabCount;++i) {
       int x=7+int(i)*78,width=72;
-      bool selected=contentFocused && editor.selection==NameSelection::Tab && editor.group==i;
+      bool selected=editor.selection==NameSelection::Tab && editor.group==i;
       c.fillRoundRect(x,78,width,20,3,selected ? Blue : editor.group==i ? Selected : Panel);
       const char* label=NameEditor::tab(i);
       text(c,label,x+(width-textWidth(label))/2,80,selected ? White : Ink);
@@ -417,19 +429,19 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
     const char* letters=NameEditor::letters(editor.group);
     for(unsigned i=0;i<strlen(letters);++i) {
       int x=7+int(i%NameEditor::Columns)*39,y=104+int(i/NameEditor::Columns)*20;
-      bool selected=contentFocused && editor.selection==NameSelection::Letter && editor.cell==i;
+      bool selected=editor.selection==NameSelection::Letter && editor.cell==i;
       c.fillRoundRect(x,y,33,18,3,selected ? Blue : Panel);
       char letter[]={letters[i],0}; text(c,letter,x+12,y+2,selected ? White : Ink);
     }
-    selectionButton(c,"けす",8,186,70,contentFocused && editor.selection==NameSelection::Erase);
-    selectionButton(c,"けってい",220,186,92,contentFocused && editor.selection==NameSelection::Confirm);
+    selectionButton(c,"けす",8,214,70,editor.selection==NameSelection::Erase);
+    selectionButton(c,"けってい",220,214,92,editor.selection==NameSelection::Confirm);
 
   } else if(ui.page==Page::Sleep) {
     title(c,"ねるじかんの やくそく");
     const char* labels[]={"ねる","おきる"};
     for(unsigned i=0;i<2;++i) {
       int x=12+int(i)*152;
-      c.fillRoundRect(x,61,144,82,6,contentFocused && ui.field==int(i) ? Selected : Panel);
+      c.fillRoundRect(x,61,144,82,6,ui.field==int(i) ? Selected : Panel);
       text(c,labels[i],x+(144-textWidth(labels[i]))/2,72);
       unsigned value=i ? ui.wake : ui.bed;
       snprintf(buf,sizeof(buf),"%02u:%02u",value/60,value%60);
@@ -469,20 +481,20 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
       const char* result=ui.scanFailed ? "つうしん できないよ" : "みつからなかったよ";
       text(c,ui.scanning ? "さがしてる" : result,34,96);
       if(!ui.scanning) {
-        c.fillRoundRect(24,129,174,30,4,contentFocused ? Selected : Panel);
+        c.fillRoundRect(24,129,174,30,4,Selected);
         text(c,"もういちど さがす",34,136);
       }
     }
     unsigned start=unsigned(ui.cursor)/5*5;
     for(unsigned i=start;i<ui.peerCount && i<start+5;++i) {
       int y=40+int(i-start)*32;
-      if(contentFocused && ui.cursor==int(i)) c.fillRoundRect(12,y-3,296,28,4,Selected);
+      if(ui.cursor==int(i)) c.fillRoundRect(12,y-3,296,28,4,Selected);
       text(c,ui.peers[i].name,28,y);
     }
 
   } else if(ui.page==Page::Target) {
     title(c,ui.peers[ui.chosenPeer].name);
-    if(contentFocused) c.fillRoundRect(ui.go ? 20 : 170,88,130,55,6,Selected);
+    c.fillRoundRect(ui.go ? 20 : 170,88,130,55,6,Selected);
     text(c,"いく",69,106); text(c,"よぶ",219,106);
   }
   if(ui.toast && !elapsed(ms,ui.toastAt,2800)) {
@@ -492,11 +504,11 @@ template<class C> void renderScene(SceneCanvas<C>& c,const Model& m,const Ui& ui
   if(ui.saveError) { c.fillRect(304,3,12,12,Pink); text(c,"!",307,1,Ink); }
 }
 template<class C> void render(C& canvas,const Model& m,const Ui& ui,const Social& social,const Activity& activity,uint32_t ms) {
-  canvas.fillRect(0,0,320,28,Paper);
-  SceneCanvas<C> scene(canvas);
+  int inset=sceneInset(ui.page,m,activity);
+  if(inset) canvas.fillRect(0,0,320,inset,Paper);
+  SceneCanvas<C> scene(canvas,inset);
   renderScene(scene,m,ui,social,activity,ms);
   if(ui.page==Page::Home || (ui.page==Page::Admin && !adminEnabled(m))) roomControls(scene,hasFarewell(m));
   else if(ui.page==Page::Status) rightHint(canvas,"↑ とじる");
-  else if(ui.hasBack(m,social)) selectionButton(canvas,"もどる",ui.backOnLeft() ? 8 : 242,2,70,ui.backSelected(m,social));
 }
 }

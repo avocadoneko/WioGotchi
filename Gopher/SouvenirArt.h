@@ -13,14 +13,14 @@ template<class C> void windowsill(C& c,const Souvenirs& collection,int selected=
     c.fillTriangle(x,117,x-4,123,x+4,123,Blue);
   }
 }
-template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selected,bool focused=true) {
+template<class C> void inventory(C& c,const Souvenirs& collection,unsigned selected) {
   c.fillRect(0,0,320,212,Paper); title(c,"おたから");
   unsigned known=0; for(unsigned count:collection.counts) known+=count>0;
   char count[24]; snprintf(count,sizeof(count),"%u/%u",known,SouvenirCount); text(c,count,270,6,White);
   for(unsigned i=0;i<SouvenirCount;++i) {
     unsigned kind=SouvenirOrder[i];
     int x=8+int(i%4)*78,y=34+int(i/4)*47;
-    c.fillRoundRect(x,y,70,43,4,focused && kind==selected ? Selected : Panel);
+    c.fillRoundRect(x,y,70,43,4,kind==selected ? Selected : Panel);
     if(collection.counts[kind]) {
       item(c,kind,x+21,y+2,26);
       snprintf(count,sizeof(count),"%uこ",unsigned(collection.counts[kind]));
@@ -43,13 +43,13 @@ template<class C> void found(C& c,unsigned kind,int center,int top) {
   text(c,message,x,y,White);
   item(c,kind,itemX,itemY,30);
 }
-template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,int selected,bool remove=false,bool focused=true) {
+template<class C> void placement(C& c,const Souvenirs& collection,unsigned kind,int selected,bool remove=false) {
   c.fillRoundRect(105,40,202,61,6,Panel);
   item(c,kind,115,50,36);
   text(c,souvenirName(kind),164,48);
-  c.fillRoundRect(159,70,53,23,3,focused && !remove ? Selected : Paper); text(c,"おく",171,73);
+  c.fillRoundRect(159,70,53,23,3,!remove ? Selected : Paper); text(c,"おく",171,73);
   bool occupied=collection.displayed[selected]!=NoSouvenir;
-  if(occupied) { c.fillRoundRect(218,70,81,23,3,focused && remove ? Selected : Paper); text(c,"はずす",237,73); }
+  if(occupied) { c.fillRoundRect(218,70,81,23,3,remove ? Selected : Paper); text(c,"はずす",237,73); }
 
 }
 } }

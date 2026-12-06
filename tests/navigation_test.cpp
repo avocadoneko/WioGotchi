@@ -14,27 +14,20 @@ int main() {
       Page::Friends,Page::Peers,Page::Target,Page::Visit,Page::Activity,
       Page::SleepPromise,Page::Credits,Page::Sprites,Page::Sensors,Page::Clock,
       Page::Admin,Page::Souvenirs,Page::SouvenirSlot,Page::Games}) {
-    Ui ui; ui.page=page; ui.clock.field=0; ui.field=0;
-    ui.name.selection=NameSelection::Tab; ui.souvenirSlot=SouvenirSlots-1;
+    Ui ui; ui.page=page;
     Model before=m;
-    Key enter=page==Page::Clock || page==Page::Sleep ? Key::Left : page==Page::SouvenirSlot ? Key::Right : Key::Up;
-    assert(ui.hasBack(m,social));
-    ui.key(enter,m,social,activity,0);
-    assert(ui.page==page && ui.backSelected(m,social) && !ui.clockApply && !ui.dirty);
-    assert(!memcmp(&m,&before,sizeof(m)));
-    ui.key(ui.backOnLeft() ? Key::Right : Key::Down,m,social,activity,1); assert(!ui.backSelected(m,social));
-    ui.key(enter,m,social,activity,2); assert(ui.backSelected(m,social));
-    ui.key(Key::Confirm,m,social,activity,3);
-    assert(!ui.backSelected(m,social) && !ui.clockApply && !memcmp(&m,&before,sizeof(m)));
+    assert(ui.canGoBack(m,social));
+    ui.key(Key::Back,m,social,activity,0);
+    assert(!ui.clockApply && !memcmp(&m,&before,sizeof(m)));
   }
   {
     Social invitation; invitation.enabled=true; invitation.phase=VisitPhase::Incoming;
-    Ui dialog; dialog.cursor=5; dialog.backFocused=true;
+    Ui dialog; dialog.cursor=5;
     dialog.openVisitDialog(Page::Incoming);
-    assert(dialog.cursor==0 && !dialog.hasBack(m,invitation) && !dialog.backFocused);
+    assert(dialog.cursor==0 && !dialog.canGoBack(m,invitation));
     Model before=m;
     dialog.key(Key::Right,m,invitation,activity,0);
-    assert(dialog.cursor==1 && !dialog.backSelected(m,invitation));
+    assert(dialog.cursor==1);
     dialog.key(Key::Confirm,m,invitation,activity,1);
     assert(dialog.intent==Intent::Reject && dialog.page==Page::Home);
     assert(invitation.phase==VisitPhase::Incoming && !memcmp(&m,&before,sizeof(m)));
@@ -54,9 +47,9 @@ int main() {
   {
     Social visit; visit.enabled=true; visit.phase=VisitPhase::Visiting; visit.guest=false;
     Ui dialog; dialog.page=Page::Visit;
-    dialog.key(Key::Up,m,visit,activity,0);
-    dialog.key(Key::Confirm,m,visit,activity,1);
-    assert(dialog.page==Page::VisitFarewell && dialog.cursor==1 && !dialog.hasBack(m,visit));
+    assert(!dialog.keyEnabled(Key::Up,visit) && dialog.canGoBack(m,visit));
+    dialog.key(Key::Back,m,visit,activity,1);
+    assert(dialog.page==Page::VisitFarewell && dialog.cursor==1 && !dialog.canGoBack(m,visit));
     dialog.key(Key::Confirm,m,visit,activity,2);
     assert(dialog.page==Page::Visit && dialog.intent==Intent::None && visit.phase==VisitPhase::Visiting);
 
@@ -77,12 +70,12 @@ int main() {
   }
   {
     Ui ui; ui.openMenu(MenuTab::Care); m.pet.poop=2;
-    ui.key(Key::Up,m,social,activity,0); ui.key(Key::Confirm,m,social,activity,1);
+    ui.key(Key::Up,m,social,activity,0); ui.key(Key::Back,m,social,activity,1);
     assert(ui.page==Page::Home && m.pet.poop==2 && activity.round==Round::None);
     ui.openMenu(MenuTab::Other); ui.cursor=2;
     ui.key(Key::Up,m,social,activity,2); ui.key(Key::Left,m,social,activity,3);
-    assert(ui.cursor==2 && ui.menu==MenuTab::Other && !ui.backSelected(m,social));
-    ui.key(Key::Down,m,social,activity,4); assert(ui.cursor==5);
+    assert(ui.cursor==1 && ui.menu==MenuTab::Other);
+    ui.key(Key::Down,m,social,activity,4); assert(ui.cursor==4);
   }
   {
     Ui ui; Social nearby;
@@ -93,9 +86,7 @@ int main() {
     ui.intent=Intent::None;
     ui.key(Key::Confirm,m,nearby,activity,1);
     assert(ui.page==Page::Peers && ui.intent==Intent::None);
-    ui.key(Key::Up,m,nearby,activity,2);
-    assert(ui.backSelected(m,nearby));
-    ui.key(Key::Confirm,m,nearby,activity,3);
+    ui.key(Key::Back,m,nearby,activity,3);
     assert(ui.page==Page::Menu && ui.menu==MenuTab::Other && !ui.scanning);
 
     ui.key(Key::Confirm,m,nearby,activity,4);
@@ -119,11 +110,11 @@ int main() {
   {
     Ui ui; ui.openName(m);
     ui.key(Key::Up,m,social,activity,0); assert(ui.name.selection==NameSelection::Tab);
-    ui.key(Key::Up,m,social,activity,1); assert(ui.backSelected(m,social));
-    ui.key(Key::Confirm,m,social,activity,3); assert(ui.page==Page::Settings && !ui.dirty);
+    ui.key(Key::Up,m,social,activity,1); assert(ui.name.selection==NameSelection::Tab);
+    ui.key(Key::Back,m,social,activity,3); assert(ui.page==Page::Settings && !ui.dirty);
     ui.clockRequired=true; ui.openClock(m); ui.clock.field=4;
     ui.key(Key::Right,m,social,activity,4);
-    assert(!ui.hasBack(m,social) && ui.clock.field==ClockEditor::ConfirmField && !ui.backSelected(m,social));
+    assert(!ui.canGoBack(m,social) && ui.clock.field==ClockEditor::ConfirmField);
     ui.key(Key::Right,m,social,activity,5); assert(ui.clock.field==ClockEditor::ConfirmField);
     ui.key(Key::Left,m,social,activity,6); assert(ui.clock.field==4);
   }
@@ -131,7 +122,7 @@ int main() {
     Ui ui; ui.key(Key::Up,m,social,activity,0); assert(ui.page==Page::Home);
     RoomPose before=ui.roomMotion.pose(m.pet.stage,0);
     ui.key(Key::Down,m,social,activity,1000);
-    assert(ui.page==Page::Status && !ui.hasBack(m,social) && ui.statusOffset(1000)==-92);
+    assert(ui.page==Page::Status && !ui.canGoBack(m,social) && ui.statusOffset(1000)==-92);
     int previous=-92;
     for(unsigned elapsed=0;elapsed<=260;++elapsed) {
       int offset=ui.statusOffset(1000+elapsed); assert(offset>=previous && offset<=0); previous=offset;
@@ -166,26 +157,51 @@ int main() {
     social.phase=VisitPhase::Idle;
   }
   {
-    Ui ui; Button center; unsigned presses=0;
-    for(uint32_t ms=0;ms<3000;ms+=10) if(center.update(true,ms)) {
-      ++presses; ui.key(Key::Confirm,m,social,activity,ms);
-    }
-    assert(presses==1 && ui.page==Page::Menu); // holding never produces a Back action
-    center.update(false,3000); center.update(false,3030);
-    ui.key(Key::Up,m,social,activity,3040); assert(ui.backSelected(m,social));
-    for(uint32_t ms=3100;ms<6000;ms+=10) if(center.update(true,ms)) ui.key(Key::Confirm,m,social,activity,ms);
-    assert(ui.page==Page::Home); // the held confirm does not reopen the menu
+    Ui ui; CenterButton center;
+    auto input=[&](bool down,uint32_t ms) {
+      auto action=center.update(down,ms,ui.canGoBack(m,social));
+      if(action!=CenterAction::None) ui.key(action==CenterAction::Back ? Key::Back : Key::Confirm,m,social,activity,ms);
+    };
+    input(true,0); input(true,30); assert(ui.page==Page::Menu);
+    input(true,900); assert(ui.page==Page::Menu); // The same press cannot go back.
+    input(false,910); input(false,940);
+    input(true,1000); input(true,1030); input(true,1679);
+    assert(ui.page==Page::Menu);
+    input(true,1680); assert(ui.page==Page::Home);
+    input(true,2000); input(false,2010); input(false,2040);
+    assert(ui.page==Page::Home);
+    ui.openMenu(MenuTab::Other); ui.cursor=3;
+    input(true,3000); input(true,3030); assert(ui.page==Page::Menu);
+    input(false,3100); input(false,3130); assert(ui.page==Page::Settings);
   }
   {
-    Ui ui; Button center; DisplayIdle idle; idle.begin(0); idle.update(60000,false);
+    CenterButton center;
+    uint32_t start=0xffffff00u;
+    assert(center.update(true,start,true)==CenterAction::None);
+    assert(center.update(true,start+30,true)==CenterAction::None);
+    assert(center.update(false,start+679,true)==CenterAction::None);
+    assert(center.update(false,start+709,true)==CenterAction::Confirm);
+    assert(center.update(true,start+750,true)==CenterAction::None);
+    assert(center.update(true,start+780,true)==CenterAction::None);
+    assert(center.update(false,start+1430,true)==CenterAction::None);
+    assert(center.update(false,start+1460,true)==CenterAction::Back);
+    assert(center.update(true,start+1500,true)==CenterAction::None);
+    assert(center.update(true,start+1530,true)==CenterAction::None);
+    center.cancel();
+    assert(center.update(true,start+2200,true)==CenterAction::None);
+    assert(center.update(false,start+2210,true)==CenterAction::None);
+    assert(center.update(false,start+2240,true)==CenterAction::None);
+  }
+  {
+    Ui ui; CenterButton center; DisplayIdle idle; idle.begin(0); idle.update(60000,false);
     auto input=[&](bool down,uint32_t ms) {
-      bool press=center.update(down,ms);
-      bool allow=idle.update(ms,center.stable || center.raw);
-      if(allow && press) ui.key(Key::Confirm,m,social,activity,ms);
+      auto action=center.update(down,ms,ui.canGoBack(m,social));
+      if(!idle.update(ms,center.down())) center.cancel();
+      else if(action==CenterAction::Confirm) ui.key(Key::Confirm,m,social,activity,ms);
     };
     input(true,60010); input(true,60040); input(true,62000);
     input(false,62010); input(false,62040); assert(ui.page==Page::Home && !idle.asleep);
     input(true,63000); input(true,63030); assert(ui.page==Page::Menu);
   }
-  std::puts("PASS: selectable Back buttons, status slide, immediate confirm and wake input safety");
+  std::puts("PASS: long press Back, short press confirm, status slide and wake input safety");
 }

@@ -40,8 +40,7 @@ inline const char* menuName(unsigned n,const Social& social) {
 }
 struct Ui {
   Page page=Page::Home;
-  Page focusPage=Page::Home;
-  bool backFocused=false,statusOpening=false,statusClosing=false,menuAnimating=false;
+  bool statusOpening=false,statusClosing=false,menuAnimating=false;
   uint32_t statusAt=0;
   uint32_t menuAt=0;
   int statusFrom=0,menuDirection=1,previousCursor=0;
@@ -70,9 +69,8 @@ struct Ui {
   unsigned chosenPeer=0;
   unsigned prologue=0;
   bool go=true;
-  void focusContent() { focusPage=page; backFocused=false; }
-  void home() { page=Page::Home; cursor=0; statusOpening=statusClosing=menuAnimating=false; focusContent(); }
-  void openStatus(uint32_t ms) { page=Page::Status; statusAt=ms; statusOpening=true; statusClosing=false; focusContent(); }
+  void home() { page=Page::Home; cursor=0; statusOpening=statusClosing=menuAnimating=false; }
+  void openStatus(uint32_t ms) { page=Page::Status; statusAt=ms; statusOpening=true; statusClosing=false; }
   bool statusSliding(uint32_t ms) const { return page==Page::Status && (statusOpening || statusClosing) && !elapsed(ms,statusAt,260); }
   int statusOffset(uint32_t ms) const {
     if(statusClosing) {
@@ -104,7 +102,7 @@ struct Ui {
   }
   void openMenu(MenuTab tab) {
     if(page!=Page::Menu || menu!=tab) cursor=0;
-    menu=tab; page=Page::Menu; menuAnimating=false; focusContent();
+    menu=tab; page=Page::Menu; menuAnimating=false;
   }
   void startPeerSearch(Social& social) {
     page=Page::Peers; cursor=0; peerCount=0; scanning=true; scanFailed=false;
@@ -112,15 +110,15 @@ struct Ui {
     social.enabled=true;
   }
   void openVisitDialog(Page target) {
-    page=target; cursor=target==Page::Incoming ? 0 : 1; focusContent();
+    page=target; cursor=target==Page::Incoming ? 0 : 1;
   }
   void say(const char* text,uint32_t now) { toast=text; toastAt=now; }
-  void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; focusContent(); }
-  void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; focusContent(); }
+  void openSleep(const Model& m,bool next=false) { bed=m.settings.bed; wake=m.settings.wake; field=0; newGeneration=next; page=Page::Sleep; }
+  void openName(const Model& m) { name.begin(m.settings.username); page=Page::Name; }
   void openClock(const Model& m,uint32_t candidate=0) {
     clock.begin(candidate ? candidate : m.now);
     clockReturn=!m.settings.configured ? Page::SleepPromise : clockRequired ? Page::Home : Page::Settings;
-    page=Page::Clock; focusContent();
+    page=Page::Clock;
   }
   void boot(const Model& m,bool needsClock=false,uint32_t candidate=0) {
     clockRequired=needsClock; clock.begin(candidate ? candidate : m.now);
@@ -137,10 +135,10 @@ struct Ui {
     if(page==Page::Home) return key==Key::Confirm || key==Key::Down;
     if(page==Page::Status) return key==Key::Up || key==Key::Back;
     if(page==Page::Visit && social.phase==VisitPhase::Visiting)
-      return key==Key::Confirm || (!social.guest && (key==Key::Back || key==Key::Up || key==Key::Down || key==Key::Left));
+      return key==Key::Confirm || (!social.guest && key==Key::Back);
     return true;
   }
-  bool hasBack(const Model& m,const Social& social) const {
+  bool canGoBack(const Model& m,const Social& social) const {
     if(page==Page::Home || page==Page::Status) return false;
     if(page==Page::Incoming || page==Page::VisitFarewell) return false;
     if(page==Page::Prologue) return false;
@@ -149,36 +147,8 @@ struct Ui {
     if(page==Page::Visit && social.phase==VisitPhase::Visiting) return !social.guest;
     return true;
   }
-  bool backOnLeft() const { return page==Page::Clock || page==Page::SleepPromise || page==Page::Sleep; }
-  bool backSelected(const Model& m,const Social& social) const {
-    return hasBack(m,social) && focusPage==page && backFocused;
-  }
-  bool navigateBack(Key& key,const Model& m,const Social& social) {
-    if(focusPage!=page) focusContent();
-    if(!hasBack(m,social) || key==Key::Back) return false;
-    if(backFocused) {
-      if(key==Key::Confirm) { backFocused=false; key=Key::Back; return false; }
-      if(key==Key::Down || key==(backOnLeft() ? Key::Right : Key::Left)) backFocused=false;
-      return true;
-    }
-    bool enter=false;
-    if(page==Page::Clock) enter=key==Key::Left && clock.field==0;
-    else if(page==Page::Sleep) enter=key==Key::Left && field==0;
-    else if(page==Page::SouvenirSlot) enter=key==Key::Right && souvenirSlot==SouvenirSlots-1;
-    else if(key==Key::Up) {
-      if(page==Page::Menu) enter=cursor<int(MenuColumns);
-      else if(page==Page::Settings || page==Page::Peers || page==Page::Friends || page==Page::MemoryFriends) enter=cursor==0;
-      else if(page==Page::Name) enter=name.selection==NameSelection::Tab;
-      else if(page==Page::Souvenirs) enter=souvenirPosition(souvenirItem)<4;
-      else if(page==Page::Admin) enter=admin.view==AdminView::Scores;
-      else enter=true;
-    }
-    if(enter) { backFocused=true; return true; }
-    return false;
-  }
   void key(Key key,Model& m,Social& social,Activity& activity,uint32_t ms) {
     if(!keyEnabled(key,social)) return;
-    if(navigateBack(key,m,social)) return;
     if(page==Page::Admin) {
       if(!adminEnabled(m)) { home(); return; }
       if(key==Key::Back) {
@@ -249,11 +219,11 @@ struct Ui {
       bool yes=key==Key::Confirm && cursor==0;
       bool no=key==Key::Back || (key==Key::Confirm && cursor==1);
       if(incoming) {
-        if(yes && social.accept(m)) { intent=Intent::Accept; page=Page::Visit; focusContent(); }
+        if(yes && social.accept(m)) { intent=Intent::Accept; page=Page::Visit; }
         if(no) { intent=Intent::Reject; home(); }
       } else {
         if(yes) intent=Intent::Leave;
-        if(no) { page=Page::Visit; focusContent(); }
+        if(no) { page=Page::Visit; }
       }
       return;
     }

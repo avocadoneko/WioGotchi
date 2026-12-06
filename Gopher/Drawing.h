@@ -5,15 +5,16 @@
 #include "DotIcons.generated.h"
 #include "SouvenirSprites.h"
 namespace gopher {
-// Reserve the upper 28 pixels for joystick operation guides.
+// Room and game scenes can leave space above their artwork for controls.
 template<class C> struct SceneCanvas {
   C& canvas;
-  explicit SceneCanvas(C& target):canvas(target) {}
-  void drawPixel(int x,int y,uint16_t color) { canvas.drawPixel(x,y+28,color); }
-  void fillRect(int x,int y,int w,int h,uint16_t color) { canvas.fillRect(x,y+28,w,h,color); }
-  void fillCircle(int x,int y,int r,uint16_t color) { canvas.fillCircle(x,y+28,r,color); }
-  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) { canvas.fillRoundRect(x,y+28,w,h,r,color); }
-  void fillTriangle(int ax,int ay,int bx,int by,int cx,int cy,uint16_t color) { canvas.fillTriangle(ax,ay+28,bx,by+28,cx,cy+28,color); }
+  int inset;
+  explicit SceneCanvas(C& target,int top=28):canvas(target),inset(top) {}
+  void drawPixel(int x,int y,uint16_t color) { canvas.drawPixel(x,y+inset,color); }
+  void fillRect(int x,int y,int w,int h,uint16_t color) { canvas.fillRect(x,y+inset,w,h,color); }
+  void fillCircle(int x,int y,int r,uint16_t color) { canvas.fillCircle(x,y+inset,r,color); }
+  void fillRoundRect(int x,int y,int w,int h,int r,uint16_t color) { canvas.fillRoundRect(x,y+inset,w,h,r,color); }
+  void fillTriangle(int ax,int ay,int bx,int by,int cx,int cy,uint16_t color) { canvas.fillTriangle(ax,ay+inset,bx,by+inset,cx,cy+inset,color); }
 };
 inline uint32_t nextCodepoint(const uint8_t*& p) {
   uint32_t cp=*p++;

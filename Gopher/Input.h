@@ -21,6 +21,31 @@ struct Button {
     return false;
   }
 };
+enum class CenterAction : uint8_t { None, Confirm, Back };
+struct CenterButton {
+  static constexpr uint32_t BackHoldMillis=650;
+  Button button;
+  bool pending=false;
+  CenterAction update(bool down,uint32_t now,bool canGoBack) {
+    bool wasDown=button.stable;
+    if(button.update(down,now)) {
+      pending=canGoBack;
+      if(!pending) return CenterAction::Confirm;
+    }
+    if(!pending) return CenterAction::None;
+    if(button.stable && button.raw && elapsed(now,button.heldAt,BackHoldMillis)) {
+      pending=false;
+      return CenterAction::Back;
+    }
+    if(wasDown && !button.stable) {
+      pending=false;
+      return elapsed(button.changed,button.heldAt,BackHoldMillis) ? CenterAction::Back : CenterAction::Confirm;
+    }
+    return CenterAction::None;
+  }
+  bool down() const { return button.stable || button.raw; }
+  void cancel() { pending=false; }
+};
 struct DisplayIdle {
   uint32_t lastActivity=0;
   bool asleep=false, waitingForRelease=false;

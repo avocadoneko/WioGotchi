@@ -30,9 +30,9 @@ sheet([(name, label) for name, label in [("room", "へや"), ("menu", "おせわ
        ("balance", "バランス"), ("debug", "たいじ"), ("visit", "こうりゅう")]]
       if args.font else [(name, name) for name in ["room", "menu", "status", "balance", "debug", "visit"]],
       3, 2, "preview.png")
-sheet([("room","へや"),("menu-back","もどる"),("name-setup","なまえ"),
+sheet([("room","へや"),("menu","おせわ"),("name-setup","なまえ"),
        ("clock-setting","とけい"),("visit-host","こうりゅう"),("admin-forecast-0","かんり")]
-      if args.font else [(name,name) for name in ["room","menu-back","name-setup","clock-setting","visit-host","admin-forecast-0"]],
+      if args.font else [(name,name) for name in ["room","menu","name-setup","clock-setting","visit-host","admin-forecast-0"]],
       3, 2, "docs/gopher-controls.png")
 sheet([("form-3","へや"),("status","ようす"),("menu","おせわ"),("angel","おわかれ")],2,2,"docs/gopher-home-controls.png")
 sheet([("menu","おせわ"),("menu-more","そのた")],2,2,"docs/gopher-menus.png")

@@ -449,7 +449,7 @@ int main() {
       ui.openMenu(tab);
       for(unsigned i=0;i<menuCount(m,tab);++i) {
         ui.openMenu(tab); ui.cursor=int(i); ui.key(Key::Up,m,s,a,0);
-        assert(ui.cursor==up[i] && ui.backSelected(m,s)==(i<3));
+        assert(ui.cursor==up[i]);
         ui.openMenu(tab); ui.cursor=int(i); ui.key(Key::Down,m,s,a,1);
         assert(ui.cursor==down[unsigned(tab)][i]);
         assert(ui.page==Page::Menu && a.round==Round::None && !ui.dirty);
@@ -531,10 +531,10 @@ int main() {
     editor.erase(); assert(strlen(editor.value)==15 && editor.insert());
     editor.begin("gopher"); editor.erase(); assert(!strcmp(editor.value,"gophe"));
     Model m; m.begin(20000*Day+8*Hour,1,1); Ui ui; Social s; Activity a; ui.boot(m);
-    assert(ui.page==Page::Prologue && !ui.hasBack(m,s));
-    ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1 && !ui.hasBack(m,s));
+    assert(ui.page==Page::Prologue && !ui.canGoBack(m,s));
+    ui.key(Key::Confirm,m,s,a,0); assert(ui.prologue==1 && !ui.canGoBack(m,s));
     ui.key(Key::Back,m,s,a,0); assert(ui.prologue==1);
-    ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Name && !ui.hasBack(m,s));
+    ui.key(Key::Confirm,m,s,a,0); assert(ui.page==Page::Name && !ui.canGoBack(m,s));
     ui.key(Key::Back,m,s,a,0); assert(ui.page==Page::Name);
     for(int step=0;step<4;++step) ui.key(Key::Down,m,s,a,0);
     assert(ui.name.selection==NameSelection::Erase);
