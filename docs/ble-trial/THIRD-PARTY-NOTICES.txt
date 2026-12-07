@@ -1,0 +1,39 @@
+WioGotchiのクレジットとライセンス
+
+ゲーム制作: avocadoneko
+第三者のコード・素材には、それぞれのライセンスと利用条件が適用されます。
+
+Go Gopher
+
+The Go gopher was designed by Renée French.
+Original: https://go.dev/blog/gopher
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+このゲームでは原作をもとに、ドット絵化、色・衣装・姿の変更とアニメーションを
+加えています。原作者やGoプロジェクトによる公式作品・推奨作品ではありません。
+
+Font
+
+M PLUS Rounded 1c Mediumから、必要な文字をビットマップ化しています。
+Copyright 2016 The Rounded M+ Project Authors.
+License: SIL Open Font License 1.1
+全文: FONT-LICENSE.txt
+
+Software
+
+Seeed SAMD Boards 1.8.6のArduino core、SPI、WireにはLGPL 2.1以降のコードを含みます。
+LGPLの全文はlicenses/LGPL-2.1.txt、ソースと再リンク用オブジェクトは
+developer-materials.zipに同梱します。これらのライブラリを変更して再リンクし、
+その変更をデバッグするためのリバースエンジニアリングを妨げる条件は設けません。
+
+Seeed Arduino rpcBLE 1.0.0 / rpcUnified 2.1.4 / RTC 2.0.0 / FS 2.1.5 /
+SFUD 2.0.2、Seeed Arduino LCD、Seeed Arduino FreeRTOS、Adafruit ZeroDMA、
+Adafruit TinyUSBなどの著作権・ライセンス文書をlicensesに同梱しています。
+個別ファイルの追加の表記はdeveloper-materials.zip内の原本に保持しています。
+
+2026-12-03にWioGotchiでSeeed Arduino rpcBLE 1.0.0を修正しています。
+接続クライアントの登録、通知購読の完了条件、受信UUIDの変換、
+GATT手続きの待ち時間、切断時の状態と再接続時の探索結果の解放を修正しました。変更後のソースと
+rpcble-1.0.0.patchをdeveloper-materials.zipに同梱します。
+無線通知の処理内で行われていた同期問い合わせも除去し、切断後の通信再開は
+ゲームの無線タスクから行うよう変更しています。
