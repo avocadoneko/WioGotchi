@@ -9,7 +9,7 @@ python3 tools/dev.py test
 python3 tools/package_ble_trial.py
 ```
 
-生成物は `dist/WioGotchi-v1.0.0.zip` とZIP全体のSHA-256ファイルです。GitHubで配る場合は、ZIPをReleaseの添付ファイルに追加します。受け取った人は同梱の `README.txt` に従って書き込みます。
+生成物は `dist/WioGotchi-v1.0.0.zip` とZIP全体のSHA-256ファイルです。リポジトリのREADMEから配布する場合は、検証済みのZIPを `downloads/` に置いてリンクを更新します。GitHub Releaseを使う場合は、同じZIPを添付します。受け取った人は同梱の `README.txt` に従って書き込みます。
 
 `firmware.json` に記録したバイナリを使用します。このビルドでは、DOT ILLUSTの注意書きをクレジット画面に追加し、PCでの画面表示とWio Terminal向けのビルドを確認しました。このバイナリの実機起動と2台での通信は未確認です。前のビルドの実機確認は [検証記録](../validation.md) に記載しています。
 
