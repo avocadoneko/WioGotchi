@@ -13,3 +13,7 @@ Wio Terminal、PC、データ通信できるUSB-Cケーブルを用意します�
 ![Gopherくんがいる部屋の画面](docs/gopher-home.png)
 
 [開発・ビルド手順](docs/development.md) · [クレジットとライセンス](docs/ble-trial/THIRD-PARTY-NOTICES.txt)
+
+## Go Gopher
+
+WioGotchi’s pixel art and animations are adapted from the [original Go gopher](https://go.dev/blog/gopher), designed by Renée French and licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
