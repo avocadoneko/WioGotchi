@@ -4,6 +4,7 @@ __pycache__/
 .arduino/
 .DS_Store
 *.ppm
+/firmware/Gopher.ino.bin
 firmware/before-neko-application.bin
 firmware/before-gopher-application.bin
 assets/dot-illust/

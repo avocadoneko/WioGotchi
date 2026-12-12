@@ -15,11 +15,11 @@ python3 tools/package_ble_trial.py
 
 必要なローカル入力は以下です。
 
-- `firmware/Gopher.ino.bin` は、`firmware.json` のサイズとSHA-256に一致するバイナリを使用します。
+- `firmware/Gopher.ino.bin` は `python3 tools/dev.py build` が生成するGit管理外のバイナリです。`firmware.json` のサイズとSHA-256に一致するものを使用します。
 - `build/gopher/`: そのバイナリを生成したビルド成果物。バイナリ本体・再リンク用オブジェクト・ビルド設定を読みます。
 - ビルド時のSeeed SAMD Boards 1.8.6、CMSIS 5.7.0、CMSIS-Atmel 1.2.1、GCC 7-2017q4と、`.arduino/libraries/` の固定版ライブラリ。
 
-入力のバイナリが記録と異なる場合は停止します。次のファームウェアを配る際は、ビルドと実機確認を行い、`firmware.json` のバージョン・リビジョン・サイズ・SHA-256・確認日と、同梱する案内を更新してください。元のビルド成果物が失われた場合は、再ビルドと実機確認をやり直します。
+入力のバイナリが記録と異なる場合は停止します。次のファームウェアを配る際は、[開発手順](../development.md) に従ってビルドし、実機確認を行ってから、`firmware.json` のバージョン・リビジョン・サイズ・SHA-256・確認日と、同梱する案内を更新してください。元のビルド成果物が失われた場合は、再ビルドと実機確認をやり直します。
 
 ## 同梱内容と検証
 
